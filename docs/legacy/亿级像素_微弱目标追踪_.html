@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>亿级像素微弱目标追踪 · 八阶段零基础讲解</title>
+<style>
+:root{
+  --primary:#0f766e; --primary-light:#ccfbf1; --primary-dark:#134e4a;
+  --accent:#7c3aed; --accent-light:#ede9fe;
+  --amber:#d97706; --amber-light:#fef3c7;
+  --rose:#e11d48; --rose-light:#ffe4e6;
+  --cyan:#0891b2; --cyan-light:#cffafe;
+  --green:#15803d; --green-light:#dcfce7;
+  --gray-50:#f8fafc; --gray-100:#f1f5f9; --gray-200:#e2e8f0;
+  --gray-300:#cbd5e1; --gray-500:#64748b; --gray-700:#334155; --gray-900:#0f172a;
+  --code-bg:#1e293b; --radius:12px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.10),0 2px 4px -2px rgba(0,0,0,.10);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--gray-50); color:var(--gray-900);
+  font-size:15px; line-height:1.8; -webkit-font-smoothing:antialiased;
+}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--gray-100);border:1px solid var(--gray-200);border-radius:5px;padding:1px 5px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{
+  background:var(--code-bg);color:#e2e8f0;border-radius:var(--radius);
+  padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.6;margin:14px 0;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+pre .c{color:#94a3b8}
+strong{color:var(--gray-900)}
+.wrapper{display:flex;max-width:1240px;margin:0 auto;padding:0 24px;gap:48px;align-items:flex-start}
+main{flex:0 1 840px;width:100%;max-width:840px;min-width:0;margin:0 auto;padding:40px 0 80px}
+aside{width:250px;flex:0 0 250px;order:-1;padding:40px 0;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+.toc{font-size:13px;padding-right:6px}
+/* 宽屏:目录钉在视口最左,正文在视口正中,左侧不留大片空白 */
+@media(min-width:1440px){
+  .wrapper{display:block;max-width:none;padding:0}
+  main{padding:40px 24px 80px}
+  aside{position:fixed;left:24px;top:0;width:250px;height:100vh;overflow-y:auto;padding:40px 0;max-height:none;order:0}
+}
+.toc-title{font-weight:700;font-size:13px;letter-spacing:.5px;color:var(--gray-500);margin-bottom:12px}
+.toc a{display:block;padding:3.5px 0 3.5px 12px;border-left:2px solid var(--gray-200);color:var(--gray-700);transition:.15s;margin-bottom:1px}
+.toc a:hover{border-color:var(--primary);color:var(--primary);text-decoration:none}
+.toc a.sub{padding-left:24px;font-size:12px;color:var(--gray-500)}
+
+/* hero */
+.hero{margin-bottom:28px;padding:34px 34px 30px;background:linear-gradient(135deg,#0f766e 0%,#134e4a 60%,#1e3a5f 100%);border-radius:16px;color:#fff;box-shadow:var(--shadow-md)}
+.hero h1{font-size:27px;line-height:1.35;margin-bottom:10px;font-weight:800;letter-spacing:.3px}
+.hero .subtitle{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hero .subtitle span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);padding:3px 10px;border-radius:999px;font-size:12px}
+.hero .desc{margin-top:16px;font-size:14px;color:rgba(255,255,255,.88);line-height:1.8}
+
+section{margin-bottom:52px}
+h2{font-size:21px;margin:0 0 16px;padding-bottom:12px;border-bottom:2px solid var(--gray-200);display:flex;align-items:center;gap:10px;scroll-margin-top:20px}
+h2 .num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:var(--primary);color:#fff;font-size:15px;flex-shrink:0}
+h3{font-size:16.5px;margin:26px 0 10px;color:var(--gray-900)}
+h3::before{content:"";display:inline-block;width:4px;height:15px;background:var(--primary);border-radius:2px;margin-right:9px;vertical-align:-2px}
+h4{font-size:14.5px;margin:18px 0 8px;color:var(--primary-dark)}
+p{margin:9px 0}
+ul,ol{margin:10px 0 10px 24px}
+li{margin:5px 0}
+.lead{font-size:16px;color:var(--gray-700);margin:6px 0 16px;line-height:1.85}
+
+/* callouts */
+.callout{border-radius:var(--radius);padding:14px 18px;margin:16px 0;border-left:4px solid;font-size:14px;line-height:1.8}
+.callout .tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.4px;padding:1px 9px;border-radius:999px;margin-right:8px;vertical-align:1px}
+.analogy{background:var(--cyan-light);border-color:var(--cyan)}
+.analogy .tag{background:var(--cyan);color:#fff}
+.pitfall{background:var(--amber-light);border-color:var(--amber)}
+.pitfall .tag{background:var(--amber);color:#fff}
+.exam{background:var(--rose-light);border-color:var(--rose)}
+.exam .tag{background:var(--rose);color:#fff}
+.keybox{background:var(--primary-light);border-color:var(--primary)}
+.keybox .tag{background:var(--primary);color:#fff}
+.note{background:var(--gray-100);border-color:var(--gray-300)}
+.note .tag{background:var(--gray-500);color:#fff}
+
+/* tables */
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+th{background:var(--primary-dark);color:#fff;text-align:left;padding:9px 12px;font-weight:600;font-size:13px}
+td{padding:9px 12px;border-top:1px solid var(--gray-200);vertical-align:top;line-height:1.7}
+tr:nth-child(even) td{background:var(--gray-50)}
+td.hl{background:var(--primary-light)!important;font-weight:600;color:var(--primary-dark)}
+
+/* stage input/output mini */
+.io{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.io div{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:11px 14px;font-size:13.5px;box-shadow:var(--shadow)}
+.io b{display:block;font-size:12px;color:var(--gray-500);letter-spacing:.5px;margin-bottom:3px}
+
+/* flow chips */
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0;font-size:13px}
+.flow .step{background:#fff;border:1px solid var(--gray-300);border-radius:8px;padding:5px 11px;box-shadow:var(--shadow)}
+.flow .step.fpga{border-color:var(--cyan);background:var(--cyan-light)}
+.flow .step.gpu{border-color:var(--green);background:var(--green-light)}
+.flow .step.cpu{border-color:var(--gray-300);background:var(--gray-100)}
+.flow .arrow{color:var(--gray-500)}
+
+/* term cards */
+.terms{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.term{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);font-size:13px;line-height:1.7}
+.term .t-name{font-weight:700;color:var(--primary-dark);font-size:13.5px;margin-bottom:3px}
+.term .t-en{color:var(--gray-500);font-weight:400;font-size:11.5px;margin-left:4px}
+
+/* funnel bars */
+.funnel{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:16px 18px;margin:14px 0;box-shadow:var(--shadow)}
+.funnel .row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px}
+.funnel .lbl{width:120px;flex-shrink:0;color:var(--gray-700);text-align:right;font-size:12.5px}
+.funnel .track{flex:1;background:var(--gray-100);border-radius:6px;height:22px;position:relative;overflow:hidden}
+.funnel .bar{height:100%;border-radius:6px;display:flex;align-items:center;padding-left:8px;color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap}
+.b1{width:100%;background:linear-gradient(90deg,#0f766e,#134e4a)}
+.b2{width:6.3%;background:var(--cyan);min-width:64px}
+.b3{width:15.6%;background:var(--green);min-width:80px}
+.b4{width:2%;background:var(--amber);min-width:52px}
+.b5{width:0.6%;background:var(--gray-500);min-width:44px}
+
+/* quiz */
+details{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:12px 16px;margin:10px 0;box-shadow:var(--shadow)}
+details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--gray-900);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"▸";color:var(--primary);margin-right:8px;display:inline-block;transition:.15s}
+details[open] summary::before{transform:rotate(90deg)}
+details .ans{margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-300);font-size:13.5px;color:var(--gray-700)}
+
+/* mnemonic */
+.mnemonic{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.mnemonic div{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:12px 10px;text-align:center;box-shadow:var(--shadow)}
+.mnemonic .m-num{font-size:11px;color:var(--gray-500);letter-spacing:1px}
+.mnemonic .m-word{font-weight:800;color:var(--primary-dark);font-size:15px;margin:2px 0 2px}
+.mnemonic .m-desc{font-size:11.5px;color:var(--gray-500);line-height:1.5}
+
+footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--gray-200);color:var(--gray-500);font-size:12.5px;line-height:1.8}
+.tagchip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--gray-100);border:1px solid var(--gray-200);color:var(--gray-700);margin-left:6px;vertical-align:1px}
+
+@media(max-width:1000px){
+  .wrapper{flex-direction:column;padding:0 14px;gap:0}
+  aside{width:auto;flex:0 0 auto;order:-1;padding:20px 0 0;position:static;max-height:none;overflow:visible}
+  .toc{display:flex;flex-wrap:wrap;gap:2px 14px;border-bottom:1px solid var(--gray-200);padding-bottom:12px}
+  .toc-title{width:100%;margin-bottom:6px}
+  .toc a{border-left:none;padding:2px 0;font-size:12.5px}
+  .toc a.sub{display:none}
+  main{max-width:100%;padding-top:24px}
+  .hero{padding:24px 20px}
+  .hero h1{font-size:22px}
+  .terms,.io{grid-template-columns:1fr}
+  .mnemonic{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrapper">
+<main>
+
+<div class="hero">
+  <h1>亿级像素下的微弱目标追踪<br>FPGA + GPU 流水线 · 八阶段零基础讲解</h1>
+  <div class="subtitle">
+    <span>📅 2026-11</span>
+    <span>🎯 2.68 亿像素 · 25 fps</span>
+    <span>🧩 8 个阶段 · 30+ 术语</span>
+    <span>📚 作业配套讲解版</span>
+  </div>
+  <div class="desc">这份文档假设你<strong>没做过任何工业检测</strong>，也没写过 FPGA/GPU 程序。读完你应该能回答：为什么找一个小点要拆成八步？每一步在干什么、为什么放在那块芯片上、如果去掉会怎样。</div>
+</div>
+
+<section id="intro">
+<h2><span class="num">0</span>先认识主角：一个夸张的相机</h2>
+<p class="lead">整份作业讨论的，是一个听起来像科幻的设定。把它换算成你能感知的数字，后面每一个设计决策就都有了理由。</p>
+
+<p>想象一台"超级相机"：</p>
+<ul>
+<li>它一次拍下的照片有 <strong>16384 × 16384 ≈ 2.68 亿像素</strong>——一张照片的原始数据就有 <strong>512 MiB</strong>（比你一部手机拍的所有照片加起来还大）；</li>
+<li>它每秒拍 <strong>25 张</strong>，所以每秒流过 <strong>67 亿个像素</strong>，原始数据率 <strong>13.4 GB/s</strong>（差不多是一整块高端固态硬盘的读取速度）；</li>
+<li>它要在一整张照片里找一个目标：这个目标只有 <strong>1～3 个像素</strong>大，亮度只比背景高一点点（信噪比 SNR ≈ 3，肉眼基本看不见），而且在移动；</li>
+<li>系统必须在 <strong>0.1 秒内</strong>发现它并持续报告位置。</li>
+</ul>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+这就像<strong>站在足球场看台上，用一台能看清每根草的超高像素相机，去找一只在草地上飞的萤火虫</strong>。你不能把每张照片都放大到每个像素去人工检查——来不及；也不能把整张图直接丢给最聪明的算法——算不动。你只能设计一条"筛子流水线"：先用便宜的方法把可疑的地方圈出来，再对少数可疑点做仔细判断。
+</div>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+<strong>整个系统的核心思想只有一句：便宜的操作扫全图，贵的操作只碰少数候选。</strong>后面八个阶段，都是这句话的展开。
+</div>
+</section>
+
+<section id="overview">
+<h2><span class="num">1</span>全局：为什么必须拆成八个阶段</h2>
+
+<p>先看那张被你圈红的表格。它其实是一条<strong>工厂流水线</strong>：每一站处理完，把"半成品"交给下一站，数据量一站比一站小，处理一站比一站精细。</p>
+
+<div class="flow">
+  <span class="step fpga">预处理</span><span class="arrow">→</span>
+  <span class="step fpga">背景抑制</span><span class="arrow">→</span>
+  <span class="step fpga">粗检测</span><span class="arrow">→</span>
+  <span class="step fpga">ROI 生成</span><span class="arrow">→</span>
+  <span class="step gpu">精检测</span><span class="arrow">→</span>
+  <span class="step gpu">时空积累</span><span class="arrow">→</span>
+  <span class="step gpu">跟踪</span><span class="arrow">→</span>
+  <span class="step cpu">输出</span>
+</div>
+
+<h3>1.1 三个"扛不住"，逼出了这条流水线</h3>
+
+<table>
+<tr><th>现实约束</th><th>具体数字</th><th>后果</th></tr>
+<tr><td><strong>带宽扛不住</strong></td><td>原始数据 13.4 GB/s</td><td>就算用最快的 PCIe 总线（约 25 GB/s 理论值），一个相机就吃掉一半多；而且 GPU 根本来不及算全图</td></tr>
+<tr><td><strong>存储扛不住</strong></td><td>一帧 512 MiB，做"多帧背景"要存好几帧</td><td>整帧级别的时域处理需要外部内存和海量读写带宽，成本爆炸</td></tr>
+<tr><td><strong>算力/功耗扛不住</strong></td><td>全图跑深度网络要几十 TFLOPS</td><td>机载/地面设备的功耗和散热不允许，延迟也压不住</td></tr>
+</table>
+
+<h3>1.2 数据漏斗：每过一站，数据就少一大截</h3>
+
+<p>这是整份文档里最重要的一张图——把"数据量"想象成水，八阶段就是八层滤网：</p>
+
+<div class="funnel">
+  <div class="row"><span class="lbl">原始图像</span><div class="track"><div class="bar b1">512 MiB / 帧 · 13.4 GB/s</div></div></div>
+  <div class="row"><span class="lbl">二值掩码</span><div class="track"><div class="bar b2">32 MiB</div></div></div>
+  <div class="row"><span class="lbl">ROI 小块批</span><div class="track"><div class="bar b3">80 MB（1 万候选）</div></div></div>
+  <div class="row"><span class="lbl">检测结果</span><div class="track"><div class="bar b4">约 2 MB</div></div></div>
+  <div class="row"><span class="lbl">航迹列表</span><div class="track"><div class="bar b5">约 100 KB</div></div></div>
+</div>
+
+<p>注意一个反直觉的点：<strong>掩码（32 MiB）比 ROI 批（80 MB）还小</strong>。这说明"数据缩减"不是每一步都单调下降的——ROI 打包时体积会暂时变大，但相比原始 512 MiB 已经小了 6 倍多，而且 GPU 从此只需要处理这些小块。数据漏斗看的是<strong>最终交给最贵算力的量</strong>。</p>
+
+<h3>1.3 这八个阶段对应的"数据形态"</h3>
+
+<table>
+<tr><th>阶段</th><th>输入形态</th><th>输出形态</th><th>它解决的问题</th></tr>
+<tr><td class="hl">预处理</td><td>原始像素</td><td>干净的像素</td><td>相机本身不完美：坏点、灵敏度不一致、噪声</td></tr>
+<tr><td class="hl">背景抑制</td><td>干净像素</td><td>只剩下"突出的东西"</td><td>大片背景（云、地面、水面）比目标亮得多</td></tr>
+<tr><td class="hl">粗检测</td><td>抑制后的图</td><td>0/1 掩码</td><td>把"可疑点"标出来，宁可多标</td></tr>
+<tr><td class="hl">ROI 生成</td><td>掩码</td><td>一叠 64×64 小图</td><td>把"点"变成 GPU 能高效处理的小块</td></tr>
+<tr><td class="hl">精检测</td><td>小图块</td><td>确认的目标 + 亚像素坐标</td><td>粗检测的虚警太多，需要神经网络二审</td></tr>
+<tr><td class="hl">时空积累</td><td>多帧小图</td><td>增强后的检测</td><td>单帧太弱，靠"多看几帧"提升信噪比</td></tr>
+<tr><td class="hl">跟踪</td><td>每帧的检测点</td><td>带编号的连续航迹</td><td>把零散的点连成"同一个目标"的故事</td></tr>
+<tr><td class="hl">输出</td><td>航迹</td><td>告警 / 显示 / 存档</td><td>给人看、给系统用、给模型回流数据</td></tr>
+</table>
+
+<div class="callout note">
+<span class="tag">读法提醒</span>
+表格里"背景抑制"和"粗检测"很容易混：<strong>前者是"把背景压暗"，后者是"画一条线做判决"</strong>。抑制不产生判决结果，检测才产生 0/1。
+</div>
+</section>
+
+<section id="columns">
+<h2><span class="num">2</span>表格右边两列：计算特征和硬件，到底在说什么</h2>
+
+<p>你截图里那张表有四列：<strong>阶段 | 方法 | 计算特征 | 硬件</strong>。第三、四列对初学者最不友好，先用大白话翻译一遍。</p>
+
+<h3>2.1 三种芯片，三种性格</h3>
+
+<div class="terms">
+  <div class="term">
+    <div class="t-name">CPU<span class="t-en">中央处理器</span></div>
+    几个"博士生"：什么复杂逻辑都会，能处理分支、调度、文件、网络；但人少，同时只能干几件事。
+  </div>
+  <div class="term">
+    <div class="t-name">GPU<span class="t-en">图形处理器</span></div>
+    几千个"小学生"：只会做简单算术（乘加），但几千人同时做同样的题，速度极快。适合矩阵乘法、并行假设。
+  </div>
+  <div class="term">
+    <div class="t-name">FPGA<span class="t-en">现场可编程门阵列</span></div>
+    一块"可以自己画电路"的芯片：你把处理逻辑做成真正的硬件流水线，数据像传送带一样流过，每个时钟处理一批像素。延迟固定、功耗低，但"画电路"的开发周期比写软件长。
+  </div>
+</div>
+
+<h3>2.2 "计算特征"那一列逐条翻译</h3>
+
+<table>
+<tr><th>表里写的</th><th>大白话</th><th>为什么适合那块芯片</th></tr>
+<tr><td><strong>逐像素、局部窗口、可全并行</strong></td><td>每个像素独立算，或者只看它周围几个邻居；像素之间互不依赖，可以几万个同时算</td><td>FPGA 天生就是"并行电路"，一个时钟能同时处理几十个像素</td></tr>
+<tr><td><strong>窗口/迭代、规则</strong></td><td>要在小窗口里统计（均值、方差），流程固定、没有复杂分支</td><td>FPGA 用几行缓存就能边流边算，延迟固定</td></tr>
+<tr><td><strong>局部统计、确定性</strong></td><td>每个像素和周围一小圈比大小，规则完全确定</td><td>FPGA 不需要"调度"，算完立刻出结果，告警系统喜欢这种确定性</td></tr>
+<tr><td><strong>并行 CCL + 散射 DMA</strong></td><td>同时给很多连通块编号，然后把分散在画面各处的小块"打散搬运"到内存</td><td>FPGA 有专门的 DMA 引擎，能高效搬运不连续的数据块</td></tr>
+<tr><td><strong>批量 GEMM、可量化</strong></td><td>大量矩阵乘法；权重可以压成 INT8 整数（你之前学的量化）</td><td>GPU 的看家本领，Tensor Core 一秒算几万亿次</td></tr>
+<tr><td><strong>状态空间并行</strong></td><td>同时推演成百上千个"目标可能怎么动"的假设</td><td>GPU 几千个核，一个核负责一个假设</td></tr>
+<tr><td><strong>控制流密集、关联矩阵</strong></td><td>大量 if/else：这个检测点该配给哪条航迹？组合可能性爆炸</td><td>GPU 只能做"批量距离计算"，最终决策仍靠 CPU 或小规模并行</td></tr>
+<tr><td><strong>—（输出）</strong></td><td>控制逻辑、界面、存盘、网络</td><td>CPU 最擅长</td></tr>
+</table>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+<strong>规则固定、逐像素 → FPGA；矩阵大、假设多 → GPU；要调度、要交互 → CPU。</strong>这不是教条，而是"数据量 × 延迟 × 功耗"算出来的工程结论。
+</div>
+</section>
+
+<section id="s1">
+<h2><span class="num">3</span>预处理：把相机刚拍出来的"毛坯"修干净</h2>
+
+<p class="lead">一句话：<strong>每个像素都要过一遍的"修图"工序</strong>。它不减少数据量，但决定后面所有步骤能不能看见目标。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+你手机拍完照片会先干嘛？修掉屏幕坏点、把偏色校回来、降噪。预处理就是给这台超级相机做同样的事，只不过是<strong>每秒 67 亿个像素、每个像素都做</strong>。
+</div>
+
+<div class="io">
+  <div><b>输入</b>传感器原始读数（16 bit 整数/像素）</div>
+  <div><b>输出</b>校正后、干净的像素（还是 16 bit，数量不变）</div>
+</div>
+
+<h3>3.1 坏点校正：永远黑/永远白的像素</h3>
+<p>传感器的制造工艺不可能完美，总有几个像素"坏了"：读出来永远是 0 或者永远是最大值。它们看起来就像一个个亮点/黑点，和我们要找的微弱目标一模一样。</p>
+<p><strong>做法：</strong>出厂时把坏点位置记在一张"黑名单"里（通常只有几百个），运行时用<strong>周围正常像素的中值</strong>替换它。用中值而不是平均值，是为了不被旁边的另一个亮点带偏。</p>
+
+<h3>3.2 NUC（非均匀性校正）：让所有像素"音量一致"</h3>
+<p>就算像素没坏，每个像素的"感光灵敏度"也略有差异：同样照一片均匀的灰布，有的像素读 100，有的读 103。这种差异叫 <strong>FPN（固定图案噪声，Fixed Pattern Noise）</strong>。</p>
+<p>为什么致命？<strong>目标只比背景亮一点点（SNR≈3）</strong>，而 FPN 的起伏可能比目标还大——不校正，目标直接淹没在"像素间的假纹理"里。</p>
+<p><strong>做法（两点校正）：</strong></p>
+<pre>校正后 = (原始读数 − 偏置) × 增益
+Y = (X − B) · G</pre>
+<p>每个像素配一对 <code>B</code>（偏置）和 <code>G</code>（增益），由出厂标定（拍两张不同亮度的均匀参考图）算出来。</p>
+
+<h3>3.3 去噪：压掉随机的"沙沙声"</h3>
+<p>传感器还有暗电流噪声、读出噪声，表现为随机的细碎颗粒。用局部均值/中值/小波滤波压掉。注意：<strong>微弱目标和噪声在数学上长得几乎一样</strong>，去噪不能太狠，否则目标先被滤没了——这是整条流水线的第一个"平衡点"。</p>
+
+<h3>3.4 为什么放在 FPGA</h3>
+<ul>
+<li>全是"逐像素、规则固定"的运算：查表、乘加、比较，没有复杂分支；</li>
+<li>FPGA 可以设计成 32 路并行，一个时钟周期处理 32 个像素，6.7 Gpix/s 轻松吃下；</li>
+<li>如果放到 GPU，得先把 13.4 GB/s 的原始数据搬过总线——<strong>搬运本身就是瓶颈</strong>，还没开始算就已经输了。</li>
+</ul>
+
+<div class="callout pitfall">
+<span class="tag">常见误解</span>
+"预处理不就是洗数据吗，为什么算一个阶段？"——因为它<strong>不减少数据量</strong>（1 像素进、1 像素出），但它是唯一一个"每个像素都必须做"的阶段，也是最便宜、最该并行化的阶段。工业检测里，80% 的弱目标漏检根源都在辐射校正没做好。
+</div>
+
+<div class="callout exam">
+<span class="tag">老师可能追问</span>
+<strong>逐像素的 NUC 查找表为什么不直接存？</strong>2.68 亿像素 × 4 字节 = 约 1 GB，只能放外部内存；每个像素还要多读 4 字节，等于在像素流上再压 26.8 GB/s 的带宽。工程上通常退一步：只做<strong>列向/行向</strong>的固定图案校正（16384 列 × 4 字节 = 64 KB，放片上内存），或者干脆用传感器内置的校正。<strong>算法正确 ≠ 工程可行</strong>，这是第一个例子。
+</div>
+</section>
+
+<section id="s2">
+<h2><span class="num">4</span>背景抑制：把"大片的东西"压下去，让"小东西"浮出来</h2>
+
+<p class="lead">一句话：<strong>减掉背景，只留下"和周围不一样"的部分</strong>。注意它只提高对比度，<em>不做判决</em>。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+站在河边找一条小鱼：水面全是波浪的亮纹，鱼只是一个小黑点。背景抑制就是<strong>把波浪的规律减掉</strong>，剩下的才是鱼。或者想象监控视频里把"平均背景"算出来——走动的人会被"抹掉"，留下的正是变化的部分。
+</div>
+
+<div class="io">
+  <div><b>输入</b>干净的像素图</div>
+  <div><b>输出</b>背景被压暗的"残差图"（还是全尺寸）</div>
+</div>
+
+<h3>4.1 Top-hat（顶帽变换）：用"形态学"估计背景</h3>
+<p>形态学里有两个基本操作，都很好理解：</p>
+<ul>
+<li><strong>腐蚀（erosion）</strong>：在一个小窗口（叫"结构元"，比如 7×7）里取<strong>最小值</strong>——亮斑会被"啃掉一圈"；</li>
+<li><strong>膨胀（dilation）</strong>：取<strong>最大值</strong>——亮斑又"长回来"。</li>
+</ul>
+<p>先腐蚀再膨胀叫<strong>开运算（opening）</strong>。它的效果是：<strong>把比结构元小的亮东西抹掉，只保留大块的背景</strong>。于是：</p>
+<pre>Top-hat = 原图 − 开运算(原图)
+        = 原图 − 大块背景
+        = 只剩下比窗口小的亮斑（目标）</pre>
+
+<p>用一维剖面看最直观（背景是缓慢起伏的山丘，目标是一个小尖峰）：</p>
+<pre>原始剖面:
+        ▲ 目标尖峰
+   ～～～～╱╲～～～～～      ← 缓慢起伏的背景
+─────────────────────────
+
+开运算后（大块背景被保留，小尖峰被抹掉）:
+   ～～～～～～～～～～～
+─────────────────────────
+
+相减得到 Top-hat:
+            ▮
+─────────────────────────   ← 只剩小尖峰
+</pre>
+<p>如果目标比背景<strong>暗</strong>（黑点），就用<strong>黑帽变换</strong>（闭运算 − 原图），原理对称。</p>
+
+<div class="callout pitfall">
+<span class="tag">坑</span>
+结构元（窗口）到底取多大？<strong>必须比目标大、比背景纹理小</strong>。窗口太大，慢变的云层也变成"目标"；窗口太小，目标会被开运算吃掉。这个尺寸是调出来的，不是理论算出来的。
+</div>
+
+<h3>4.2 中值滤波：双刃剑</h3>
+<p>取窗口内的中值，能去掉孤立的"椒盐噪声"。但注意：<strong>一个 1 像素的目标，和一个 1 像素的噪点，长得一模一样</strong>。中值滤波会把两者一起抹掉。所以工业系统里中值滤波要么不用，要么窗口极小、只用于非检测通道。</p>
+
+<h3>4.3 IPI / 低秩稀疏分解：把"背景像块布，目标像破洞"</h3>
+<p>把整张图切成很多小块。背景块之间高度相似（天空还是天空、地面还是地面），数学上叫<strong>低秩</strong>；目标是少数、零散、和谁都不像的异常，叫<strong>稀疏</strong>。于是问题变成：<strong>把矩阵拆成"低秩背景 + 稀疏目标"</strong>。</p>
+<pre>图像矩阵 M ≈ L(低秩背景) + S(稀疏目标)
+求解：min ‖L‖* + λ‖S‖₁,  s.t. M = L + S</pre>
+<p>这类算法要反复迭代（每次迭代都是矩阵运算），<strong>计算重、适合 GPU</strong>。这也是表格里"IPI 类迭代"被放在括号里、硬件写 GPU 的原因。</p>
+
+<h3>4.4 时域 IIR 背景：让"变化的东西"留下来</h3>
+<p>把"历史背景"和"当前帧"按比例混合，得到会慢慢更新的背景：</p>
+<pre>B_t = (1 − α) · B_{t−1} + α · X_t      (α ≈ 0.05 ~ 0.1)</pre>
+<p>然后用当前帧减背景：<code>X_t − B_t</code>。缓慢变化的大片背景被"记"进 B，快速移动/闪亮的目标则留在残差里。α 越小，背景更新越慢，对慢目标越敏感，但越怕光照突变。</p>
+
+<div class="callout pitfall">
+<span class="tag">工程上必须让步的地方</span>
+整帧背景 = 512 MiB，每帧读写约 26.8 GB/s——超过单通道 DDR 内存的极限，而且要处理"相机自己在动导致对不齐"的配准问题。<strong>所以实际系统不把时域 IIR 放在 FPGA 全图上做，而是挪到 GPU、只对 ROI 小图做</strong>（64×64 的块，内存 KB 级、带宽可忽略）。同一个算法，换到 ROI 级就从"做不起"变成"免费"——这是整条流水线最重要的取舍。
+</div>
+
+<h3>4.5 为什么放在 FPGA</h3>
+<p>Top-hat、中值、局部统计都是"窗口运算"：每个输出像素只看周围一个小窗口。FPGA 只要缓存几行像素（叫<strong>行缓存</strong>），让数据边流边算，延迟固定、规则简单。IPI 这种迭代优化是例外，放 GPU。</p>
+
+<div class="callout exam">
+<span class="tag">老师可能追问</span>
+<strong>"背景抑制"和"检测"的边界在哪？</strong>抑制只改变像素值（让目标相对背景更突出），输出还是一张图；检测要<strong>做判决</strong>（这个像素是目标吗？），输出是 0/1 掩码。抑制做得好，检测阈值可以定得更低，召回更高。
+</div>
+</section>
+
+<section id="s3">
+<h2><span class="num">5</span>粗检测：画一条"及格线"，把所有可疑点标出来</h2>
+
+<p class="lead">一句话：<strong>给每个像素定一个局部阈值，超过就标 1，否则标 0</strong>。这一级的原则是"宁可错杀一千，不可放过一个"。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+考试先按"及格线"筛人，不是选状元。粗检测的及格线故意定得很松——因为<strong>漏掉的目标后面再也找不回来，而多标的虚警只是多花一点算力</strong>。
+</div>
+
+<h3>5.1 CFAR（恒虚警率检测）：为什么不能用一个全局阈值</h3>
+<p>最朴素的做法是"全图大于 100 就算目标"。但真实画面里，左边是阴影（整体亮度 20），右边是亮云（整体亮度 300）——同一个阈值，在左边把噪声全标成目标，在右边把真目标漏掉。</p>
+<p><strong>CFAR 的思路：每个像素只和它周围一小圈比。</strong>在它周围取一个"环带"估计局部背景的均值 μ 和波动 σ，阈值定为：</p>
+<pre>T = μ + k · σ        (k 通常取 3 ~ 5)</pre>
+<p>这样背景亮的地方阈值自动抬高，暗的地方自动降低，<strong>虚警率在任何亮度区域都保持稳定</strong>——这就是"恒虚警"名字的由来。</p>
+
+<p>窗口长这样（中间是待测像素，外面一圈是保护单元，最外圈是参考单元）：</p>
+<pre>┌───────────────────────────┐
+│ ░░░ 参考环带（估背景） ░░░ │
+│ ░░ ┌───────────────┐ ░░░ │
+│ ░░ │  保护单元      │ ░░░ │   ← 保护单元:防止目标自己
+│ ░░ │    █ 目标 █    │ ░░░ │      污染背景均值
+│ ░░ └───────────────┘ ░░░ │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░░ │
+└───────────────────────────┘
+      T = 环带均值 + k × 环带标准差
+</pre>
+
+<div class="callout keybox">
+<span class="tag">参数直觉</span>
+k 越大 → 阈值越高 → 虚警越少，但弱目标越容易漏。<br>
+k 越小 → 阈值越低 → 目标越不容易漏，但虚警越来越多，后面 GPU 会被压垮。<strong>粗检测的 k 是一个"召回 vs 算力"的旋钮。</strong>
+</div>
+
+<h3>5.2 双门限：种子 + 生长</h3>
+<p>只用一个阈值很难同时兼顾"弱目标不丢"和"虚警不多"。常用技巧是双门限：</p>
+<ul>
+<li><strong>高阈值 T_high</strong>：只让"很确定"的像素当过种子；</li>
+<li><strong>低阈值 T_low</strong>：以种子为中心，把周围超过低阈值的像素也纳入（生长），把弱一点的目标也捞回来。</li>
+</ul>
+<p>这就像种树：先找到几棵确定活的苗（种子），再把周围符合条件的土都划进这块地（生长）。</p>
+
+<h3>5.3 LCM（局部对比度）：另一种"和周围比"的方式</h3>
+<p>LCM 不算均值方差，而是直接比较<strong>中心像素和周围环带的亮度比</strong>：中心比周围亮得越多，越可能是目标。它对缓慢变化的背景不敏感，计算比 CFAR 还便宜，常和 CFAR 一起用、互为补充。</p>
+
+<h3>5.4 输出：一张 0/1 掩码</h3>
+<p>检测完，我们得到一张和原图一样大的"黑白图"：1 表示"可疑"，0 表示"背景"。它的体积从 512 MiB 降到约 32 MiB（每像素 1 bit），但<strong>此时 1 的数量可能非常多</strong>——杂波、云边缘、噪声都会被标出来，等下一步打包。</p>
+
+<h3>5.5 为什么放在 FPGA</h3>
+<p>CFAR 是典型的"局部窗口统计"：每个像素都要算周围一圈的均值和方差。FPGA 用行缓存 + 列和数组，可以做到"像素流进来，判决立刻流出去"，确定性和吞吐都完美。</p>
+
+<div class="callout pitfall">
+<span class="tag">坑</span>
+阈值定得太低，一帧可能冒出 <strong>10 万个</strong>候选，ROI 打包和 GPU 全被压垮；定得太高，SNR=3 的目标直接消失。所以实际系统会加<strong>自适应门控</strong>：ROI 队列快满了就自动把阈值抬高一点（就像水库快满了开闸泄洪），空了再降回来。
+</div>
+
+<div class="callout exam">
+<span class="tag">老师可能追问</span>
+<strong>为什么不用神经网络直接做检测？</strong>因为全图 2.68 亿像素，神经网络每个像素哪怕只做 100 次乘加，就是 268 亿次运算/帧，GPU 的功耗和延迟都扛不住；而 CFAR 每个像素只要十几次比较和加法，FPGA 轻松跑满 25 帧。神经网络留给下一步的 ROI 精检测——<strong>把贵的东西留给少数候选</strong>。
+</div>
+</section>
+
+<section id="s4">
+<h2><span class="num">6</span>ROI 生成：把"点"变成"一叠小图块"，打包发给 GPU</h2>
+
+<p class="lead">一句话：<strong>把掩码里相邻的 1 聚成一个个候选区域，裁成固定大小的小图，连同坐标信息打包</strong>。它是整条流水线的"数据缩减闸口"。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+快递分拣中心：先扫描出所有包裹（连通域），把同一目的地的包裹装进一个小箱子（合并/裁剪），贴上面单（元数据），然后整箱装上货车（DMA 批量发送）。
+</div>
+
+<div class="io">
+  <div><b>输入</b>0/1 掩码（全图尺寸）</div>
+  <div><b>输出</b>一叠 64×64 小图 + 每个小图的元数据（坐标、时间戳、置信度）</div>
+</div>
+
+<h3>6.1 连通域标记（CCL）：把相邻的点聚成一团</h3>
+<p>掩码里可能有一堆 1 散落各处。我们把<strong>上下左右斜着相邻</strong>的 1 归为同一个"连通域"，并给它一个编号。就像在棋盘上把连在一起的黑子圈出来。</p>
+
+<pre>掩码:              连通域标记后:
+0 0 1 1 0 0        0 0 A A 0 0
+0 1 1 0 0 1        0 A A 0 0 B
+0 1 0 0 1 1        0 A 0 0 B B
+</pre>
+
+<p><strong>难点在于"边流边标"：</strong>FPGA 不会等整张图存完再处理，像素是一个一个流过来的。当发现"左边这一团"和"上面这一团"其实连在一起时，要能把两个编号合并——这就是<strong>并查集（union-find）</strong>：像合并两个微信群，所有成员改挂到同一个新群号下。</p>
+
+<p>每个连通域同时累计这些统计量，后面都要用：</p>
+<table>
+<tr><th>统计量</th><th>用途</th></tr>
+<tr><td>面积（像素数）</td><td>滤掉太大的云块；1～3 像素的目标不能按面积滤</td></tr>
+<tr><td>外接框 / 质心</td><td>决定裁剪的中心位置</td></tr>
+<tr><td>峰值亮度、背景均值</td><td>算局部信噪比，给后面的网络当辅助特征</td></tr>
+</table>
+
+<h3>6.2 合并与筛选</h3>
+<ul>
+<li><strong>合并：</strong>两个连通域离得很近（比如质心距离 &lt; 8 像素），合并成一个 ROI。否则同一个目标会被切成两块，GPU 要算两次，跟踪器还会以为有两个目标。</li>
+<li><strong>筛选：</strong>面积太大（云、建筑边缘）直接丢；面积 1 像素的<strong>不能丢</strong>——弱目标本来就只有一个像素，丢了就全错了。</li>
+<li><strong>限流：</strong>每帧最多打包 2 万个 ROI；超了按峰值信噪比截断，并触发阈值自适应（见上一节）。</li>
+</ul>
+
+<h3>6.3 裁剪打包：切出 64×64 的小图</h3>
+<p>以质心为中心，从<strong>原始像素图</strong>（不是掩码）里切一块 64×64，附带元数据：帧号、硬件时间戳、中心坐标、峰值、局部均值/方差、粗检置信度。攒够一批（比如 512 个）就通过 DMA 一次性发给 GPU。</p>
+
+<p>为什么要固定 64×64？因为 GPU 最喜欢<strong>整齐的批量数据</strong>：512 个 64×64 的小图可以直接拼成一个 512×64×64 的张量，一次矩阵运算算完，效率最高。</p>
+
+<h3>6.4 算一笔缩减账</h3>
+<pre>全图:      2.68 亿像素/帧
+1 万候选:  10,000 × 64×64 = 4,100 万像素/帧
+缩减比:    2.68 亿 ÷ 4,100 万 ≈ 6.5 倍
+
+按带宽:    13.4 GB/s → 约 2 GB/s
+如果候选更稀疏(2 千个),缩减比可以到 30 倍以上
+</pre>
+<p>注意：<strong>缩减比不是一个固定数字</strong>，它取决于场景里有多少候选——目标越稀疏、阈值越干净，缩减越狠。这也解释了为什么"阈值不能定太低"。</p>
+
+<h3>6.5 两个工程坑</h3>
+<div class="callout pitfall">
+<span class="tag">坑 1：裁剪要"回到过去"</span>
+一个连通域要等整行扫完才能确定质心，但那一刻像素流已经走过去了。解决办法是给像素流加一条<strong>延迟线</strong>：只缓存"小图上半块"的 32 行——上半块从缓存里取，下半块在接下来的 32 行里随像素流补进来。<strong>整行宽 16384 像素 × 32 行 × 2 字节 = 1 MiB</strong>，大 FPGA 勉强放得下，但要占掉可观的片上存储（还得留给 CCL 表和流水线 FIFO）；所以实际会把画面切成 2048 列一条的"竖条"，一条的延迟线只要 <strong>2048 × 32 × 2 字节 = 128 KiB</strong>。
+</div>
+<div class="callout pitfall">
+<span class="tag">坑 2：条带边界的连通域</span>
+按竖条处理时，一个目标可能横跨两条的边界。必须在条边界维护"活跃标签表"，下一条开始时把两边同一目标合并——这是整个 FPGA 前端最容易藏 bug 的地方，测试时要专门造"跨边界目标"的用例。
+</div>
+
+<h3>6.6 为什么放在 FPGA</h3>
+<p>流式 CCL 需要"边流边合并标签"，DMA 需要"把分散在画面各处的块高效搬运"，这两件事都是 FPGA 的强项；而且这一步直接决定发给 GPU 的数据量，放在数据源头做，省的是整条总线的带宽。</p>
+</section>
+
+<section id="s5">
+<h2><span class="num">7</span>精检测：让神经网络对每个小图块"二审"</h2>
+
+<p class="lead">一句话：<strong>粗检测负责"宁可错杀"，精检测负责"把冤案平反"</strong>。它只处理 ROI 小块，所以可以用很深、很贵的网络。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+机场安检：所有人先过金属探测门（粗检测，快但会响很多次），只有可疑行李才开箱人工检查（精检测，慢但准）。没人会把所有行李都开箱——那就是"全图上神经网络"，来不及。
+</div>
+
+<div class="io">
+  <div><b>输入</b>一批 64×64 小图块 + 元数据</div>
+  <div><b>输出</b>每个候选的"真目标概率"和亚像素坐标</div>
+</div>
+
+<h3>7.1 CNN 是什么，用一句话</h3>
+<p>卷积神经网络（CNN）就是一堆"小放大镜"：每层用小窗口在图上滑来滑去，提取边缘、角点、纹理，一层比一层抽象，最后判断"这块图里有没有目标"。它的参数（权重）是在大量例子上训练出来的，不用人写规则。</p>
+
+<h3>7.2 为什么这里能用神经网络，粗检测却不用</h3>
+<table>
+<tr><th></th><th>全图 CNN（不可行）</th><th>ROI CNN（可行）</th></tr>
+<tr><td>像素量</td><td>2.68 亿/帧</td><td>4100 万/帧（少 6.5 倍）</td></tr>
+<tr><td>网络深度</td><td>只能很浅，否则算不动</td><td>可以很深、很贵</td></tr>
+<tr><td>功耗</td><td>机载/地面设备扛不住</td><td>可控</td></tr>
+<tr><td>延迟</td><td>全图排队，压不进 100 ms</td><td>批量并行，几毫秒</td></tr>
+</table>
+
+<h3>7.3 DNANet / UIU-Net 这类网络在干什么</h3>
+<p>它们不是"画框检测"，而是<strong>把找小目标当成"图像分割"</strong>：输入 64×64 的小块，输出同样大小的"概率图"，每个像素一个 0～1 的值，表示"这个像素属于目标的概率"。</p>
+<pre>输入 64×64 灰度图  ──CNN──▶  64×64 概率图
+                              ░░░░░░░░
+                              ░░██░░░░   ← 概率高的地方
+                              ░░██░░░░      就是目标
+                              ░░░░░░░░
+</pre>
+<p>为什么用分割而不是分类？因为微弱目标只有一两个像素，<strong>"这块图有没有目标"太粗糙，"每个像素是不是目标"才能定位到亚像素级</strong>。</p>
+
+<h3>7.4 亚像素定位：比一个像素还细</h3>
+<p>概率图的峰值可能落在两个像素之间。用<strong>概率加权质心</strong>（把邻域每个像素的坐标按概率加权平均），可以把定位精度做到 0.1～0.2 个像素。这对跟踪器很重要：位置越准，运动预测越稳。</p>
+
+<h3>7.5 量化：把网络压成 INT8</h3>
+<p>你之前学的量化正好用在这里：把权重和激活压成 8 位整数，推理时用 <strong>int8 乘加 + int32 累加 + 层间 requantize</strong>，速度提几倍、功耗降一半以上，精度几乎不掉。这也是"轻量 CNN、可量化"出现在表格里的原因。</p>
+
+<div class="callout pitfall">
+<span class="tag">坑</span>
+训练数据从哪来？真实的微弱目标极难标注（人眼都看不见），工业界普遍用<strong>注入式仿真</strong>：在真实背景上按已知信噪比叠加合成目标，生成带标签的训练集。仿真目标的形态（高斯斑、衍射斑）要和真实光学系统接近，否则网络学的是"假目标"。
+</div>
+
+<div class="callout exam">
+<span class="tag">老师可能追问</span>
+<strong>既然 CNN 这么强，为什么不直接用它替代前面所有步骤？</strong>算力账：全图 2.68 亿像素，深网络每像素几千次乘加，就是每帧上万亿次运算，25 fps 需要几十 TFLOPS——功耗和散热不允许。而"CFAR + ROI"只用十几亿次运算就把候选缩到 1/65，让 CNN 只需要处理小块。<strong>不是 CNN 不行，是它必须被用在刀刃上。</strong>
+</div>
+</section>
+
+<section id="s6">
+<h2><span class="num">8</span>时空积累（TBD）：单帧看不清的，多看几帧</h2>
+
+<p class="lead">一句话：<strong>目标在动、背景在乱，把连续多帧沿着目标的运动轨迹叠加，目标越来越亮，杂波互相抵消</strong>。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+夜里拍萤火虫：单张照片里它只是一个看不清的噪点。但你连拍 16 张，沿着它飞过的路线把亮度加起来——那条路线上会累出一条亮线，而背景噪点因为位置随机，叠加时互相抵消。<strong>这就是"检测前跟踪"（TBD, Track-Before-Detect）</strong>。
+</div>
+
+<div class="io">
+  <div><b>输入</b>连续 N 帧的 ROI 小图（还没做最终判决）</div>
+  <div><b>输出</b>增强后的检测结果（可能带运动轨迹）</div>
+</div>
+
+<h3>8.1 为什么有效：√n 的增益</h3>
+<p>把 n 帧的亮度直接相加（非相干积累），信噪比大约提升 <strong>√n 倍</strong>：</p>
+<pre>4 帧  → SNR × 2
+16 帧 → SNR × 4
+64 帧 → SNR × 8</pre>
+<p>单帧 SNR=3 的目标，积累 16 帧后等效 SNR≈12，虚警率就能压到可接受的水平。<strong>弱目标的"信息"其实在时间维里，不在单帧里。</strong></p>
+
+<h3>8.2 DP-TBD：枚举"目标可能怎么动"，选最亮的轨迹</h3>
+<p>目标可能有各种方向和速度。DP-TBD（动态规划 TBD）的做法是：</p>
+<ol>
+<li>把可能的运动枚举成一堆"速度假设"（比如 25 种方向 × 速度）；</li>
+<li>每个假设下，沿着预测的轨迹把多帧亮度累加；</li>
+<li>哪条轨迹累加后最亮，就认为目标走了那条路；</li>
+<li>用动态规划保证"全局最优路径"，而不是每帧贪心。</li>
+</ol>
+<pre>第1帧:  · · · ◆ · · ·
+第2帧:  · · · · ◆ · ·
+第3帧:  · · · · · ◆ ·
+沿这条轨迹叠加 → 3 帧亮度相加,SNR 提升 √3
+</pre>
+
+<h3>8.3 粒子滤波：撒一把"可能位置"，让它们自己聚过去</h3>
+<p>在目标可能出现的区域撒很多"粒子"（每个粒子是一个假设位置+速度）。每个粒子按运动模型往前漂，然后看它落在的位置亮不亮：亮的地方粒子权重变大、被复制；暗的地方权重变小、被淘汰。几帧之后，粒子会聚集到真实目标上。</p>
+<p>它适合<strong>非线性、非匀速</strong>的运动（比如目标突然拐弯），代价是计算量随粒子数增加。</p>
+
+<h3>8.4 为什么放在 GPU</h3>
+<p>无论是"25 个速度假设 × 1 万个候选"，还是"每个候选 512 个粒子"，都是<strong>大量互相独立的并行计算</strong>——GPU 几千个核正好一个核算一个假设/粒子。CPU 串行算会慢几个数量级。</p>
+
+<div class="callout pitfall">
+<span class="tag">坑</span>
+<ul style="margin:6px 0 0 20px">
+<li><strong>机动目标：</strong>TBD 默认目标匀速直线，突然拐弯会丢；需要多模型（匀速+转弯）或粒子滤波兜底。</li>
+<li><strong>配准误差：</strong>相机/平台在动，多帧叠加前必须把画面配准；差半个像素，积累增益就大打折扣。</li>
+<li><strong>延迟：</strong>积累 N 帧意味着要等 N 帧，和"100 ms 内告警"直接冲突。所以窗口不能太大，通常只对 ROI 小范围做，并和跟踪器共享缓存。</li>
+</ul>
+</div>
+
+<div class="callout exam">
+<span class="tag">老师可能追问</span>
+<strong>TBD 和跟踪的区别？</strong>TBD 在<strong>检测之前</strong>做：它拿的是没做最终判决的原始数据（概率图/亮度），通过多帧积累来"帮助检测"；跟踪在<strong>检测之后</strong>做：它拿到的是每帧已经确认的检测点，负责把它们连成航迹。TBD 的产物是"更强的检测"，跟踪的产物是"带编号的故事"。
+</div>
+</section>
+
+<section id="s7">
+<h2><span class="num">9</span>跟踪：把零散的点，连成"同一个目标"的故事</h2>
+
+<p class="lead">一句话：<strong>给每个目标一个编号，记住它从哪来、到哪去，并在它短暂消失时还能"接上"</strong>。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+看一场球赛：每一帧你都能看到场上有很多人（检测），但"跟踪"是记住<strong>7 号球员</strong>整场跑到了哪——哪怕他有一秒钟被别人挡住，你也知道他刚才在哪、接下来会往哪跑。
+</div>
+
+<h3>9.1 检测 ≠ 跟踪</h3>
+<table>
+<tr><th></th><th>检测（前面几阶段）</th><th>跟踪（本阶段）</th></tr>
+<tr><td>回答的问题</td><td>"这一帧，这个位置有没有目标？"</td><td>"这个目标是上一帧的哪一个？它接下来会去哪？"</td></tr>
+<tr><td>输出</td><td>一堆坐标（没有身份）</td><td>带编号的航迹（有身份、有历史）</td></tr>
+<tr><td>难点</td><td>虚警和漏检</td><td>谁配谁（数据关联）</td></tr>
+</table>
+
+<h3>9.2 卡尔曼滤波：先预测，再修正</h3>
+<p>卡尔曼滤波做两件事，循环往复：</p>
+<ul>
+<li><strong>预测（predict）：</strong>根据上一帧的位置和速度，推算"这一帧目标应该在哪"；</li>
+<li><strong>修正（update）：</strong>拿这一帧的实际检测和预测比对，如果检测在预测附近，就融合两者得到新估计；如果差太远，可能是虚警，不采信。</li>
+</ul>
+<pre>第 k−1 帧:       预测第 k 帧:        实际检测:
+   ● ─────────▶   ○(预测位置)        ✕(检测位置)
+                       ↘   修正   ↙
+第 k 帧:                ●(融合后的新估计)
+</pre>
+<p>它像一个"会自我纠正的预言家"：每次都先猜，猜错了按误差大小打折修正，所以不会被单个虚警带跑。</p>
+
+<h3>9.3 数据关联：多个预测、多个检测，谁配谁？</h3>
+<p>当画面里有几十个目标时，这一帧的 50 个检测点和上一帧的 40 条航迹，怎么配对？这就是<strong>数据关联</strong>问题。工业上有几种典型解法：</p>
+
+<div class="terms">
+  <div class="term">
+    <div class="t-name">门限（Gating）</div>
+    最基本的过滤：预测位置和检测位置距离超过某个范围，直接不配。像"相亲先看距离，太远不见"。
+  </div>
+  <div class="term">
+    <div class="t-name">JPDA<span class="t-en">联合概率数据关联</span></div>
+    不硬配，而是算"每个检测属于每条航迹的概率"，按概率加权更新。<strong>适合杂波中等、目标不太密</strong>的场景。
+  </div>
+  <div class="term">
+    <div class="t-name">MHT<span class="t-en">多假设跟踪</span></div>
+    保留多种"谁配谁"的可能性，形成一棵假设树，过几帧再剪枝定案。<strong>最准但最贵</strong>，适合目标密集、交叉多的场景。
+  </div>
+  <div class="term">
+    <div class="t-name">GM-PHD<span class="t-en">高斯混合概率假设密度</span></div>
+    不区分"哪个是哪个"，把整个目标集合当成一个概率分布来估计。<strong>适合目标数量未知、杂波极多的场景</strong>，但拿不到稳定的个体编号。
+  </div>
+</div>
+
+<h3>9.4 航迹管理：什么时候"确认"一个目标，什么时候删掉</h3>
+<ul>
+<li><strong>起始：</strong>新出现的检测，要连续 N 帧都出现（M/N 规则，比如 3/5）才确认为真航迹——防止单个虚警变成"幽灵目标"；</li>
+<li><strong>维持：</strong>每帧用关联上的检测更新；</li>
+<li><strong>终止：</strong>连续 M 帧没有检测就删除（目标可能走了、被挡住了、或本来就是虚警）；</li>
+<li><strong>编号：</strong>每个确认的航迹有唯一 ID，输出给人看的"目标 7 号"。</li>
+</ul>
+
+<h3>9.5 为什么放在 GPU（但又不能全放 GPU）</h3>
+<p>关联需要算"所有航迹 × 所有检测"的距离矩阵：1000 条航迹 × 10000 个检测 = 1000 万次距离计算/帧——这个可以并行，GPU 很快。但"到底选哪个配对"涉及大量 if/else 和组合决策，<strong>控制流密集</strong>，这部分往往回到 CPU 或只在 GPU 上做小规模并行。这也是表格里写"GPU（批量化）"而不是"GPU"的原因。</p>
+
+<div class="callout pitfall">
+<span class="tag">坑</span>
+<strong>目标交叉/遮挡 → ID 切换：</strong>两条航迹在画面里交叉，关联算法可能把身份配反，之后"7 号"和"9 号"就互换了。<strong>小目标没有纹理，不能像人脸跟踪那样用外观特征纠错</strong>（DeepSORT 那套在这里不灵），只能靠运动模型、强度特征和更聪明的关联。
+</div>
+
+<div class="callout exam">
+<span class="tag">老师可能追问</span>
+<strong>为什么不能直接用 TBD 的结果当跟踪结果？</strong>TBD 输出的是"这一批帧里最可能的轨迹"，它是<strong>批处理</strong>的、有延迟的；跟踪器是<strong>流式</strong>的，要每帧实时更新、要管理新目标出现/旧目标消失、要输出稳定 ID。两者互补：TBD 负责"从噪声里挖出弱目标"，跟踪负责"维护目标的一生"。
+</div>
+</section>
+
+<section id="s8">
+<h2><span class="num">10</span>输出：把结果变成人能用的东西</h2>
+
+<p class="lead">一句话：<strong>航迹列表 → 告警、显示、存档、回流训练数据</strong>。看起来最简单，但它是唯一和人打交道的环节。</p>
+
+<h3>10.1 输出什么</h3>
+<table>
+<tr><th>内容</th><th>用途</th></tr>
+<tr><td>目标 ID、位置、速度、置信度</td><td>显示、告警、下游系统消费</td></tr>
+<tr><td>历史轨迹点</td><td>复盘、画轨迹、算行为</td></tr>
+<tr><td>告警事件（进入区域/速度突变/新目标）</td><td>触发人工处置</td></tr>
+<tr><td>原始 ROI + 标签（人工复核后）</td><td>回流成训练数据，持续改进精检测网络</td></tr>
+</table>
+
+<h3>10.2 为什么放在 CPU</h3>
+<p>控制逻辑（告警规则）、界面、网络传输、磁盘存储——这些正是 CPU 擅长的"复杂但不需要海量并行"的工作。GPU 算完航迹就交棒，不参与后续调度。</p>
+</section>
+
+<section id="walls">
+<h2><span class="num">11</span>三条"墙"：为什么必须是 FPGA + GPU 异构</h2>
+
+<p>把前面所有取舍总结成三笔账。理解这三条，你就理解了整张表格为什么这样分工。</p>
+
+<table>
+<tr><th>墙</th><th>算账</th><th>结论</th></tr>
+<tr><td><strong>带宽墙</strong></td><td>原始流 13.4 GB/s，PCIe 4.0 x16 实际约 20 GB/s；全传 GPU 吃掉 2/3 总线，还没算多传感器</td><td>前端必须做数据缩减，不能全传</td></tr>
+<tr><td><strong>存储墙</strong></td><td>整帧 512 MiB；时域背景读写 26.8 GB/s，超过单通道 DDR 上限</td><td>整帧时域处理放不起，挪到 ROI 级</td></tr>
+<tr><td><strong>算力墙</strong></td><td>全图深网络 + 多帧积累需要几十 TFLOPS，机载功耗扛不住</td><td>贵算法只处理候选，便宜算法扫全图</td></tr>
+</table>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+<strong>FPGA 负责"把 512 MiB 变成 80 MB"，GPU 负责"把 80 MB 变成 100 KB 的航迹"，CPU 负责"把航迹变成人能用的信息"。</strong>每一级都只做自己最划算的事。
+</div>
+</section>
+
+<section id="glossary">
+<h2><span class="num">12</span>术语速查表（按阶段分组）</h2>
+
+<h3>预处理</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>坏点</strong></td><td>永远输出 0 或最大值的坏像素，用邻域中值替换</td></tr>
+<tr><td><strong>NUC</strong></td><td>非均匀性校正：把每个像素不同的灵敏度校正成一致</td></tr>
+<tr><td><strong>FPN</strong></td><td>固定图案噪声：像素间灵敏度差异形成的"假纹理"</td></tr>
+<tr><td><strong>两点校正</strong></td><td>Y=(X−B)·G，用偏置和增益两个参数校正每个像素</td></tr>
+</table>
+
+<h3>背景抑制</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>结构元</strong></td><td>形态学操作的小窗口（如 7×7），决定"多大的东西算小"</td></tr>
+<tr><td><strong>腐蚀/膨胀</strong></td><td>窗口内取最小/最大值，分别让亮斑变小/变大</td></tr>
+<tr><td><strong>开运算</strong></td><td>先腐蚀后膨胀，抹掉比结构元小的亮东西</td></tr>
+<tr><td><strong>Top-hat</strong></td><td>原图减开运算结果，只剩小亮斑；黑目标用黑帽</td></tr>
+<tr><td><strong>中值滤波</strong></td><td>取窗口内中值，去椒盐噪声；但 1 像素目标也会被误伤</td></tr>
+<tr><td><strong>IPI / 低秩稀疏</strong></td><td>把图拆成"低秩背景 + 稀疏目标"，迭代求解，计算重</td></tr>
+<tr><td><strong>IIR 背景</strong></td><td>B_t=(1−α)B_{t−1}+αX_t，缓慢更新背景，减掉后留下变化</td></tr>
+</table>
+
+<h3>粗检测与 ROI</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>CFAR</strong></td><td>恒虚警率检测：用局部均值+标准差定阈值，保持虚警率稳定</td></tr>
+<tr><td><strong>保护单元</strong></td><td>估计背景时挖掉的中心区域，防止目标自己污染均值</td></tr>
+<tr><td><strong>Pfa / Pd</strong></td><td>虚警概率 / 检测概率，检测器的一对核心指标</td></tr>
+<tr><td><strong>双门限</strong></td><td>高阈值找种子、低阈值生长，兼顾弱目标与虚警</td></tr>
+<tr><td><strong>LCM</strong></td><td>局部对比度：中心与环带的亮度比，对缓变背景不敏感</td></tr>
+<tr><td><strong>CCL</strong></td><td>连通域标记：把相邻的 1 归并编号</td></tr>
+<tr><td><strong>并查集</strong></td><td>快速合并两个标签的数据结构，流式 CCL 的核心</td></tr>
+<tr><td><strong>ROI</strong></td><td>感兴趣区域：以候选为中心的 64×64 小图块</td></tr>
+<tr><td><strong>DMA / 散射聚集</strong></td><td>不经过 CPU 直接搬内存；把分散的小块高效打包传输</td></tr>
+</table>
+
+<h3>精检测与时空积累</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>CNN</strong></td><td>卷积神经网络：用可学习的窗口逐层提取特征</td></tr>
+<tr><td><strong>分割式检测</strong></td><td>输出每个像素的目标概率图，而不是画框</td></tr>
+<tr><td><strong>亚像素定位</strong></td><td>用概率加权质心把定位精度做到 0.1～0.2 像素</td></tr>
+<tr><td><strong>INT8 量化</strong></td><td>把权重/激活压成 8 位整数，提速降耗</td></tr>
+<tr><td><strong>TBD</strong></td><td>检测前跟踪：先多帧积累，再判决</td></tr>
+<tr><td><strong>DP-TBD</strong></td><td>用动态规划在所有运动假设里找最优累积轨迹</td></tr>
+<tr><td><strong>粒子滤波</strong></td><td>用一群带权重的"假设点"逼近目标的可能状态</td></tr>
+<tr><td><strong>非相干积累</strong></td><td>多帧亮度直接相加，SNR 增益约 √n</td></tr>
+</table>
+
+<h3>跟踪与输出</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>卡尔曼滤波</strong></td><td>预测→修正的循环，用运动模型平滑估计目标状态</td></tr>
+<tr><td><strong>门限（Gating）</strong></td><td>预测与检测距离太远就不配对</td></tr>
+<tr><td><strong>数据关联</strong></td><td>决定"这一帧的检测点属于哪条航迹"</td></tr>
+<tr><td><strong>JPDA</strong></td><td>按概率加权关联，适合中等杂波</td></tr>
+<tr><td><strong>MHT</strong></td><td>多假设跟踪，保留多种配对可能，最准最贵</td></tr>
+<tr><td><strong>GM-PHD</strong></td><td>把目标集合当概率分布估计，适合目标数未知、杂波多</td></tr>
+<tr><td><strong>航迹管理</strong></td><td>M/N 起始、连续丢失终止、分配唯一 ID</td></tr>
+<tr><td><strong>ID 切换</strong></td><td>目标交叉/遮挡后编号互换，跟踪里的经典错误</td></tr>
+</table>
+</section>
+
+<section id="quiz">
+<h2><span class="num">13</span>自测 12 题（先自己答，再点开）</h2>
+
+<details>
+<summary>1. 为什么这八个阶段不能合并成一个"大算法"？</summary>
+<div class="ans">核心是数据漏斗：每个阶段把数据量缩小、把问题变简单。便宜的操作（逐像素、窗口统计）扫全图，贵的操作（神经网络、多假设跟踪）只处理少数候选。合并等于让最贵的算法处理 2.68 亿像素，算力和带宽都扛不住。</div>
+</details>
+
+<details>
+<summary>2. 预处理做了哪三件事？它不减少数据量，为什么还要做？</summary>
+<div class="ans">坏点校正、NUC（非均匀性校正）、去噪。它不减少数据量，但修复了相机的系统性缺陷（坏点、FPN、噪声）。目标 SNR 只有 3，FPN 起伏可能比目标还大，不校正目标会被"假纹理"淹没，后面所有步骤都白做。</div>
+</details>
+
+<details>
+<summary>3. 为什么逐像素 NUC 查找表在工程上常常不这么做？</summary>
+<div class="ans">2.68 亿像素 × 4 字节 ≈ 1 GB，只能放外部内存；每个像素多读 4 字节，等于在 13.4 GB/s 的像素流上再压 26.8 GB/s 的带宽。实际做列向/行向校正（16384 列 × 4 字节 = 64 KB，放片上内存）或使用传感器内置校正。</div>
+</details>
+
+<details>
+<summary>4. Top-hat 和"直接阈值"有什么本质区别？</summary>
+<div class="ans">直接阈值用全局固定的门限，背景明暗变化时会一边漏一边虚；Top-hat 先用开运算估计出局部背景，再用"原图减背景"，等于每个局部区域各自定门限，对缓慢起伏的背景不敏感。它输出的是"残差图"，还不是判决。</div>
+</details>
+
+<details>
+<summary>5. 为什么中值滤波对 1 像素目标是危险的？</summary>
+<div class="ans">1 像素目标和 1 像素椒盐噪声在形态上无法区分。中值滤波会同时抹掉两者。所以微弱目标系统里中值滤波要么不用，要么只用在非检测通道，或者窗口极小。</div>
+</details>
+
+<details>
+<summary>6. CFAR 为什么用局部窗口？k 变大或变小会怎样？</summary>
+<div class="ans">真实画面不同区域亮度差异巨大（阴影 vs 亮云），全局阈值无法同时适应。局部窗口用环带估计背景均值和波动，阈值随背景自适应。k 变大→阈值高→虚警少但漏检多；k 变小→阈值低→召回高但虚警爆炸，ROI 和 GPU 会被压垮。</div>
+</details>
+
+<details>
+<summary>7. 为什么粗检测要"故意放宽"阈值？</summary>
+<div class="ans">因为漏掉的目标后面无法恢复，而虚警可以在精检测和跟踪阶段被刷掉。粗检测的指标是"召回优先"：宁可多标，把判断成本留给后面更聪明、但只处理少数候选的模块。</div>
+</details>
+
+<details>
+<summary>8. ROI 生成有哪几步？缩减比怎么算？为什么不是固定值？</summary>
+<div class="ans">连通域标记 → 合并/筛选 → 裁剪 64×64 → 打包+元数据。缩减比 = 全图像素数 ÷ (候选数 × 64×64)。1 万候选时约 6.5 倍，2 千候选时约 33 倍——它取决于场景里有多少候选（阈值越干净、目标越稀疏，缩减越狠），所以不是一个固定数字。</div>
+</details>
+
+<details>
+<summary>9. 为什么精检测不直接在全图上跑 CNN？</summary>
+<div class="ans">全图 2.68 亿像素，深网络每像素上千次乘加，需要几十 TFLOPS，功耗和延迟都不可接受。ROI 只有 4100 万像素（少 6.5 倍），而且"只处理候选"让网络可以更深、更贵。不是 CNN 不行，是它必须用在刀刃上。</div>
+</details>
+
+<details>
+<summary>10. TBD 和跟踪的区别是什么？</summary>
+<div class="ans">TBD 在检测之前做，输入是未判决的原始数据（概率图/亮度），通过多帧积累提升信噪比、帮助检测；跟踪在检测之后做，输入是每帧确认的检测点，负责身份关联、运动预测和航迹管理。前者输出"更强的检测"，后者输出"带编号的故事"。</div>
+</details>
+
+<details>
+<summary>11. 卡尔曼滤波的预测和修正分别用什么信息？</summary>
+<div class="ans">预测用运动模型（上一帧的位置、速度）外推这一帧应该在哪；修正用这一帧的实际检测，按预测误差和不确定度加权融合。检测离预测太远时（超出关联门限）不采信，防止虚警把航迹带偏。</div>
+</details>
+
+<details>
+<summary>12. JPDA、MHT、GM-PHD 分别适合什么场景？</summary>
+<div class="ans">JPDA：按概率加权关联，适合杂波中等、目标不太密；MHT：保留多种配对假设延迟判决，最准最贵，适合目标密集、频繁交叉；GM-PHD：把目标集合当概率分布估计，适合目标数量未知、杂波极多，但拿不到稳定的个体编号。</div>
+</details>
+
+<details>
+<summary>附加题：如果目标是完全静止的，时域差分/TBD 还成立吗？</summary>
+<div class="ans">时域差分失效——目标和背景一起被减掉。TBD 的"运动假设"也没意义。此时只能靠单帧特征（局部对比度、形态）和长时间强度积累（目标持续亮于局部背景），或利用平台自身运动造成的相对位移（如果相机在动，静止目标在画面里反而在动）。这也是实际系统要明确"目标运动模型"的原因。</div>
+</details>
+</section>
+
+<section id="summary">
+<h2><span class="num">14</span>一页纸记忆卡</h2>
+
+<div class="mnemonic">
+  <div><div class="m-num">STAGE 1</div><div class="m-word">修干净</div><div class="m-desc">坏点/NUC/去噪<br>每个像素都过</div></div>
+  <div><div class="m-num">STAGE 2</div><div class="m-word">压背景</div><div class="m-desc">Top-hat/中值/IIR<br>只提高对比度</div></div>
+  <div><div class="m-num">STAGE 3</div><div class="m-word">划条线</div><div class="m-desc">CFAR 局部阈值<br>宁可错杀</div></div>
+  <div><div class="m-num">STAGE 4</div><div class="m-word">圈候选</div><div class="m-desc">CCL+裁剪打包<br>512 MiB→80 MB</div></div>
+  <div><div class="m-num">STAGE 5</div><div class="m-word">严审查</div><div class="m-desc">轻量 CNN<br>只审小图块</div></div>
+  <div><div class="m-num">STAGE 6</div><div class="m-word">多看帧</div><div class="m-desc">TBD/粒子滤波<br>SNR 增益 √n</div></div>
+  <div><div class="m-num">STAGE 7</div><div class="m-word">连成串</div><div class="m-desc">Kalman+关联<br>给目标编号</div></div>
+  <div><div class="m-num">STAGE 8</div><div class="m-word">交给人</div><div class="m-desc">告警/显示/存档<br>CPU 收尾</div></div>
+</div>
+
+<h3>答辩时可以这样讲（一条主线）</h3>
+<ol>
+<li><strong>先讲约束：</strong>2.68 亿像素、25 帧、13.4 GB/s、100 ms——三个"扛不住"决定了必须做数据漏斗。</li>
+<li><strong>再讲漏斗：</strong>512 MiB → 32 MiB 掩码 → 80 MB ROI → 几 MB 检测 → 100 KB 航迹，每一级都问一句"为什么要缩"。</li>
+<li><strong>然后讲分工：</strong>规则固定、逐像素 → FPGA；矩阵大、假设多 → GPU；调度交互 → CPU。用带宽墙/存储墙/算力墙解释为什么不是纯 GPU 或纯 FPGA。</li>
+<li><strong>最后讲取舍：</strong>时域背景从全图挪到 ROI、逐像素 NUC 降级为列向校正、粗检测宁可错杀——每个取舍背后都是一笔算得出来的账。</li>
+</ol>
+
+<div class="callout exam">
+<span class="tag">如果老师问"哪里可以做错"</span>
+三个最容易翻车的点：① 中值滤波/去噪太狠，把 1 像素目标先滤没了；② 粗检测阈值太低，ROI 爆炸把 GPU 压垮；③ 多帧 TBD 忘了配准，积累增益全丢。能主动说出这三个坑，说明你不是背概念，是真的想过工程。
+</div>
+
+<footer>
+<p>📅 编写日期：2026-11 · 配套作业：《亿级像素下微弱目标追踪的 FPGA+GPU 算法与流水线》</p>
+<p>⚠️ 文中数字基于一组自洽的基线假设（16384×16384、16 bit、25 fps、1 万候选/帧），用于讲清原理；实际项目请按传感器与平台参数重算。术语解释以工业界通用含义为准，个别实现细节（如具体 CCL 算法、网络结构）会随团队选型变化。</p>
+</footer>
+
+</section>
+
+</main>
+
+<aside>
+  <div class="toc">
+    <div class="toc-title">📑 目录</div>
+    <a href="#intro">0. 先认识主角</a>
+    <a class="sub" href="#intro">超级相机 · 三个约束</a>
+    <a href="#overview">1. 为什么拆成八步</a>
+    <a class="sub" href="#overview">数据漏斗 · 形态变化</a>
+    <a href="#columns">2. 计算特征与硬件</a>
+    <a class="sub" href="#columns">CPU/GPU/FPGA 性格</a>
+    <a href="#s1">3. 预处理</a>
+    <a class="sub" href="#s1">坏点 · NUC · 去噪</a>
+    <a href="#s2">4. 背景抑制</a>
+    <a class="sub" href="#s2">Top-hat · IPI · IIR</a>
+    <a href="#s3">5. 粗检测</a>
+    <a class="sub" href="#s3">CFAR · 双门限 · LCM</a>
+    <a href="#s4">6. ROI 生成</a>
+    <a class="sub" href="#s4">CCL · 合并 · 裁剪</a>
+    <a href="#s5">7. 精检测</a>
+    <a class="sub" href="#s5">CNN · 分割 · 亚像素</a>
+    <a href="#s6">8. 时空积累</a>
+    <a class="sub" href="#s6">TBD · DP · 粒子滤波</a>
+    <a href="#s7">9. 跟踪</a>
+    <a class="sub" href="#s7">Kalman · JPDA · MHT</a>
+    <a href="#s8">10. 输出</a>
+    <a href="#walls">11. 三条墙</a>
+    <a href="#glossary">12. 术语速查表</a>
+    <a href="#quiz">13. 自测 12 题</a>
+    <a href="#summary">14. 一页纸记忆卡</a>
+  </div>
+</aside>
+
+</div>
+</body>
+</html>

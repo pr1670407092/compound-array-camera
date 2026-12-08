@@ -1,0 +1,167 @@
+{
+  "board_facts": [
+    {
+      "item": "FPGA 型号/封装/资源",
+      "value": "XC7A200T-2FBG484I；核心板实物标注 XC7A200TFBG484-2；FBG484 封装、-2 速度等级；约 215K 逻辑单元、13,140 Kb BRAM、740 DSP48E1；Artix-7 GTP 4 路（6.6 Gb/s 级）。",
+      "confidence": "high",
+      "source": "用户确认 + 正点原子达芬奇Pro核心板实物标注图 + Xilinx DS181"
+    },
+    {
+      "item": "板卡形态与核心板兼容",
+      "value": "核心板 + 底板，4 个板对板连接器；核心板兼容 XC7A35T/XC7A100T/XC7A200T，但 35T/100T 为 FGG484、200T 为 FBG484，引脚不通用。",
+      "confidence": "high",
+      "source": "正点原子核心板/底板实物标注图"
+    },
+    {
+      "item": "DDR3 容量/位宽",
+      "value": "核心板 2 颗 NANYA 2 Gbit DDR3，总 4 Gbit = 512 MB，32-bit 总线（每颗 x16）。",
+      "confidence": "high",
+      "source": "核心板实物标注图：2Gbit DDR3 0 / 2Gbit DDR3 1"
+    },
+    {
+      "item": "DDR3 颗粒型号",
+      "value": "NANYA NT5CC128M16IP-DI（照片丝印 NT5CC…16IP-DI，2 Gb x16）；速度等级/完整后缀待核。网上部分文章写 MT41K/1 GB，与实物标注不符。",
+      "confidence": "medium",
+      "source": "核心板照片丝印"
+    },
+    {
+      "item": "DDR3 带宽与全帧容量",
+      "value": "32-bit；800 Mbps 约 3.2 GB/s，1600 Mbps 约 6.4 GB/s；512 MB 恰好等于 16384×16384×16 bit 一帧（512 MiB），没有余量放程序、参数或第二帧。",
+      "confidence": "medium",
+      "source": "按位宽/速率推算；MIG 实跑档位待核"
+    },
+    {
+      "item": "QSPI Flash / 配置与启动",
+      "value": "128 Mbit（16 MB）QSPI Flash；JTAG 下载 + QSPI Master SPI 固化；Artix-7 无 PS，不存在 SD 卡启动；JTAG 排针需外接下载器（未见板载 USB-JTAG）。实测空设计 bit 约 9.73 MB，16 MB QSPI 可容纳一份配置。",
+      "confidence": "high",
+      "source": "核心板标注 128Mbit QSPI + 底板标注 JTAG + 本机 write_bitstream 实测"
+    },
+    {
+      "item": "HDMI 输入",
+      "value": "ADV7611（底板丝印可读）；165 MHz HDMI 1.4a 接收器，1080p60 量级；不支持 4K。",
+      "confidence": "high",
+      "source": "底板实物丝印 ADV7611 BSWZ"
+    },
+    {
+      "item": "HDMI 输出",
+      "value": "独立 HDMI 发送芯片（U14/U15 附近）；推断 ADV7511（165 MHz 级，1080p60 量级），需核丝印/原理图。",
+      "confidence": "medium",
+      "source": "底板照片 + 正点原子 HDMI 输出例程文章"
+    },
+    {
+      "item": "摄像头接口",
+      "value": "DVP 并口，和 OLED 共用（底板标注 28.OLED/摄像头接口）；无 MIPI CSI；OV5640/OV7725 类模块待核。",
+      "confidence": "medium",
+      "source": "底板标注图 + 正点原子摄像头例程文章"
+    },
+    {
+      "item": "千兆以太网",
+      "value": "双 RJ45 GE0/GE1；核心板板载千兆 PHY（型号疑 RTL8211E，待核）；FPGA 侧为 RGMII/GMII。",
+      "confidence": "medium",
+      "source": "底板标注 23/24 + 核心板 PHY 标注 + 第三方 200T 工程双路 RGMII XDC"
+    },
+    {
+      "item": "USB-UART",
+      "value": "USB 转串口，CH340 系列（U2 附近，具体型号待核）；用于调试/控制，不适合传图。",
+      "confidence": "medium",
+      "source": "底板标注 18.USB串口 + 照片"
+    },
+    {
+      "item": "USB2.0 Slave",
+      "value": "USB2.0 Slave 设备接口（底板标注 19）；可能经 ULPI PHY，型号待核。",
+      "confidence": "medium",
+      "source": "底板实物标注图"
+    },
+    {
+      "item": "SD/TF 卡",
+      "value": "TF 卡座（底板标注 7）；FPGA 以 SPI/SDIO 访问，属存储外设，不是启动介质。",
+      "confidence": "high",
+      "source": "底板实物标注图"
+    },
+    {
+      "item": "PCIe",
+      "value": "PCIe 2.0 x2 接口（底板标注 15；金手指/插槽形态待核）；理论约 1 GB/s，8b/10b 后约 0.8 GB/s，不是文档假设的 x4。",
+      "confidence": "medium",
+      "source": "底板实物标注 + PCIe 2.0 规范推算"
+    },
+    {
+      "item": "SFP 光口",
+      "value": "SFP 笼子 ×2（SFPA/SFPB，接 GTP）；常见 1.25/3.125 Gb/s，不能默认 10G。",
+      "confidence": "medium",
+      "source": "底板实物标注 4/5"
+    },
+    {
+      "item": "扩展与外设",
+      "value": "两组 2.54 mm 扩展排针（27/29，29 仅 100T/200T 可用）；另有 RS485、CAN、XADC、RTC、EEPROM AT24C64、RGB LCD、ATK 模块口、LED/按键/蜂鸣器。",
+      "confidence": "high",
+      "source": "底板实物标注图"
+    },
+    {
+      "item": "时钟",
+      "value": "核心板 50 MHz 单端晶振（标注 10）；DDR3 参考时钟、HDMI 像素时钟、摄像头 XCLK 待核。",
+      "confidence": "high",
+      "source": "核心板实物标注图"
+    },
+    {
+      "item": "供电",
+      "value": "DC 6~16 V 输入（标注 1）；建议 12 V/≥2 A（实际电流待核）。",
+      "confidence": "medium",
+      "source": "底板实物标注图"
+    }
+  ],
+  "vivado_2025_2_notes": [
+    "安装与版本：G:/app/vivado2025.2/2025.2/Vivado/bin/vivado.bat；vivado -version 返回 v2025.2（Build 6299465，2025-11-14）。",
+    "Artix-7 支持：安装目录 data/parts/xilinx/artix7/devint/artix7/xc7a200t 存在；xc7a200tfbg484-2 是有效 part；Vivado 2025.2 对 Artix-7 没有移除支持。",
+    "License/全流程实测：对 xc7a200tfbg484-2 跑通 synth_design→opt_design→place_design→route_design→write_bitstream；空设计 bit 约 9.73 MB；本机 license 覆盖 XC7A200T。",
+    "位流 DRC：未加 XDC 时 write_bitstream 报 NSTD-1/UCIO-1（未指定 IOSTANDARD/引脚），属正常；补齐引脚和 IOSTANDARD 约束即可生成。",
+    "MIG：data/ip/xilinx/mig_7series_v4_2 存在；get_ipdefs 返回 xilinx.com:ip:mig_7series:4.2；create_ip 成功。批处理模式先 update_ip_catalog -rebuild，否则 get_ipdefs 可能为空。",
+    "xsim：Vivado/bin 下 xvlog/xelab/xsim 齐全；最小 testbench 已跑通（xvlog→xelab→xsim -runall）；内置仿真器，无需 ModelSim/VCS license。",
+    "xsim 坑：所有 Verilog 模块必须有时标，否则报 XSIM 43-4099；每个文件加 `timescale 1ns/1ps，或 xelab --timescale 1ns/1ps。",
+    "旧工程风险：2018.3/2019.1 的 .xpr 可尝试打开，但 2025.2 只装 mig_7series v4.2；旧 v4.1 的 .xci 会 IP 锁定/需升级；MIG 升级可能重置 DDR3 型号、位宽、时钟和引脚配置。",
+    "迁移建议：新建 2025.2 工程（part xc7a200tfbg484-2），只移植 HDL/XDC；clk_wiz、mig_7series、fifo_generator、ila 全部重建；旧工程仅作行为参考；先 report_ip_status 再决定是否 upgrade，不要盲目 in-place upgrade。",
+    "封装陷阱：35T/100T 例程是 FGG484，200T 是 FBG484；引脚不通用，必须用 200T 分支的 XDC/MIG 配置，不能直接套 35T 约束。",
+    "MIG 仿真：生成 IP 的 simulation outputs，运行 sim_scripts/xsim；xelab 可加 -L unisims_ver -L secureip；DDR3 模型仿真慢，先用小规模/短仿真。",
+    "工程不需要 Alientek board file：按 part 建工程 + 手写/移植 XDC 即可；Vivado board store 没有达芬奇Pro 预设。"
+  ],
+  "official_materials_plan": [
+    "官方入口：https://www.openedv.com/docs/boards/fpga/zdyz_dafenqipro.html（资料盘 A/B、视频 C、产品论坛帖均从此页跳转）；论坛帖 https://www.openedv.com/thread-324322-1-1.html；技术群 371632356 / 723445527。",
+    "优先下载 A 盘『3_开发板原理图』：达芬奇Pro核心板原理图_V4.2.pdf、底板原理图、BOM/位号图、结构图&DXF&封装库；用它们核实 DDR3/HDMI/PHY/UART 型号与引脚。",
+    "下载 A 盘『4_Source_Code/1_Verilog/200T』分支：LED/按键、UART、HDMI 输出、HDMI 输入输出环回、DDR3 MIG 读写、DVP 摄像头、千兆以太网、SD/TF、PCIe 例程；目录名以实际盘为准。",
+    "下载每个例程的 XDC/引脚分配表，重点保存：系统时钟 R4、UART E14/D17、DDR3 引脚、HDMI 引脚、摄像头引脚、以太网 RGMII 引脚；与 200T FBG484 原理图逐一对。",
+    "下载 MIG 例程的 .prj/.xci 与 DDR3 参数页（颗粒型号、位宽、速率、时钟），作为 2025.2 重建 MIG 的输入；不要直接升级旧 .xci。",
+    "下载用户手册/《手把手教你学FPGA-达芬奇Pro之基础篇》/DDR3 开发指南/PCIe 开发指南；确认例程对应的 Vivado 版本（社区资料显示新版 A 盘按 Vivado 2020.2 组织，以实际下载为准）。",
+    "下载 QSPI Flash 固化指南与 JTAG 下载器驱动/引脚说明；确认下载器型号、10-pin 排线和驱动安装步骤。",
+    "用 BOM/位号图核实：HDMI OUT 芯片（U14/U15）、以太网 PHY、USB-UART、QSPI Flash、DDR3 完整型号；照片丝印只作初判。",
+    "备用镜像：21ic『达芬奇Pro核心板原理图_V4.2.pdf』页面 https://dl.21ic.com/dl/pro-709448.html（需积分，仅作官方盘失效时备用）；CSDN 实物标注图只作方位参考，不作为权威依据。",
+    "落地动作：把资料盘关键文件镜像到本机 G:/python-G/phd/photo/davinci_pro_ref（或自定目录），记录版本/日期/校验和；第一天用原理图填一张『资源卡』（芯片、接口、引脚、时钟、电源）。"
+  ],
+  "risks": [
+    "资料盘链接失效/限速：Baidu 分享易过期；第一天先下载并镜像，失效则走论坛帖/QQ群或 FAE，避免实验中途缺原理图。",
+    "配件未确认：DDR3/HDMI/摄像头配件未确认；按裸板为主，至少需 JTAG 下载器、12 V 电源、HDMI 线；OV5640 等摄像头模块可能需另购。",
+    "DDR3 容量刚好一帧：512 MB = 16384²×16 bit 一帧（512 MiB），无法同时放程序/参数/第二帧；S5 必须改 8192² 或分块/条带，不能按整帧 16384² 做。",
+    "DDR3 带宽不足：32-bit 理论 3.2–6.4 GB/s，远低于 13.4 GB/s；不要承诺 25 fps 全分辨率实时，按离线 2–5 fps 口径写。",
+    "HDMI 上限 1080p60：ADV7611/ADV7511 为 165 MHz 级，不支持 4K；16K 大图监看必须缩放/ROI，系列文档中『4K30』假设要改。",
+    "PCIe 只有 x2：理论约 1 GB/s、有效约 0.8 GB/s，低于文档 x4 的 1.5–2 GB/s；汇报中不要沿用 x4 数字。",
+    "HDMI OUT 芯片不确定：U14 附近推断 ADV7511；若实际是 Sil9022/TFP410 等，XDC/寄存器配置不同；第一天核丝印/原理图，否则先走 UART/ILA 验收。",
+    "旧工程 IP 锁定：2018/2019/2020.2 例程的 MIG v4.1 在 2025.2 不可直接用；升级可能重置配置；预留 0.5–1 天新建工程+移植 HDL。",
+    "35T/100T 约束不通用：FGG484 vs FBG484，引脚不同；误用会导致约束错误或板子无响应。",
+    "xsim 慢/时标错误：全帧仿真不可行；加 timescale，先用 256×256/短帧；MIG 仿真更慢，需缩小范围。",
+    "摄像头只有 DVP：无 MIPI，无法接 16 路真实阵列；按模拟流（图像切割/时间复用）做，不要承诺真实多路。",
+    "UART 带宽低：115200 级只能做控制/日志，不能传图；图像走以太网/SD/PCIe。",
+    "一周时间风险：先做仿真+S0 最小闭环（JTAG/LED/UART/ILA/BRAM 回放），S3/S4 视进度裁剪；不要一开始攻 PCIe/HDMI 4K。"
+  ],
+  "unknowns_to_verify": [
+    "FPGA 丝印：核心板标签与芯片本体是否均为 XC7A200T-2FBG484I（温度等级 I）？",
+    "DDR3：两颗颗粒完整型号/速度等级；MIG 例程实际速率（800/1066/1600 Mbps）与位宽（32-bit）？",
+    "HDMI OUT：U14/U15 丝印到底是 ADV7511 还是其他（Sil9022/TFP410）？HDMI IN ADV7611 是否与原理图一致？",
+    "摄像头：接口引脚定义、电平、支持模块（OV5640/OV7725）；是否真的无 MIPI？",
+    "以太网：PHY 型号（RTL8211E?）、MDIO 地址、GE0/GE1 与 PHY 的对应；RGMII 还是 GMII？",
+    "USB-UART：CH340 具体型号、COM 口、UART 引脚是否 E14/D17；板载 USB-JTAG 是否存在？",
+    "QSPI：Flash 型号/容量（128 Mbit?）、JTAG 10-pin 定义、下载器型号与驱动。",
+    "TF 卡：SPI 还是 SDIO 接线；官方例程是否支持。",
+    "PCIe：x2 是金手指还是插槽；lane 映射；SFP 笼子支持速率/光模块。",
+    "时钟：50 MHz 之外，DDR3 参考时钟、HDMI 像素时钟、摄像头 XCLK 的频率与引脚。",
+    "电源：适配器电压/电流；板卡版本（核心板 V4.2/底板版本）与原理图是否配套。",
+    "Vivado：目标机器 license 是否覆盖 XC7A200T（本机已验证可通过综合/实现/位流）；官方例程的 Vivado 版本与 200T 分支是否齐全。"
+  ]
+}

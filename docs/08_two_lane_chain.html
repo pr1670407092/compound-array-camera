@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>08 · 2 路链路可视化报告｜复合阵列相机文档</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/docs.css">
+<style>
+.doc-figure img{max-width:100%;height:auto;display:block}
+pre.code{background:#f7f9fc;border:1px solid #e5eaf1;border-radius:12px;padding:16px 18px;overflow:auto;font:12px/1.75 "SFMono-Regular",Consolas,"Liberation Mono",monospace;color:#1d2939;white-space:pre}
+table code,p code,li code,td code{background:#f4f6fa;border:1px solid #e8ecf2;border-radius:4px;padding:1px 5px;font-size:.92em;white-space:nowrap}
+.stat-good{color:#15803d;background:#f0fdf4;border-color:#bbf7d0}
+.stat-warn{color:#b45309;background:#fff7ed;border-color:#fed7aa}
+.stat-bad{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.doc-tag{white-space:nowrap}
+.doc-card h3 .big{font-family:"Space Grotesk";font-size:24px;letter-spacing:-.02em}
+</style>
+</head><body>
+<nav class="docnav"><div class="docnav-in"><a class="brand" href="index.html"><i></i>复合阵列相机 · 文档</a><nav><a class="" href="index.html">总览</a><a class="" href="01_system_chain.html">01 链路与预算</a><a class="" href="02_3a_datasets.html">02 3A 数据集</a><a class="" href="03_3a_results.html">03 3A 结果</a><a class="" href="04_board_chain.html">04 达芬奇 Pro</a><a class="" href="05_correction_stitching.html">05 矫正与拼接</a><a class="" href="06_target_tracking.html">06 微弱目标追踪</a><a class="" href="07_downstream_p1.html">07 下游 P1</a><a class="active" href="08_two_lane_chain.html">08 2 路链路</a></nav></div></nav>
+
+<div class="doc-hero"><div class="badge"><i></i>08 / TWO-LANE · VISUAL REPORT</div><h1>2 路链路<br>一张图看全链</h1><p class="lede">2×512×256 Bayer → 960×255。先用一张图看像素主路、双路 TAP1 统计、增益回灌、AF 与 UART；再看 Python 三层口径、RTL 模块/状态机/构建与对齐状态。结论：前端 + 双路 AWB/AE + 水平 stitch 在仿真/数值层面对齐；AF 单路、3/4 单流、demo bitstream 未重建、无板。</p></div>
+<div class="doc-kpis"><div class="doc-kpi"><b class="num">2</b><span>lane × 512×256</span></div><div class="doc-kpi"><b class="num">960×255</b><span>水平 stitch 输出</span></div><div class="doc-kpi"><b class="num">18,197</b><span>CAL LUT</span></div><div class="doc-kpi"><b class="num">27/27</b><span>stage1 回归</span></div><div class="doc-kpi"><b class="num">134</b><span>pytest</span></div></div>
+
+<main>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>一张图看完整链路</h2></div><p>蓝线是像素主路；绿线是统计/AF 支路；橙色虚线是每帧增益回灌，下一帧生效。</p></div>
+<figure class="doc-figure"><img src="assets/two_lane_chain.svg" alt="2 路链路图：L/R 前端、双路 TAP1、统计与控制、主像素路、AF 与 UART"><figcaption>2 路链路总图。TAP1 在 BPC+列 NUC 之后、AWB/渐晕/光度/stitch 之前；双路统计在 TAP1 做，主路吞吐不变。 <a href="assets/two_lane_chain.svg" target="_blank" rel="noopener">打开原图</a></figcaption></figure>
+<div class="doc-grid">
+<div class="doc-card"><div class="num">DATA</div><h3>像素主路（U16 行流）</h3><p>L/R 各 512×256 → AE 增益 Q4.12 → BPC 3×3 中值 → 列 NUC Q16 → AWB 增益 Q4.12 → 渐晕 64×64 Q1.16 → 光度 Q4.12+offset → 水平 stitch overlap 64 → 960×255。</p><div class="tags"><span class="doc-tag">U16</span><span class="doc-tag">Q4.12</span><span class="doc-tag">Q16</span></div></div>
+<div class="doc-card"><div class="num">STATS</div><h3>双路 TAP1</h3><p>每 2 个 accepted 像素换一次 lane，2-pixel group 让每路都覆盖偶/奇列；每路样本先过 PG/PO 光度预校正，再进 64×37 stats FIFO。AWB/AE 每帧一组增益，双路共用。</p><div class="tags"><span class="doc-tag">2-pixel group</span><span class="doc-tag">WP-P99</span><span class="doc-tag">M1</span></div></div>
+<div class="doc-card"><div class="num">AF / UART</div><h3>仅 L；帧尾一包</h3><p>AF 从 L 的 NUC 直连：2×2 luma → win3x3 → Tenengrad → FV（ROI 126×126@(64,0)）。帧尾 frame_end 触发 A5 5C 14 B，115200 8N1。</p><div class="tags"><span class="doc-tag">AF 单路</span><span class="doc-tag">A5 5C</span><span class="doc-tag">14 B</span></div></div>
+</div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>Python 参考链：三层口径</h2></div><p>研究层回答“算法对不对”；黄金层回答“RTL 算得对不对”；两张皮不能互相替代。</p></div>
+<figure class="doc-figure"><img src="assets/two_lane_python.svg" alt="Python 参考链三层：研究 float64、黄金 int64/Q 格式、RTL 纯整数"><figcaption>研究/质量层（float64；下游 float32）→ 黄金定点层（int64 / uint16 / Q16 / Q4.12 / Q6）→ RTL（纯整数）。 <a href="assets/two_lane_python.svg" target="_blank" rel="noopener">打开原图</a></figcaption></figure>
+<div class="doc-grid">
+<div class="doc-card"><div class="num">01</div><h3>源 / 场景</h3><p>L/R (256,512) uint16，0..65535；C05 demo 或 CAL 合成。C-CAL 叠加 C02 坏点、C03 列 FPN、C04 渐晕、C06 右路光度。</p><div class="tags"><span class="doc-tag">uint16</span><span class="doc-tag">RGGB</span></div></div>
+<div class="doc-card"><div class="num">02</div><h3>AE 数字增益</h3><p><code>y = sat((x·g + 2048) >> 12)</code>；g ∈ [0.25, 8.0]，48-bit 乘积；在坏点之前，统计能看到自身造成的饱和。</p><div class="tags"><span class="doc-tag">Q4.12</span><span class="doc-tag">1 拍</span></div></div>
+<div class="doc-card"><div class="num">03</div><h3>BPC / 列 NUC</h3><p>坏点：3×3 中值替换，非坏点直通，边缘复制。NUC：<code>y = sat(round((x−b)·G))</code>；b 为 int16 DN，G=1/gain Q16。</p><div class="tags"><span class="doc-tag">median3x3</span><span class="doc-tag">Q16</span></div></div>
+<div class="doc-card"><div class="num">04</div><h3>AWB 统计（TAP1）</h3><p>四相 R/Gr/Gb/B；sum 40-bit、count 24-bit、每相 256×16 直方图、SoG 64-bit、WP-P99；有效像素 131&lt;x&lt;64225；2 clk/像素。</p><div class="tags"><span class="doc-tag">WP-P99</span><span class="doc-tag">SoG6</span></div></div>
+<div class="doc-card"><div class="num">05</div><h3>AE 统计（TAP1）</h3><p>256-bin 直方图，bin=x[15:8]；sum 40-bit、count 24-bit、clip/under、p50/p99 Q16；2 clk/像素。</p><div class="tags"><span class="doc-tag">256 bin</span><span class="doc-tag">p50/p99</span></div></div>
+<div class="doc-card"><div class="num">06</div><h3>AF（仅 L）</h3><p>2×2 luma <code>(a+b+c+d+2)&gt;&gt;2</code>：511×255 → 255×127；win3x3 Tenengrad；ROI 126×126@(64,0)，等效输入 252×252@(128,0)。</p><div class="tags"><span class="doc-tag">Tenengrad</span><span class="doc-tag">126×126</span></div></div>
+<div class="doc-card"><div class="num">07</div><h3>AWB 决策</h3><p>默认 WP-P99；log/exp LUT；G 固定 1；clamp [0.25,4]；IIR 1/8；slew ±1/8；deadband 1/128；零有效相保持上一帧增益。</p><div class="tags"><span class="doc-tag">Q4.12</span><span class="doc-tag">6 状态</span></div></div>
+<div class="doc-card"><div class="num">08</div><h3>AE 决策 M1</h3><p>target 0x7333（0.45 FS）；band=total/64；大误差 ±25%，小误差 ±6.25%；clamp 0x0400..0x8000；增益延迟 1 帧。</p><div class="tags"><span class="doc-tag">M1</span><span class="doc-tag">4 拍</span></div></div>
+<div class="doc-card"><div class="num">09</div><h3>主路校正</h3><p>AWB 增益按 CFA 相位选 R/B，G=1；渐晕 64×64 网格双线性 Q1.16；光度 Q4.12 gain/offset，<code>o=−round(o·g)</code>。</p><div class="tags"><span class="doc-tag">Q4.12</span><span class="doc-tag">Q1.16</span></div></div>
+<div class="doc-card"><div class="num">10</div><h3>水平 stitch</h3><p>overlap 64；demo 中点硬缝（c&lt;32 取 L，c≥32 取 R）；CAL 参考链线性羽化；输出 960×255；无背压。</p><div class="tags"><span class="doc-tag">960×255</span><span class="doc-tag">overlap 64</span></div></div>
+<div class="doc-card"><div class="num">11</div><h3>配准 / 拼接（独立链）</h3><p>33×33 mesh Q8.8；Keys cubic a=−0.75 Q16；总映射只插值一次；4096² 规则（65×65@64，overlap 128/VOVER 126）。不在 unified_top 内。</p><div class="tags"><span class="doc-tag">hires</span><span class="doc-tag">独立链</span></div></div>
+<div class="doc-card"><div class="num">12</div><h3>下游 3/4（拼后单流）</h3><p>2×2 平均 → 480×224；IIR α=13/256；Q6 5×5 零均值 matched；8 连通 CCL；top-8；16×16 ROI；部署 THRESH=450。</p><div class="tags"><span class="doc-tag">单流</span><span class="doc-tag">Q6</span></div></div>
+</div>
+<div class="callout"><p><strong>浮点口径：</strong>研究链主要跑 <code>float64</code>（下游帧/核 <code>float32</code>）；黄金定点层是 <code>int64</code>/<code>uint16</code>/Q 格式；RTL 没有浮点。汇报时不要把“研究浮点”和“RTL 定点”混成一个精度口径。</p></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>RTL 实现链：模块、状态机、UART</h2></div><p>同一张主图已给出例化顺序；下面是模块职责与关键时序，以及帧状态机和 UART 字节布局。</p></div>
+<div class="doc-grid">
+<div class="doc-card"><div class="num">SRC</div><h3>bayer_source / sim_exposure</h3><p>XPM ROM 2 Mbit，17-bit 地址，1 拍读 + 输出缓冲；ready/valid 不丢像素。AE 增益 1 拍、48-bit 乘积、Q4.12。</p><div class="tags"><span class="doc-tag">ROM</span><span class="doc-tag">Q4.12</span></div></div>
+<div class="doc-card"><div class="num">BPC</div><h3>坏点校正</h3><p>win3x3 行缓存 + 9 输入 Batcher 中值，切两级流水；窗口 1 拍 + 两级 ≈4 拍；dead 表 1 bit/像素。</p><div class="tags"><span class="doc-tag">Batcher</span><span class="doc-tag">≈4 拍</span></div></div>
+<div class="doc-card"><div class="num">NUC</div><h3>列 NUC</h3><p>bias 16-bit、gain Q16；18-bit diff、40-bit 乘积、饱和；1 拍。</p><div class="tags"><span class="doc-tag">Q16</span><span class="doc-tag">1 拍</span></div></div>
+<div class="doc-card"><div class="num">TAP1</div><h3>双路 sampler + FIFO</h3><p>L/R 每 2 px 交替；两个 photometric_correct 预校正；FIFO 64×37；写 1 px/2 clk，fifo_ready 反压 source。</p><div class="tags"><span class="doc-tag">2-pixel group</span><span class="doc-tag">64×37</span></div></div>
+<div class="doc-card"><div class="num">STATS</div><h3>AWB / AE 统计</h3><p>AWB：4×256×16 BRAM、sum40/cnt24、SoG64、WP16；AE：256×24 BRAM、sum40/cnt24、p50/p99；均 2 clk/像素。</p><div class="tags"><span class="doc-tag">2 clk/px</span><span class="doc-tag">BRAM</span></div></div>
+<div class="doc-card"><div class="num">CTRL</div><h3>AWB / AE 控制</h3><p>AWB 6 状态、log/exp LUT、Q4.12；AE M1 4 拍核心 + start/done 包装，target 0x7333。</p><div class="tags"><span class="doc-tag">Q4.12</span><span class="doc-tag">M1</span></div></div>
+<div class="doc-card"><div class="num">PIX</div><h3>AWB / 渐晕 / 光度</h3><p>AWB 2 级流水；渐晕 2 级（64×64 Q1.16，4 个异步读口）；光度 1 拍（Q4.12 + offset）。</p><div class="tags"><span class="doc-tag">2 级</span><span class="doc-tag">Q1.16</span></div></div>
+<div class="doc-card"><div class="num">STITCH</div><h3>行缓冲 + AF</h3><p>4×512×16 行缓存、wgt 64×17、无背压（输入行周期 &gt;962 clk）；AF 仅 L：128×17 pair RAM + win3x3 + 56-bit FV。</p><div class="tags"><span class="doc-tag">960</span><span class="doc-tag">AF 单路</span></div></div>
+</div>
+<figure class="doc-figure"><img src="assets/two_lane_fsm.svg" alt="unified_top 帧状态机：IDLE/RUN/WAIT_FE/WAIT_STATS/CTRL"><figcaption>帧状态机：IDLE → RUN → WAIT_FE → WAIT_STATS → CTRL → IDLE；增益在 CTRL 锁存，下一帧生效。 <a href="assets/two_lane_fsm.svg" target="_blank" rel="noopener">打开原图</a></figcaption></figure>
+<figure class="doc-figure"><img src="assets/two_lane_uart.svg" alt="UART A5 5C 14 字节布局与时间轴"><figcaption>A5 5C 14 B：frame + gR + gB + ae + chk32；115200 8N1，DIV=434，一包约 1.22 ms。 <a href="assets/two_lane_uart.svg" target="_blank" rel="noopener">打开原图</a></figcaption></figure>
+<figure class="doc-figure"><img src="assets/two_lane_resources.svg" alt="CAL bitstream 资源占用：LUT/FF/BRAM/DSP 对器件容量"><figcaption>CAL bitstream 资源占用（XC7A200T）：LUT 13.5%、BRAM 35.1%、FF 1.0%、DSP 1.9%；50 MHz WNS +1.185 ns。 <a href="assets/two_lane_resources.svg" target="_blank" rel="noopener">打开原图</a></figcaption></figure>
+<div class="doc-grid">
+<div class="doc-card"><div class="num">TIMING</div><h3>+1.185 / +0.060</h3><p>WNS/WHS ns；TNS/THS=0；DRC 0 errors；50 MHz 约束周期 20 ns。</p><div class="tags"><span class="doc-tag stat-good">时序满足</span></div></div>
+<div class="doc-card"><div class="num">BITSTREAM</div><h3>bf3731bb…</h3><p>CAL bitstream 9,730,786 B；含双路 TAP1 与 stats_fifo 回绕修复。</p><div class="tags"><span class="doc-tag">SHA256</span></div></div>
+<div class="doc-card"><div class="num">DEMO</div><h3>未重建</h3><p>C05 demo 构建被停止；旧 5c27ad03… 早于双路 TAP1，不能作为当前证据。</p><div class="tags"><span class="doc-tag stat-bad">旧版</span></div></div>
+</div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>对齐状态板</h2></div><p>绿色 = 逐位/数值已达；黄色 = 设计口径或未量化；红色 = 无板/未重建。</p></div>
+<div class="doc-grid">
+<div class="doc-card"><div class="num">FRONT</div><h3>前端 BPC/NUC/渐晕/光度</h3><p>cal_unified 244,290 项 0 错；C-CAL 覆盖 960 宽。</p><div class="tags"><span class="doc-tag stat-good">逐位</span></div></div>
+<div class="doc-card"><div class="num">3A</div><h3>双路 AWB/AE 统计</h3><p>cal_dual_stats + checker：AE/AWB 四相均值 vs 理想双路最大差 0.08%。</p><div class="tags"><span class="doc-tag stat-good">数值对齐</span><span class="doc-tag stat-warn">非逐位 golden</span></div></div>
+<div class="doc-card"><div class="num">AF</div><h3>AF</h3><p>仍 lane L 单路；项目不做马达/相位 AF；逐路 AF 未量化。</p><div class="tags"><span class="doc-tag stat-warn">单路口径</span></div></div>
+<div class="doc-card"><div class="num">STITCH</div><h3>水平 stitch</h3><p>与 cal_unified 同一 244,290 项；CAL 软羽化 / C05 硬缝两套配置。</p><div class="tags"><span class="doc-tag stat-good">逐位</span></div></div>
+<div class="doc-card"><div class="num">WARP</div><h3>mesh→bicubic 配准</h3><p>独立 hires 链，stage3 18/18；不在 unified_top 内。</p><div class="tags"><span class="doc-tag stat-warn">独立链</span></div></div>
+<div class="doc-card"><div class="num">3/4</div><h3>下游 3/4</h3><p>拼后单流，84 序列 gate PASS；不是每路 512×256 各一条。</p><div class="tags"><span class="doc-tag stat-warn">单流</span></div></div>
+<div class="doc-card"><div class="num">BOARD</div><h3>板级</h3><p>只有 xsim/综合/实现；未烧录、未抓 UART、未接真实相机。</p><div class="tags"><span class="doc-tag stat-bad">无板</span></div></div>
+<div class="doc-card"><div class="num">DEMO</div><h3>C05 demo bitstream</h3><p>重建被停止；旧 5c27ad03… 早于双路 TAP1，不能作为当前证据。</p><div class="tags"><span class="doc-tag stat-bad">未重建</span></div></div>
+</div>
+<div class="callout"><p><strong>回答“2 路是不是全部对齐了”：</strong>前端 + 双路 AWB/AE + 水平 stitch 是；每一帧都逐位不是（第 0 帧逐位、统计均值级）；AF 双路、3/4 逐路、mesh warp 并入 2 路 top 都没有。</p></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>证据与复现</h2></div><p>一条命令跑回归；一个 checker 核双路统计；一个 Vivado 脚本重建 CAL bitstream。</p></div>
+<div class="doc-grid">
+<div class="doc-card"><div class="num">L1</div><h3>244,290 项 0 错</h3><p>tb_cal_unified：CAL 第 0 帧，增益 4096，逐位对参考。</p><div class="tags"><span class="doc-tag">cal_unified</span></div></div>
+<div class="doc-card"><div class="num">3A</div><h3>≤0.08%</h3><p>tb_cal_dual_stats + tools/check_dual_stats.py：AE 14,661 vs 理想 14,658。</p><div class="tags"><span class="doc-tag">dual_stats</span></div></div>
+<div class="doc-card"><div class="num">SMOKE</div><h3>734,400 px</h3><p>tb_unified：C05 3 帧，帧尾正常；增益值不参与断言。</p><div class="tags"><span class="doc-tag">unified_smoke</span></div></div>
+<div class="doc-card"><div class="num">REG</div><h3>27/27</h3><p>stage1 全回归；含 C02/C03/C05/C04/C06、AWB/AE/AF、quad smoke。</p><div class="tags"><span class="doc-tag">stage1</span></div></div>
+<div class="doc-card"><div class="num">PY</div><h3>134 passed</h3><p>pytest；含 S1-F 量化与双路统计 checker。</p><div class="tags"><span class="doc-tag">pytest</span></div></div>
+<div class="doc-card"><div class="num">L2</div><h3>76.80 dB</h3><p>CAL interior；full 75.65 dB；fixed vs GT 64.76 dB。</p><div class="tags"><span class="doc-tag">l2.json</span></div></div>
+</div>
+<pre class="code">cd G:\python-G\phd\photo\py
+uv run python stage1_regress.py --no-export cal_unified cal_dual_stats unified_smoke
+uv run python -m tools.check_dual_stats
+uv run pytest -q
+
+cd G:\python-G\phd\photo\fpga\unified
+&amp; "G:\app\vivado2025.2\2025.2\Vivado\bin\vivado.bat" -mode batch -source build_board_cal.tcl -log build_board_cal.log -journal build_board_cal.jou</pre>
+<p class="note">C05 demo bitstream 未重建（构建被停止）；CAL bitstream 已按双路 TAP1 重建。没有板：上述全部是仿真/综合/实现结论，不能写成“已上板验证”。</p>
+</section>
+
+</main>
+<footer class="doc-footer"><div class="row"><div>复合阵列相机 · 文档中心　·　2026-12　·　数值为实验记录，不是最终产品指标。<br>数据/脚本：<code>py/</code>；设计记录：<code>design/</code>；bitstream：<code>fpga/</code>。</div><div><a href="index.html">文档中心</a> · <a href="01_system_chain.html">01</a> · <a href="02_3a_datasets.html">02</a> · <a href="03_3a_results.html">03</a> · <a href="04_board_chain.html">04</a> · <a href="05_correction_stitching.html">05</a> · <a href="06_target_tracking.html">06</a> · <a href="07_downstream_p1.html">07</a> · <a href="08_two_lane_chain.html">08</a></div></div></footer>
+</body></html>

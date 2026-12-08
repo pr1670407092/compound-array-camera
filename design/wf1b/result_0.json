@@ -1,0 +1,108 @@
+{
+  "golden_model": [
+    "包结构：models/golden 纯 numpy；fixed.py 定点内核、io_npy.py 格式、scene.py 底图、split.py 切割、inject.py 注入、stages.py 坏点/NUC/渐晕/坏列/行偏置/光度、geom.py 总映射+重采样、calib.py 参数估计、feather.py 羽化、chain.py 整链、metrics.py 指标；每个数值函数有 _f32（浮点参考）与 _int（与 RTL 逐位对齐）两版。",
+    "定点内核：round_shift(x,n)=(x+(1<<(n-1)))>>n（加半算术右移，含负数）；sat_u16；qmul_q15/q8；int64 中间量；10k 随机向量单测（含 -32768/0/65535 与负数舍入）。",
+    "数据格式：.npy uint16 (H,W)；.bin little-endian uint16 行优先无头，长度 H·W·2，xsim 用 $fread；.coe radix16 每行 4 位十六进制；manifest.json 记录 seed、注入参数、params_gt/est、目标真值、SHA256、期望 CRC32、spec（舍入/边界）。",
+    "底图/切割：scene_struct（软边棋盘 3 px 余弦过渡+渐变+圆斑，均值≈2000 DN）、scene_texture（≈1500 DN）、scene_dark（≈300 DN）、flat（1000 DN）；split_lr：底图 960×256→左 512×256（列 0–511）+右 512×256（列 448–959），重叠 64；split_2x2：448×448→4×256²，偏移 (0,0)/(192,0)/(0,192)/(192,192)；底图即理想真值。",
+    "注入：坏点（每路 0.1%，dead/hot，含 2×1 坏点对）；列 FPN（列增益 σ=2%、列偏置 σ=15 DN）；渐晕 cos⁴ I=cos⁴(atan(r/f))，角落比≈0.60；路间 (g,o)=(0.92,+120 DN)；径向畸变 k1=±5e-8；频域相位平移注入（带限不额外模糊）；高斯目标 A=SNR·σ_bg；读出噪声 σ=3 DN。",
+    "坏点/NUC：3×3 中值（排序网络、replicate 边界），仅命中替换、其余逐位旁路；NUC Y=sat_u16(round_shift((X−B)·G,15))，列向模式 B/G 形状 (W,)（主用），per-pixel 模式仅 256×128 练手；B int16、G Q1.15。",
+    "渐晕：64×64 节点网格 Q1.15（增益 1/0.6≈1.67 可表示）；节点映射 u=x·63/(W−1)、v=y·63/(H−1)，Q16.16，首末节点贴边；双线性权重取小数高 8 位；输出 round_shift(px·gain,15) 饱和。",
+    "几何：total_map(k1,k2,shift,rot,scale) 离线合成畸变+配准的“总映射”（只插值一次）；resample_bilinear 反向映射 4 点双线性；坐标递推与 RTL 完全一致（行起始 Q16.16+列增量累加、同一舍入），坐标流可逐像素对拍。",
+    "标定/光度/羽化：相位相关（Hann 窗+三点抛物线亚像素）、列参数、64×64 渐晕网格、路间 (g,o)；标定顺序：暗场→B，平场平滑→渐晕，平场去渐晕→列增益（防二次校正）；光度 X'=sat(round_shift((X−o)·g,15))；羽化 Q0.8 权重 w=round(256k/(n−1))，out=(a·w+b·(256−w)+128)>>8。",
+    "对齐总则：X uint16、B int16、G Q1.15、坐标 Q16.16、双线性/羽化权重 Q0.8、网格 Q1.15；每次乘法后立即加半右移再进下一级，不保留中间高精度；只在模块输出饱和到 [0,65535]；精确级 max|Δ|=0，几何级 ≤2 LSB；每级可 bypass 产出同源对比。",
+    "函数清单：badpixel_correct、nuc_correct、vignette_correct、badcolumn_correct、row_offset_correct、photometric_align、feather_blend、total_map、resample_bilinear、estimate_shift_phasecorr、estimate_column_params、estimate_vignette_grid、estimate_photometric、run_case、run_stage、psnr、max_abs_err、badpixel_hit_rate、column_fpn_sigma、vignette_corner_ratio、seam_step、peak_retention、centroid_subpixel、registration_residual。"
+  ],
+  "test_images": {
+    "split_scheme": "主案 2 路：底图 960×256→左 512×256（列 0–511）+右 512×256（列 448–959），重叠 64 列（448–511），输出 960×256，理想输出=底图；2×2 案：448×448→4×256²，偏移 (0,0)/(192,0)/(0,192)/(192,192)，行列各重叠 64，输出 448×448；大图案 1984×1024→两路 1024×1024（重叠 64），仅 xsim/离线；全尺寸基线 16×4096²、重叠 128 列仅作口径对照，演示统一 64 列并注明差异。",
+    "injections": [
+      "坏点：每路 0.1%（512×256 约 131 个），70% dead(0)/30% hot(65535)，另加 8 组 2×1 坏点对；位置/类型入 manifest，targetfree 对照同位置无坏点。",
+      "列 FPN：列增益~N(1,0.02²)（±2% 按 σ=2%），列偏置~N(0,15²) DN；每路独立种子；另出仅增益/仅偏置子 case 归因。",
+      "渐晕：cos⁴，按 512×256 角落比≈0.60 反算 f≈530 px；主点每路偏移 (+8,−5) px；左右 f 差 5%。",
+      "亚像素错位：右路相对左路 (+0.35,−0.60) px，频域相位平移注入；C09 加半像素 (0.50,0.00)；左路 (0,0)。",
+      "微畸变：径向 k1=±5e-8 px⁻²（左右异号），角落位移≈1.2 px、大部分视场<0.5 px。",
+      "路间光度：左 (1.00,0)、右 (0.92,+120 DN)（≈8% 台阶）；C06 专测，C07 复用。",
+      "几何靶标：高 SNR≈50、σ=1.0 px，8×4 网格+亚像素抖动，避开坏点，专用于配准/几何残差；弱目标单独一组避免质心噪声。",
+      "微弱目标：σ∈{0.7,0.9,1.2} px、SNR=3（幅度=3×局部 σ_bg≈9 DN，σ_bg≈3 DN），每幅 40 个，分左独有/右独有/重叠/跨缝（|x−480|≤2）/角部/整像素/半像素组；中心随机不落坏点。",
+      "读出噪声 σ=3 DN（同种子）；targetfree 与目标 case 共用噪声实现（相减即纯目标）。",
+      "标定帧与测试帧分离：每路暗场、平场各 1 帧专供 calib.py 估计 params_est；测试帧不参与标定。",
+      "可选收尾：1 条坏列、2 行行偏置 ±10 DN；全链 uint16，底图留 ≥3× 余量，注入后 clip 并记录截断数（应为 0）。"
+    ],
+    "file_layout": "G:/python-G/phd/photo/fpga_lab/：data/base（base_{scene|texture|dark|flat}_{W}x{H}_s{seed}.npy/.png）；data/cases/C01_clean…C09_halfpix、B01_2x2_full，每个含 manifest.json、laneL_in.bin、laneR_in.bin、golden/stage_01…07_*.bin、golden/chain_out.bin/.crc32、preview/*.png；data/rtl_in（上板 .bin/.coe）；data/rtl_out；data/golden_out；models/golden；scripts（gen_cases.py、run_golden.py、make_coe.py、compare_rtl.py、run_regression.ps1、uart_check.py）；rtl/src、rtl/tb；sim（xsim 日志/wdb）；reports（sim_regression.csv、metrics_summary.csv、resource_timing/、ila/）。命名：case 目录=C{序号}_{用途}_s{seed}；lane{L|R}_in.bin；stage_{01..07}_{name}.bin；CRC 为 *.crc32 十六进制文本；golden 与 RTL 同名自动配对。",
+    "base_images": "4 类程序生成底图（scene_struct/scene_texture/scene_dark/flat），尺寸 960×256（2 路主用）、448×448（2×2）、1984×1024（仅 xsim/离线）；种子确定、SHA256 入 manifest；PNG 仅预览，RTL 只读 .bin；不依赖外部数据集。"
+  },
+  "metrics": [
+    {
+      "name": "定点一致性 PSNR/最大误差",
+      "definition": "RTL 输出 vs 整数黄金逐像素比较：PSNR=20log10(65535/RMSE)，统计 max|Δ| 与超差比例；精确级（坏点/NUC/渐晕/光度/羽化）逐位比对，几何级允许量化差。",
+      "target": "精确级 max|Δ|=0；几何级 ≤1 LSB 像素≥99.5%、max≤2 LSB；整链 PSNR≥90 dB。"
+    },
+    {
+      "name": "重建 PSNR（输出 vs 理想底图）",
+      "definition": "全链输出（RTL 与 golden 各算）与底图比较，扣 8 px 边界；分全幅/接缝带±16 列/目标邻域；max|Δ| 仅记录用于定位。",
+      "target": "全幅≥40 dB；接缝带≥38 dB；目标邻域≥35 dB；首轮实测后冻结阈值（≥3 dB 余量）。"
+    },
+    {
+      "name": "坏点命中率",
+      "definition": "|out(p)−med3×3(理想底图)(p)|≤1 LSB 且 out≠原坏值的比例；另统正常像素误改数与相邻坏点对命中率。",
+      "target": "总体≥99%；坏点对≥95%；正常像素误改=0。"
+    },
+    {
+      "name": "列 FPN σ 降幅",
+      "definition": "平坦场逐列均值先减 33 列滑动平均（去渐晕低频），σ_col=std(残差)/mean；阶段级测 NUC 输出、系统级测全链输出。",
+      "target": "σ_col 从≈2%降至≤0.2%（≥10×）；列偏置 σ≤2 DN；最差单列≤0.5%。"
+    },
+    {
+      "name": "渐晕角部比",
+      "definition": "四角 32×32 块均值（四角平均）/中心 32×32 块均值；校正前后各测，另报四角极差与径向残差剖面。",
+      "target": "校正后 0.98–1.02；四角极差≤0.03；径向残差无单调趋势。"
+    },
+    {
+      "name": "接缝残差",
+      "definition": "接缝中心=输出列 480（重叠带中点）；平坦场列均值去低频后算两侧各 8 列均值差（逐行平均），归一化台阶=残差/注入台阶；纹理场比接缝带与非接缝带 PSNR。",
+      "target": "平坦场≤2 DN 且≤噪声 σ/3；台阶抑制≥10×；纹理场接缝带不低于非接缝带−1 dB。"
+    },
+    {
+      "name": "峰值保持率",
+      "definition": "peak=max(5×5)−median(15×15 环带)，retention=peak_out/peak_ideal（理想=底图目标幅度）；按 σ/位置/亚像素相位分组；T-A 用 params_gt 整像素，T-B 用 params_est 2D 半像素 0.5/0.5；能量比 7×7 和。",
+      "target": "T-A≥95%（理论≈100%）；T-B σ=0.7≥55%（≈60%）、0.9≥68%（≈73%）、1.2≥78%（≈84%）；跨缝不低于同 σ T-B −5%；能量比 0.95–1.05。"
+    },
+    {
+      "name": "配准残差",
+      "definition": "参数级：相位相关估计平移 vs 注入真值欧氏误差；点级：高 SNR 几何靶标质心 vs 底图真值 RMS/max；gt/est 分解估计与实现误差。",
+      "target": "参数误差≤0.1 px；点级 RMS≤0.2 px、max≤0.3 px。"
+    },
+    {
+      "name": "局部 SNR 保持（护栏）",
+      "definition": "(peak−bg)/σ_bg 全链前后比；bg=15×15 环带中值，σ_bg=环带稳健标准差；双线性会同时平滑噪声，比值<0.9 视为过度平滑/多次插值异常。",
+      "target": "≥0.9；跨缝≥0.85。"
+    }
+  ],
+  "xsim_plan": [
+    "TB 公共包 rtl/tb/tb_pkg.sv：$fopen/$fread 读 .bin 到 reg[15:0] mem[]（先断言打开成功、$fread 字数==H·W）；$fwrite 写 dump；CRC32（0xEDB88320，与 PC 同实现）；看门狗；前 20 个 mismatch 报告；统一结果行 TEST <name> PASS|FAIL max_lsb mism cycles 供脚本解析；plusargs：+CASE_DIR/+IN_L/+IN_R/+GOLDEN/+OUT/+TIMEOUT_CYCLES/+STALL_SEED/+BYPASS_MASK/+PARAMS=gt|est。",
+    "激励：AXI4-Stream 风格 tdata[15:0]/tvalid/tready/tlast（行尾）/tuser（SOF+帧号）；两路独立 driver；TB 断言行列计数连续、每帧行列数正确。",
+    "背压与异常：+STALL_SEED 驱动 LFSR 随机 tready（0–8 周期）；定向 case：右路整行延迟（最坏相位差）、复位中途、背靠背两帧、tready 长停 1000 周期；验证弹性 FIFO 不丢行、不死锁、顺序正确。",
+    "模块级 TB：tb_fixed_ops（10k 随机向量，0 容差）、tb_badpixel、tb_nuc（列向+256×128 per-pixel）、tb_vignette、tb_geom（输出源坐标 Q16.16 debug 流逐像素对拍）、tb_feather、tb_param_rom（.coe 加载 CRC 与 JSON 一致）；每级比对 stage golden，精确级 max|Δ|=0。",
+    "整链 TB tb_chain_2lane：按 manifest 驱动两路 512×256→坏点→NUC→渐晕→几何（总映射）→光度→羽化，输出整帧 .bin；TB 内对 golden 比对（≤1 LSB≥99.5%、max≤2 LSB），打印每级 CRC 定位首错级；B01 2×2 时间允许时加跑。",
+    "超时/断言：+TIMEOUT_CYCLES 默认 50×H×W×2；超时打印行列、状态机、FIFO 占用、tvalid/tready 快照并 $fatal；SVA：stall 时数据稳定、行计数单调、tlast 每行一次、无 X/Z、FIFO 不溢出不欠位、复位后 SOF 对齐。",
+    "回归矩阵：C01 clean、C02 坏点、C03 列 FPN、C04 渐晕、C05 平移、C06 光度、C07 full、C08 targetfree、C09 半像素、B01 2×2；几何/NUC/光度各跑 gt 与 est 两套；另加每级 bypass 单开/单关。",
+    "回归脚本 scripts/run_regression.ps1：调用本机 Vivado 2025.2（G:/app/vivado2025.2/2025.2）xvlog -sv/xelab/xsim -R（batch 无 GUI），从 manifest 生成任务表，串行执行并写 reports/sim_regression.csv；失败保留 wdb+mismatch dump；全套 512×256 ≤60 min；超时降级 256×128 并在报告注明 scaled。"
+  ],
+  "onboard_checks": [
+    "盘点（30 分钟）：丝印确认 XC7A200T-2FBG484I；记录 DDR3 颗粒/位宽、HDMI 是否有输入、USB-UART 型号/最高波特率、晶振频率、摄像头接口；未确认项一律标“待核实（丝印/原理图）”；最小闭环只用 BRAM+UART+ILA+按键/LED。",
+    "综合实现：导出 utilization（LUT/FF/BRAM/DSP）与 timing（WNS/WHS/TNS）；目标 100 MHz（1 px/clock），WNS<0 则降 75/50 MHz 重跑并记录，禁止改约束凑时序；原始报告入 reports/resource_timing/。",
+    "BRAM 回放：make_coe.py 生成 laneL/laneR、NUC 列参数、64×64 渐晕网格、64 点羽化权重 .coe；上电先回读 CRC 自检（BRAM→CRC vs manifest），按键单帧触发，LED 指示 SOF/EOF/CRC_OK；容量估算：输入 2×256 KiB+输出 480 KiB≈0.97 MiB（≈7.8 Mb，按 36 Kb 原语约 220/365 块，以综合报告为准）；超 85% 则改 512×128。",
+    "UART：帧 AA55+版本+帧号+宽高+整帧 CRC32；平坦场追加 512×16 bit 列均值（PC 算列 FPN σ）；目标 case 追加接缝/目标各一个 64×64×16 bit 窗口（PC 算窗口 PSNR 并做图）；115200 起步（更高速率待核实）；uart_check.py 断言 CRC==golden 并落盘。",
+    "ILA：触发 SOF/接缝列计数/tvalid&&!tready>64 周期；抓 32×32 或 64×8 窗口导出 CSV，与 golden 同区域逐位比对；CSV 入 reports/ila/。",
+    "口径与稳定：板上只证逐位一致（CRC）；窗口 PSNR、列 FPN、接缝台阶由 PC 复算；全帧 PSNR 由 xsim/黄金模型给出，三者分开写；同一 bitstream/.coe 连跑 100 帧 CRC 全 PASS、无死锁；HDMI 输出若确认则加 bypass 前后并排上屏，DDR3 大图回放仅确认颗粒与 MIG 后启用（待核实）。"
+  ],
+  "evidence": [
+    "案例库与 manifest：data/base + C01–C09/B01 全量（SHA256、种子、参数、gt/est），一键复现。",
+    "golden 模型与 pytest 报告（函数级对拍、10k 定点向量、逐级 stage 输出）。",
+    "六组同源对比图：坏点/NUC/渐晕/几何/接缝/目标保真，均由 RTL bypass 产出，标注指标数字。",
+    "reports/sim_regression.csv：全 case PASS、max LSB、mismatch、cycles、wall time；失败 wdb/dump 归档。",
+    "关键波形：整链 SOF→EOF、背压长停、接缝融合窗口（wdb+截图）。",
+    "Vivado 2025.2 utilization/timing/report_power 原始报告（功耗注明估算）。",
+    "上板证据：UART 100 帧日志（CRC 全 PASS）、ILA CSV 与 golden 对照、板卡照片/接线、bitstream SHA256。",
+    "reports/metrics_summary.csv（注入值/校正值/阈值/结论）+ 证据地图 + 阈值冻结记录 reports/threshold_v1.json + “待核实（丝印/原理图）”清单。"
+  ]
+}

@@ -1,0 +1,207 @@
+{
+  "methods": [
+    {
+      "name": "Tenengrad（Sobel 梯度平方和）",
+      "principle": "3×3 Sobel 求 Gx、Gy，在 ROI 内累加 Gx²+Gy²（或用 |Gx|+|Gy| 近似）；对焦越准边缘越陡，FV 越大，随焦位通常呈单峰。",
+      "pros": "精度、噪声、成本三者平衡最好；局部 3×3、易流水；工业 CDAF 与学术基准常用；可复用现有 win3x3；支持任意 ROI。",
+      "cons": "对亮度和对比度敏感，必须按 ROI 均值² 归一化；弱纹理/低对比场景 FV 平坦；平方项放大噪声；Sobel 平方需 2 个乘法器，L1 近似可省 DSP 但精度略降。",
+      "rtl_cost": "16 bit、1 px/clk：复用 win3x3 的 2–3 行缓存；2 个 Sobel + 2 个平方 + 40 bit 累加 + 18 bit 计数；约 0.8–1.5K LUT、2 DSP（平方；归一化除法另计，上限约 4 DSP）、2–3 行缓存；帧末 1 次归一化。",
+      "source": "Tenenbaum 1970（Stanford PhD thesis）；Krotkov 1987 IJCV 1(3)；Pertuz et al. 2013 Pattern Recognition 46(5) 综述"
+    },
+    {
+      "name": "Laplacian 方差（含 SML/修正拉普拉斯）",
+      "principle": "3×3 拉普拉斯核（0 1 0; 1 −4 1; 0 1 0）得响应 L，ROI 内 FV=Var(L)=E[L²]−E[L]²；离焦压制高频，方差下降。",
+      "pros": "无方向偏置；对显微/低对比图像有效；单核、实现简单；峰值较尖锐；SML（绝对值和）可增强鲁棒性。",
+      "cons": "二阶导数放大噪声，暗区噪声可能造成假峰；方差随纹理/对比度变化；需平方与两个累加器；4 邻域核对水平/垂直边缘响应不同。",
+      "rtl_cost": "16 bit、1 px/clk：2 行缓存；4 个加法 + 1 个平方 + sum/sum² 两个累加器；约 0.4–0.8K LUT、1–2 DSP；帧末减法/除法。",
+      "source": "Pech-Pacheco et al. 2000 ICPR；Nayar & Nakagawa 1994 TPAMI（shape from focus）；Pertuz et al. 2013"
+    },
+    {
+      "name": "Brenner 梯度",
+      "principle": "沿行取相隔 2 像素的差 d=I(x+2,y)−I(x,y)，FV=Σd²（可加列方向）；锐边产生大二阶差分。",
+      "pros": "最省：1 减法 + 1 平方 + 1 累加；无需完整 3×3 行缓存；适合高速/低资源基线与快速粗扫。",
+      "cons": "单方向（水平）对水平边缘不敏感；噪声放大；精度/单峰性通常弱于 Tenengrad；需归一化；加列方向要额外行缓存。",
+      "rtl_cost": "16 bit、1 px/clk：2 像素延迟寄存器 + 1 平方 + 40 bit 累加；约 0.15–0.3K LUT、1 DSP；加列方向再加 1 行缓存。",
+      "source": "Brenner et al. 1976 J Histochem Cytochem 24(1)；Pertuz et al. 2013"
+    },
+    {
+      "name": "小波对焦评价（Haar/CDF 9/7 子带能量）",
+      "principle": "对 ROI 做 1–2 级 2D DWT，累加 LH/HL/HH 高频子带能量；最佳焦面高频能量最大。",
+      "pros": "多尺度、对光照/噪声更稳健；纹理丰富场景分辨力好；可与压缩/去噪复用。",
+      "cons": "行/列变换需要多行缓存与更多 DSP；Haar 对移位敏感，CDF 9/7 更贵；级数/参数需调；一周内不划算。",
+      "rtl_cost": "一级 Haar：约 1–2K LUT、2–4 DSP、3–4 BRAM36；两级或 CDF 9/7 翻倍；需行列同步与边界处理。",
+      "source": "Yang & Nelson 2003 IROS；Pertuz et al. 2013"
+    },
+    {
+      "name": "相位 AF（PDAF/双像素）",
+      "principle": "传感器左右遮挡像素或双光电二极管形成两幅子视图；离焦量∝两视图视差，符号给方向；一次曝光可算焦误差。",
+      "pros": "无需扫描、速度快；视频/低光跟踪好；手机与无反主流；可与 CDAF 组成混合 AF。",
+      "cons": "需专用 sensor/光学与标定；条纹/伪影；低纹理/重复纹理不可靠；当前板卡与相机无 PDAF，无法落地。",
+      "rtl_cost": "需双像素读出（2× 数据）+ 视差相关/亚像素插值；约 2–5K LUT、2–4 DSP、2× 行缓存；无 PDAF sensor 时只能做接口仿真。",
+      "source": "Canon Dual Pixel CMOS AF 白皮书 2013；Herrmann et al. CVPR 2020（arXiv:2004.12260，双像素）；工业 PDAF 方案"
+    },
+    {
+      "name": "混合 AF（PDAF 粗 + CDAF 精）",
+      "principle": "PDAF 先给方向/粗略离焦量，CDAF 在峰值附近细扫确认；相位不可信时回退 CDAF 或固定焦。",
+      "pros": "快且准；兼顾低光与精细对焦；工业高端手机/无反主流；可处理运动主体。",
+      "cons": "两套硬件/算法与仲裁；标定复杂；成本高；不适合一周 FPGA 演示。",
+      "rtl_cost": "PDAF 引擎 + CDAF FV + 仲裁 FSM；约 3–6K LUT、4–8 DSP；需 sensor 支持。",
+      "source": "Canon/Sony/Nikon 混合 AF 白皮书与产品资料；工业手机/无反方案"
+    },
+    {
+      "name": "DfD（Depth from Defocus，散焦深度）",
+      "principle": "用 2 张不同对焦/光圈图像的模糊量（弥散圆）反推深度/离焦；模糊量与物距相关，可单次双焦面或焦栈。",
+      "pros": "无需机械扫描即可得深度/离焦；可用于全焦/重对焦；学术界成熟，有光场数据集。",
+      "cons": "需焦点多样性（双焦面/焦栈/双孔径）；纹理依赖；深度不连续/遮挡难；计算与存储重；固定单焦面无法做。",
+      "rtl_cost": "两帧缓冲（DDR3）+ 多尺度模糊估计/除法；约 10–30K LUT、10–30 DSP、外部存储带宽；一周不可行。",
+      "source": "Pentland 1987 TPAMI；Subbarao 1988 ICCV；Favaro & Soatto 2005 TPAMI；Maximov et al. DDFF 12-Scene 2018"
+    },
+    {
+      "name": "学习型 AF（CNN/Transformer 直接回归焦位）",
+      "principle": "用 1–2 张离焦图或焦栈，CNN/Transformer 直接预测对焦距离/镜头位置；训练标签来自 MVS 深度或焦栈焦点。",
+      "pros": "单帧/双帧、速度快（Intelligent Autofocus 报告 5–10× 搜索）；无需专用相位硬件；可利用语义/场景先验；工业 AI AF 已用于主体识别。",
+      "cons": "需大数据与训练；域偏移/泛化；量化/延迟/功耗；可解释性差；本地无数据集副本、无训练预算；RTL 不友好。",
+      "rtl_cost": "小型 CNN 约 0.5–5 GOP/帧，100–400 DSP、100+ BRAM36，或主机 CPU/GPU；XC7A200T 为纯 FPGA 无 PS，需外接主机；一周不可行。",
+      "source": "Herrmann et al. CVPR 2020（arXiv:2004.12260）；Intelligent Autofocus 2020（arXiv:2002.12389）；Synthetic Defocus and Look-Ahead Autofocus 2019（arXiv:1905.06326）；Sony/Canon AI AF"
+    },
+    {
+      "name": "全焦/焦栈融合（Focus stacking / EDOF）",
+      "principle": "采集不同焦面的焦栈（马达/液态镜头/可调焦）或波前编码，逐像素选最清晰块并融合，输出全焦图；用多帧融合替代单一焦面。",
+      "pros": "解决景深限制；显微/工业检测主流；可离线后处理；不需要精确 AF 峰值。",
+      "cons": "需焦点多样性（当前无马达/液态镜头）；N 帧运动伪影；存储/计算大；固定焦面无法采集焦栈；不是实时 AF。",
+      "rtl_cost": "帧栈 DDR3 + 清晰度图 + 融合；约 5–15K LUT、5–20 DSP、外部存储；一周不可行。",
+      "source": "Agarwala et al. 2004 SIGGRAPH（photomon-tage）；Dowski & Cathey 1995 Applied Optics（wavefront coding）；Zhang 2020 Information Fusion 综述；Helicon Focus/Zerene Stacker 工业软件"
+    },
+    {
+      "name": "ROI + FV 归一化（AF 预处理）",
+      "principle": "用可编程矩形/中心加权 ROI 限制统计区域；FV 除以 ROI 像素数，再除以 ROI 均值²（二次型算子）或均值（一阶算子），消除 ROI 大小/曝光/增益影响。",
+      "pros": "抑制背景/天空主导；使 FV 与 AE 增益解耦；便宜；可与任何 FV 组合；是 AF 与 AE 共存的关键。",
+      "cons": "ROI 需跟随主体；小 ROI 噪声大；暗区归一化放大噪声；需除法/倒数；固定 ROI 可能漏目标。",
+      "rtl_cost": "窗口计数器 + 比较器 + 帧末除法/倒数 LUT；约 0.1–0.3K LUT、1 DSP；每帧一次，不影响像素吞吐。",
+      "source": "Pertuz et al. 2013（归一化讨论）；工程实践；本项目文档 §3.5/§14.2"
+    },
+    {
+      "name": "爬山搜索（粗到精 CDAF）",
+      "principle": "从当前焦位测 FV，比较相邻点，向 FV 增大方向走；越过峰值后反向并减小步长；直到步长小于阈值或达到步数上限。",
+      "pros": "简单、局部采样少；适合单峰曲线；工业 CDAF 标准；可与全扫描回退；状态机资源小。",
+      "cons": "局部极值陷阱；起始方向不确定；步长/阈值需调；越峰回退多花帧；低纹理时易失败。",
+      "rtl_cost": "FSM + 比较器 + 步长/位置寄存器 + 3 个 FV 暂存；约 0.2–0.4K LUT、0 DSP；每帧一步。",
+      "source": "Krotkov 1987 IJCV；CDAF 工业实践"
+    },
+    {
+      "name": "黄金分割搜索（含斐波那契）",
+      "principle": "单峰函数上取 0.382/0.618 两个内点，比较后舍去外侧区间，每轮缩比 0.618；固定轮数达到容差；斐波那契搜索是离散版本。",
+      "pros": "单峰下区间缩减最优；无需导数；步数可预测（约 log_{1/φ}(R/ε)）；适合连续马达/大范围。",
+      "cons": "严格依赖单峰；离散镜头步进/噪声会破坏；9 级小焦栈优势不明显；每轮需缓存一个点；多峰会失败。",
+      "rtl_cost": "常数乘 0.618（移位/加）+ 双点存储 + FSM；约 0.3–0.6K LUT、1 DSP；位置用 Q16.16 或整数步。",
+      "source": "Kiefer 1953（Sequential minimax search）；Autofocus for Event Cameras 2022（arXiv:2203.12321，event-based golden search）"
+    }
+  ],
+  "datasets": [
+    {
+      "name": "合成焦栈（本地 C01–C10 GT + 纹理靶标）",
+      "type": "合成焦栈：以清晰图为基准，向两侧按 |i−k| 递增高斯/圆盘 PSF，9–17 级；可加噪声/增益/ROI 变体",
+      "availability": "本地完全可复现，无网络依赖；用 py/golden 的 gt_base（960×256×16 bit）裁 ROI，另生成棋盘/斜边/星靶/随机纹理；每级焦点位置与模糊 σ 已知，天然有 GT",
+      "metrics": "单峰率、峰值-次峰比、峰值位置误差（级）、搜索步数、FV 峰值/邻点比、噪声/增益鲁棒性、RTL vs 黄金一致性"
+    },
+    {
+      "name": "Real-MFF",
+      "type": "真实多焦面图像对 710 对（由光场生成），含 GT 全焦参考",
+      "availability": "公开，repo MIT；Google Drive + 百度网盘（提取码 q3zz）；国内优先百度；仅两个焦面，无连续焦位标签",
+      "metrics": "全焦融合 PSNR/SSIM、Q_AB/F、MEF-SSIM；不能直接测 FV 单峰/搜索"
+    },
+    {
+      "name": "MFFW",
+      "type": "真实多焦面 19 对，含部分聚焦图/参考图；强调 defocus spread",
+      "availability": "公开但无稳定镜像/许可不明；需向作者确认；数据量小",
+      "metrics": "融合质量/聚焦图一致性；不适合连续焦栈曲线"
+    },
+    {
+      "name": "MFIFB（Multi-focus Image Fusion: A Benchmark）",
+      "type": "105 对多焦面 benchmark，30 种融合算法、20 项指标",
+      "availability": "论文公开（arXiv:2005.01116）；数据/代码直链需项目页确认；不是 AF 搜索集",
+      "metrics": "融合 benchmark 指标；不能直接测 AF 峰值/步数"
+    },
+    {
+      "name": "DDFF 12-Scene",
+      "type": "12 个室内场景、720 张 Lytro ILLUM 光场，含 RGB-D 配准深度；可数字生成焦栈",
+      "availability": "公开，TUM：https://vision.cs.tum.edu/data/datasets/ddff12scene；含光场/焦栈/深度/代码；需外网",
+      "metrics": "DfD 深度 RMSE/δ1；渲染焦栈后可测 FV 单峰/峰值位置；适合 DfD 与焦栈验证"
+    },
+    {
+      "name": "HCI 4D Light Field Benchmark",
+      "type": "28 场景 9×9 光场，512×512，含中心视图深度/视差 GT；12-scene 包 1.1 GB",
+      "availability": "公开：https://lightfield-analysis.uni-konstanz.de/；全量 3.4 GB；学术使用需引用，页面无明确 license",
+      "metrics": "渲染焦栈、DfD 深度误差、全焦；可做单峰/峰值位置；无真实马达 AF 标签"
+    },
+    {
+      "name": "Stanford Lytro Light Field Archive",
+      "type": "约 350 个 Lytro 光场（2016）/ 7200 多视角（2018）",
+      "availability": "公开：http://lightfields.stanford.edu/；无统一许可说明；多数无逐像素深度 GT",
+      "metrics": "渲染焦栈做 FV/全焦；不适合 DfD 精度"
+    },
+    {
+      "name": "Learning to Autofocus dataset",
+      "type": "443,800 个 128×128×49 焦栈 patch，51 个场景（460 训练 + 50 测试栈），MVS 逐像素深度标签",
+      "availability": "论文称公开（arXiv:2004.12260），但 arXiv 页未给直链；需向作者/项目页确认；本地无副本",
+      "metrics": "对焦距离 MAE、分类/有序回归准确率、推理延迟；适合学习型 AF 对比，不适合 RTL FV 曲线"
+    },
+    {
+      "name": "NYU Depth V2",
+      "type": "1449 组 RGB-D 室内场景",
+      "availability": "公开：https://cs.nyu.edu/~silberman/datasets/nyu_depth_v2.html；需外网",
+      "metrics": "合成 DfD 焦栈/深度 RMSE；无焦点标签"
+    },
+    {
+      "name": "DIV2K / Kodak24 / Set14",
+      "type": "通用高清自然图像（2K/小图）",
+      "availability": "公开；DIV2K 需注册下载，Kodak/Set14 镜像多；无对焦标签",
+      "metrics": "合成焦栈的纹理多样性；FV 基准/PSNR/SSIM"
+    },
+    {
+      "name": "自建靶标（ISO 12233 斜边/棋盘/星靶/低纹理）",
+      "type": "打印或程序生成的光学靶标",
+      "availability": "本地生成/打印，无下载；用于台架与仿真",
+      "metrics": "MTF/斜边锐度、FV 方向性、低纹理失败率；可做重复性"
+    }
+  ],
+  "metrics": [
+    "曲线单峰性：扫描范围内检测局部极大值；单峰率=只有一个显著峰（prominence≥峰值 10%）的场景比例；目标≥90–95%。",
+    "峰值-次峰比 PSR=FV(最高峰)/FV(次高峰)；目标≥1.2，比单纯峰值/邻点更严格。",
+    "FV 峰值/邻点比 R=FV(i*)/max(FV(i*−1),FV(i*+1))；目标≥1.2（与现有文档口径一致）。",
+    "峰值位置误差 e=|i*_est−i*_gt|（级）或 |z_est−z_gt|/DOF；合成焦栈有精确 GT；目标≤1 级。",
+    "搜索步数/锁定帧数：从启动到 LOCK 的采集帧数；目标≤5 帧（30 fps 下≤167 ms），报均值与 95 分位。",
+    "越峰/回退次数：爬山越过峰值后反向的次数；目标≤1；评价搜索平滑性。",
+    "噪声鲁棒性：SNR 40/30/20/10 dB 下测峰值漂移 Δi*、FV 曲线 Spearman ρ、锁定成功率；目标 20 dB 下 Δi*≤1 级、锁定率≥90%。",
+    "光照/增益不变性：增益 0.25–4× 扫描，FV 排序/峰值位置不变；归一化后峰值漂移≤1 级。",
+    "纹理/低对比失败率：低纹理（天空/白墙）不能锁定的比例；目标≤10%，失败要报 AF_FAIL 而非乱走。",
+    "重复性：同一场景 20 次噪声种子/重启，峰值位置标准差≤0.5 级；FV 变异系数≤5%。",
+    "与黄金模型一致性：RTL FV 与 Python 定点/浮点同帧比对，相对误差≤2%（或整数逐位一致）。",
+    "RTL 成本/时序：LUT/FF/DSP/BRAM36、Fmax、每帧延迟；目标 AF 逻辑<2% LUT、≤3 BRAM36、≤4 DSP、100 MHz WNS≥0。",
+    "DfD 深度指标（若做 DfD 对比）：RMSE、AbsRel、δ1；在全焦/深度数据集上报告。",
+    "全焦融合指标（若做全焦对比）：PSNR/SSIM vs GT、Q_AB/F、MEF-SSIM。",
+    "学习型指标（若做学习对比）：对焦距离 MAE、准确率、推理延迟、模型大小；不与 RTL FV 同表混比。",
+    "MTF50/斜边锐度：用 ISO 12233 斜边靶测对焦前后的 MTF50，验证 FV 峰值与主观清晰度一致；无马达时只做静态焦面佐证。"
+  ],
+  "recommendation": "结论先说：在 XC7A200T + 16 bit 像素流 + 无马达/无相机 + 一周的约束下，不存在脱离硬件的全局最优 AF；可落地的 3 个候选是 A. Tenengrad（Sobel Gx²+Gy²，ROI + count/mean² 归一化）+ 粗到精爬山（5 粗 + 2 精，失败回退 9 级全扫）；B. Laplacian 方差（4 邻域，前置 3×3 平滑）；C. Brenner（1 减法+1 平方，超低资源基线）。取舍：A 精度/噪声/成本最平衡，作为主方案；B 在低纹理/显微场景可能更稳、成本更低，但噪声敏感，作为可选第二模式；C 最省，适合高速粗扫/对照，不作为最终精度方案；小波只做离线参考，不进本周 RTL。相位/混合 AF 在工业上最快最准，但需要 PDAF/双像素 sensor；DfD 需要双焦面/焦栈；学习型需要大数据/主机 GPU；全焦需要马达/液态镜头/焦栈——这四类当前都不具备硬件或数据条件，只写进对比矩阵与后续路线，不作为本周承诺。实验：用合成焦栈（以第 k=4 级为清晰基准，向两侧按 |i−k| 递增高斯/圆盘模糊，9–17 级；不是从清晰图单向递减）+ 本地 C01–C10 纹理靶标，跑 4 算子 × 4 噪声 × 3 增益 × 3 ROI；再用 Real-MFF（710 对，全焦 PSNR/SSIM）与 DDFF 12-Scene/Lytro 渲染焦栈做真实数据复核；指标按单峰率、峰值位置误差、搜索步数、峰值/邻点、噪声漂移、锁定率；每个算子×场景至少 20 个噪声种子，报 mean±95% CI，算子间用配对 Wilcoxon signed-rank，避免只看均值。决策规则：先淘汰单峰率<90% 或 Clean 峰值误差>1 级的算子，再在峰值/邻点≥1.2、20 dB 峰值漂移≤1 级的幸存者中选 LUT/DSP 最低者；若 Laplacian 在低纹理子集把峰值误差降低>10% 且成本≤1.5×，则做成 Tenengrad/Laplacian 可选模式。综合分可用 0.35×峰值误差 + 0.20×PSR + 0.15×步数 + 0.15×噪声漂移 + 0.15×资源（各项归一化），权重在 D3 冻结，避免事后挑方法。边界：无马达/无相机，AF 只能是 FV 统计 + 扫描 FSM + 焦栈回放的 L1 算法级闭环，不承诺真实自动对焦；扫描时锁 AE/AWB，FV 与 3A 主统计同取点（建议 DPC/NUC/渐晕后、几何/重采样前），用 mean² 归一化隔离 AE 增益。现有 design/wf2/exp3a.json 的 9 级高斯序列（σ=0..10，峰值在 σ0 端点）只能验证越模糊 FV 越小，不能验证单峰搜索/过峰回退；D1 必须改成内部焦面 k 的双侧模糊或真实焦栈。未来若相机带 PDAF，首选混合 AF；若加液态镜头/马达，全焦/焦栈融合可作为系统级替代。",
+  "rtl_notes": [
+    "取点与顺序：FV 与 3A 主统计同一 TAP（建议 DPC/黑电平/列NUC/渐晕后、几何/合并重采样前；插值会降高频）；不要在几何后取 FV。现有文档 TAP1 定义（渐晕前）与 checks 的 TAP_CTRL（渐晕后）冲突，D1 必须冻结一处并做渐晕开关对照。",
+    "数据格式与吞吐：16 bit、1 px/clk、512 宽 lane、50 MHz 像素时钟（100 MHz 时序已收敛）；FV 流水≤3 拍、不增带宽；复用 G:/python-G/phd/photo/py/rtl/win3x3.v 的行缓存与 3×3 窗口。",
+    "AF 顶层：ROI 窗口/加权 → FV core（Tenengrad 主，Laplacian/Brenner 可选）→ sum/count 快照（40/18 bit）→ 帧末归一化（count、mean²）→ FV 寄存器 → 扫描 FSM → 镜头位置/焦栈索引寄存器；与 ae_stats 的 in_valid/frame_end/done 风格一致。",
+    "资源量级：Tenengrad 约 0.8–1.5K LUT、2 DSP、2–3 行缓存；整个 AF（ROI/归一化/FSM/寄存器）<2% LUT、≤3 BRAM36、≤4 DSP；XC7A200T 约 134.6K LUT（215K LC）/740 DSP/13.1 Mb BRAM，余量充足；以综合报告为准。",
+    "寄存器：沿用 AF_* 0x0300–0x0320；AF_METRIC 扩展 [1:0]=0 Tenengrad/1 Laplacian/2 Brenner/3 保留；新增 SCAN_MIN/MAX/STEP/COARSE_N/FINE_N、FV_NORM、BEST_IDX、STEPS、STATE、FAIL_REASON；保持与 design/wf2/exp3a.json 映射兼容。",
+    "扫描 FSM：IDLE → AE_SETTLE → AF_COARSE（5 点）→ AF_FINE（峰值邻域 2 点）→ AF_LOCK；越界/低 FV/超时 → AF_FAIL；支持回退 9 级全扫；AF_SCAN 期间 lock_ae/lock_awb=1，结束后释放；与 3a_arbiter 合并。",
+    "无马达边界：位置输出只是寄存器；仿真/上板用 BRAM/DDR3 预存焦栈按位置选帧（L1 算法级闭环），不是真实镜头闭环；UART 输出每级 FV/选中索引/步数，ILA 抓 frame_end/state；汇报必须写 FV 已验证、自动对焦未验证。",
+    "焦栈存储：9 级 960×256×16 bit≈35.4 Mb（约 983 BRAM36）、512² 9 级≈37.7 Mb（约 1048 BRAM36），均超过 365 BRAM36；必须用 DDR3、ROI 裁剪（128×128×9×16≈2.36 Mb≈66–72 BRAM36）或 PC 流式回放；不要按旧文档 228/365 估算，checks 实测 512²×16 单帧=128 BRAM36、两帧=256（70.1%）。",
+    "定点：Sobel 19 bit signed、平方 38 bit、sum 40 bit、count 18 bit、归一化 Q16.16；Tenengrad 平方 2 DSP（或 |Gx|+|Gy| 近似省 DSP，实验对比精度损失）；帧末顺序除法不影响像素吞吐；与 Python 定点/浮点双版对齐。",
+    "归一化：二次型 FV 除以 count 后再除以 ROI 均值²；增益 0.25–4× 时排序不变；暗区设最小均值门限防除零/放大噪声；可选 3×3 预平滑；ROI 默认中心 256×256，可配 x/y/w/h，最小 64×64。",
+    "搜索：9 级离散焦栈上全扫 9 点+抛物线拟合是精度上界；粗到精 5+2 目标≤5 帧；爬山从一端/中点各测一次；黄金分割只在连续马达/大范围（>32 步）有优势，9 级上不划算；实验用步数 vs 峰值误差帕累托选，不要凭直觉。",
+    "现有 design/wf2/exp3a.json 的 af_plan 用 σ=0,1,2,3,4,5,6,8,10 单向模糊，峰值在 σ0 端点；这只能测单调下降，不能测单峰、过峰回退、峰值/邻点。D1 改为：以第 k=4 级为清晰基准，两侧 σ_i=s_max·|i−k|/max(k,8−k)（s_max≈3–4 px），或用 DDFF/Lytro 渲染的真实焦栈；否则搜索指标全是假的。",
+    "对比矩阵（先验 1–5 分，实验后冻结）：Tenengrad 精度 4.5/噪声 3.5/成本 3/落地 5；Laplacian 4/2.5/4/5；Brenner 3/2/5/5；Wavelet 4/4/2/4；Phase 5/4.5/2/1；Hybrid 5/4.5/1/1；DfD 4/3/1/2；Learning 4/4/1/2；All-in-focus 4.5/3/1/1。",
+    "验证：Python 黄金 FV 对 RTL 同帧比对，相对误差≤2%（或整数逐位一致）；xsim 覆盖 9 级焦栈、噪声/增益/ROI 变体；上板 MODE_PRESET=8 输出 UART CSV（frame,FV,idx,state,steps）+ ILA；资源/时序报告存档；对比矩阵与曲线一起进报告。",
+    "分阶段（一周）：D1–D2 合成焦栈+4 算子离线 benchmark（含 Real-MFF/DDFF 子集）；D3 冻结算子/搜索/定点契约；D4 RTL FV+ROI/归一化；D5 扫描 FSM+焦栈回放；D6 上板 mode 8/遥测；D7 报告。遵守本周停止线：不新增马达/相位/DfD RTL，不改 100 MHz 目标；AF 上板在 cut_order 中仍最先砍，仿真证据必须完整。",
+    "边界与升级：无相机/无马达→不承诺真实 AF；未来相机带 PDAF→混合 AF 是工业首选；加液态镜头/马达→全焦/焦栈融合可作系统级替代；学习型 AF 放主机 GPU；阵列共光路只需一个全局 AF（主路 FV/拼接 ROI 汇总），多镜头复眼才需逐路 FV+主从仲裁。",
+    "风险：低纹理/天空/白墙 FV 平坦→ROI+边缘计数/对比度门控，失败报 AF_FAIL；噪声→预平滑/限制平方增益；运动→短曝光（AE 协同）；峰值在边界→扩大范围/换 ROI；温度/装配→固定焦+温度补偿优先。",
+    "复核仓库：py/golden 目前未见 AF/Tenengrad 源文件（repo-wide grep 无命中），AF 仍以文档 §3.5/§14.2 的仿真口径为准；若另有未入库脚本，D1 纳入版本管理；RTL 侧只有 ae_stats/ae_ctrl 可复用其接口风格，AF 需新建 af_fv/af_search。"
+  ]
+}

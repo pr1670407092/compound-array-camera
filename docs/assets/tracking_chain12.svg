@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1120" viewBox="0 0 1900 1120" font-family="Microsoft YaHei, Noto Sans SC, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="arrowDashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.12"/></filter>
+    <style>
+      .box { fill:#ffffff; stroke:#334155; stroke-width:1.6; rx:12; filter:url(#shadow); }
+      .fpga { fill:#eff6ff; stroke:#2563eb; stroke-width:1.8; rx:12; filter:url(#shadow); }
+      .gpu { fill:#fff7ed; stroke:#ea580c; stroke-width:1.8; rx:12; filter:url(#shadow); }
+      .cpu { fill:#f0fdf4; stroke:#16a34a; stroke-width:1.8; rx:12; filter:url(#shadow); }
+      .plane { fill:#f8fafc; stroke:#94a3b8; stroke-width:1.5; stroke-dasharray:6 5; rx:12; }
+      .t { font-size:16px; font-weight:700; fill:#0f172a; }
+      .ts { font-size:12.5px; fill:#475569; }
+      .tk { font-size:11px; fill:#64748b; }
+      .ttl { font-size:31px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:15px; fill:#475569; }
+      .lane { font-size:15px; font-weight:700; fill:#1e293b; }
+      .flow { stroke:#334155; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .ctrl { stroke:#b45309; stroke-width:1.8; fill:none; stroke-dasharray:7 6; marker-end:url(#arrowDashed); }
+      .note { fill:#f8fafc; stroke:#cbd5e1; stroke-width:1.2; rx:10; }
+      .legend { font-size:13px; fill:#475569; }
+      .rate { font-size:11.5px; fill:#64748b; }
+      .rateb { font-size:12px; font-weight:700; fill:#0f172a; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1900" height="1120" fill="#f8fafc"/>
+  <text class="ttl" x="40" y="56">亿级像素微弱目标追踪 · 12 阶段参考架构</text>
+  <text class="sub" x="40" y="86">10 个执行阶段 + 2 个系统级阶段（闭环反馈、压缩/打包）+ 1 个评测面；可选事件分支不计入主链</text>
+  <text class="lane" x="40" y="136">执行链（上）：标定 → 检测（FPGA 为主）</text>
+  <rect class="fpga" x="40" y="156" width="280" height="140"/>
+  <text class="t" x="56" y="186">1 · 标定 / 预处理</text>
+  <text class="ts" x="56" y="212">BPC、列 NUC、渐晕</text>
+  <text class="ts" x="56" y="234">去噪、AE 数字增益</text>
+  <text class="tk" x="56" y="264">FPGA</text>
+  <rect class="fpga" x="344" y="156" width="280" height="140" stroke-dasharray="7 6"/>
+  <text class="t" x="360" y="186">2 · 配准 / 稳像</text>
+  <text class="ts" x="360" y="212">相位相关 / ECC</text>
+  <text class="ts" x="360" y="234">全局平移 / 旋转</text>
+  <text class="tk" x="360" y="264">FPGA / GPU</text>
+  <rect class="fpga" x="648" y="156" width="280" height="140"/>
+  <text class="t" x="664" y="186">3 · 背景抑制</text>
+  <text class="ts" x="664" y="212">时域中值 / Top-Hat</text>
+  <text class="ts" x="664" y="234">IPI 低秩稀疏</text>
+  <text class="tk" x="664" y="264">FPGA</text>
+  <rect class="fpga" x="952" y="156" width="280" height="140"/>
+  <text class="t" x="968" y="186">4 · 粗检测 / ROI</text>
+  <text class="ts" x="968" y="212">CFAR / LCM / 双门限</text>
+  <text class="ts" x="968" y="234">CCL 组件 / 32² RTL 打包</text>
+  <text class="tk" x="968" y="264">FPGA</text>
+  <rect class="gpu" x="1256" y="156" width="280" height="140"/>
+  <text class="t" x="1272" y="186">5 · 学习型虚警抑制</text>
+  <text class="ts" x="1272" y="212">braai 类小分类器</text>
+  <text class="ts" x="1272" y="234">只碰 ROI，不扫全图</text>
+  <text class="tk" x="1272" y="264">GPU / CPU</text>
+  <rect class="gpu" x="1560" y="156" width="280" height="140"/>
+  <text class="t" x="1576" y="186">6 · 精检测</text>
+  <text class="ts" x="1576" y="212">CNN / 匹配滤波</text>
+  <text class="ts" x="1576" y="234">亚像素质心</text>
+  <text class="tk" x="1576" y="264">GPU</text>
+  <line x1="636" y1="150" x2="636" y2="340" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <text x="636" y="146" text-anchor="middle" style="font-size:10.5px;fill:#64748b">拼接 960×448</text>
+  <path class="flow" d="M320 226 H344"/>
+  <path class="flow" d="M624 226 H648"/>
+  <path class="flow" d="M928 226 H952"/>
+  <path class="flow" d="M1232 226 H1256"/>
+  <path class="flow" d="M1536 226 H1560"/>
+  <text class="rate" x="332" y="316" text-anchor="middle">307.2</text>
+  <text class="rate" x="636" y="316" text-anchor="middle">307.2</text>
+  <text class="rate" x="940" y="316" text-anchor="middle">307.2</text>
+  <text class="rate" x="1244" y="316" text-anchor="middle">25.6→ROI</text>
+  <text class="rate" x="1548" y="316" text-anchor="middle">ROI</text>
+  <text class="tk" x="40" y="340">阶段 1–2 在拼接前；阶段 3–4 接在 960×448 大图输出后（本项目 FPGA RTL）。</text>
+  <text class="lane" x="40" y="372">执行链（下）：积累 → 跟踪 → 输出（GPU/CPU 为主）</text>
+  <rect class="gpu" x="40" y="392" width="280" height="140"/>
+  <text class="t" x="56" y="422">7 · TBD / 时空积累</text>
+  <text class="ts" x="56" y="448">与 6 并行、阈值前</text>
+  <text class="ts" x="56" y="470">DP-TBD / 粒子滤波</text>
+  <text class="tk" x="56" y="500">GPU</text>
+  <rect class="gpu" x="344" y="392" width="280" height="140"/>
+  <text class="t" x="360" y="422">8 · 跟踪关联</text>
+  <text class="ts" x="360" y="448">Kalman / JPDA / MHT</text>
+  <text class="ts" x="360" y="470">GM-PHD</text>
+  <text class="tk" x="360" y="500">GPU + CPU</text>
+  <rect class="cpu" x="648" y="392" width="280" height="140"/>
+  <text class="t" x="664" y="422">9 · 航迹管理</text>
+  <text class="ts" x="664" y="448">M/N、删除、ID</text>
+  <text class="ts" x="664" y="470">质量分 / 生命周期</text>
+  <text class="tk" x="664" y="500">CPU</text>
+  <rect class="cpu" x="952" y="392" width="280" height="140"/>
+  <text class="t" x="968" y="422">10 · 闭环反馈</text>
+  <text class="ts" x="968" y="448">阈值 / NUC / 曝光</text>
+  <text class="ts" x="968" y="470">ROI 与压缩策略</text>
+  <text class="tk" x="968" y="500">CPU</text>
+  <rect class="fpga" x="1256" y="392" width="280" height="140"/>
+  <text class="t" x="1272" y="422">11 · 压缩 / 传输 / 打包</text>
+  <text class="ts" x="1272" y="448">JPEG XS 4:1 / ROI raw</text>
+  <text class="ts" x="1272" y="470">告警包、100G/400G</text>
+  <text class="tk" x="1272" y="500">FPGA / ASIC</text>
+  <rect class="cpu" x="1560" y="392" width="280" height="140"/>
+  <text class="t" x="1576" y="422">12 · 输出 / 回流</text>
+  <text class="ts" x="1576" y="448">告警 / 显示 / 存档</text>
+  <text class="ts" x="1576" y="470">主动学习、难例回流</text>
+  <text class="tk" x="1576" y="500">CPU</text>
+  <path class="ctrl" d="M1700 296 V364 H180 V392"/>
+  <text class="tk" x="440" y="356" fill="#b45309">7 与 6 并行 / 融合，TBD 在阈值前</text>
+  <path class="flow" d="M320 462 H344"/>
+  <path class="flow" d="M624 462 H648"/>
+  <path class="flow" d="M928 462 H952"/>
+  <path class="flow" d="M1232 462 H1256"/>
+  <path class="flow" d="M1536 462 H1560"/>
+  <text class="rate" x="332" y="552" text-anchor="middle">det ~32M</text>
+  <text class="rate" x="636" y="552" text-anchor="middle">trk ~20M</text>
+  <text class="rate" x="940" y="552" text-anchor="middle">trk ~20M</text>
+  <text class="rate" x="1244" y="552" text-anchor="middle">ctrl</text>
+  <text class="rate" x="1548" y="552" text-anchor="middle">76.8/307.2</text>
+  <text class="lane" x="40" y="576">系统级阶段与横向面：不占执行链顺序，但决定系统能否闭环</text>
+  <rect class="plane" x="40" y="596" width="900" height="118"/>
+  <text class="t" x="58" y="626">C · 标定 / 评测（横向面）</text>
+  <text class="ts" x="58" y="652">暗场/平场、坏点表、网格 LUT、跨路光度；Pd/Pfa、ROC、MOTA/IDF1、告警纯度</text>
+  <text class="ts" x="58" y="674">离线标定 + 在线监控；每版模型/参数都跑固定场景</text>
+  <text class="tk" x="58" y="698">失败模式：标定漂移、数据域不匹配、指标过拟合</text>
+  <rect class="plane" x="980" y="596" width="880" height="118"/>
+  <text class="t" x="998" y="626">可选事件相机分支</text>
+  <text class="ts" x="998" y="652">μs 级延迟、140 dB 动态范围；RViT 约 7 ms（对比 >40 ms）</text>
+  <text class="ts" x="998" y="674">分辨率约 1 MP，不适合 1 GP 主路径；适合高速/强光比辅助通道</text>
+  <text class="tk" x="998" y="698">不计入 12 阶段主链</text>
+  <rect class="note" x="40" y="756" width="1820" height="116"/>
+  <text class="t" x="58" y="786">数据漏斗（1 GP 量级示意）</text>
+  <text class="ts" x="58" y="812">raw 12-bit 1.5 GB/帧 · 307 Gbit/s</text>
+  <text class="ts" x="430" y="812">→ 背景抑制 / 掩码 ~96 MiB</text>
+  <text class="ts" x="760" y="812">→ ROI 批 1–3 万 × 64² ≈ 80–240 MB</text>
+  <text class="ts" x="1150" y="812">→ 检测 ~2 MB</text>
+  <text class="ts" x="1400" y="812">→ 航迹 ~100 KB</text>
+  <text class="tk" x="58" y="842">漏斗看的是“最终交给最贵算力的量”；ROI 打包时体积可能暂时变大，但相比 1.5 GB/帧已小一个量级以上。数字为量级示意，实测随场景/候选数变化。</text>
+  <rect x="40" y="916" width="18" height="18" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/><text class="legend" x="66" y="931">FPGA 边缘</text>
+  <rect x="190" y="916" width="18" height="18" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/><text class="legend" x="216" y="931">GPU 中央</text>
+  <rect x="340" y="916" width="18" height="18" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/><text class="legend" x="366" y="931">CPU 调度/输出</text>
+  <rect x="530" y="916" width="18" height="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/><text class="legend" x="556" y="931">系统级 / 横向面</text>
+  <text class="legend" x="760" y="931">虚线框 = 原 8 阶段没有单列的环节；12 阶段按场景可裁到 6–8</text>
+  <rect class="note" x="40" y="950" width="1820" height="150"/>
+  <text class="t" x="58" y="978">链路速率（1 GP / 25 fps / 12-bit 量级）</text>
+  <text class="rateb" x="58" y="1004">输入 / 1–3</text>
+  <text class="rate" x="58" y="1024">307.2 Gbit/s raw（4:1 链路上 76.8；解码后 307.2）</text>
+  <text class="rateb" x="58" y="1050">4 后</text>
+  <text class="rate" x="58" y="1070">mask 25.6 Gbit/s；ROI 1.2–36.9 Gbit/s（1k–30k×64²×12bit×25fps）</text>
+  <text class="rateb" x="700" y="1004">5–7</text>
+  <text class="rate" x="700" y="1024">ROI 1.2–36.9 Gbit/s；TBD 内部缓存 5 帧</text>
+  <text class="rateb" x="700" y="1050">6 / 8 后</text>
+  <text class="rate" x="700" y="1070">detections ~32 Mbit/s；tracks ~20 Mbit/s（100 KB/帧）</text>
+  <text class="rateb" x="1320" y="1004">10 / 11 / 12</text>
+  <text class="rate" x="1320" y="1024">10 控制 kbit/s–Mbit/s；11 4:1 76.8 / raw 307.2</text>
+  <text class="rate" x="1320" y="1044">告警包 ≤82 KB/帧 ≈16.4 Mbit/s</text>
+  <text class="rate" x="1320" y="1064">12 输出/回流 ~20 Mbit/s</text>
+  <text class="tk" x="58" y="1092">速率为量级示意；实验是 512² 小图，不按此速率跑。4:1 只改数据，不改线速/有效容量。</text>
+</svg>

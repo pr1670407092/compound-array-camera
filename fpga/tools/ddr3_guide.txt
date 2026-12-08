@@ -1,0 +1,2545 @@
+
+===== PAGE 1125 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1125 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+set_Property -dict {PACKAGE_PIN D21 IOSTANDARD LVCMOS33} [get_ports {usb_data[5]}] 
+set_Property -dict {PACKAGE_PIN F21 IOSTANDARD LVCMOS33} [get_ports {usb_data[6]}] 
+set_Property -dict {PACKAGE_PIN E22 IOSTANDARD LVCMOS33} [get_ports {usb_data[7]}] 
+set_Property -dict {PACKAGE_PIN G21 IOSTANDARD LVCMOS33} [get_ports usb_siwu_n] 
+set_Property -dict {PACKAGE_PIN E19 IOSTANDARD LVCMOS33} [get_ports usb_clk_60m] 
+set_Property -dict {PACKAGE_PIN F19 IOSTANDARD LVCMOS33} [get_ports usb_rd_n] 
+set_Property -dict {PACKAGE_PIN F20 IOSTANDARD LVCMOS33} [get_ports usb_wr_n] 
+set_Property -dict {PACKAGE_PIN F16 IOSTANDARD LVCMOS33} [get_ports usb_rxf_n] 
+set_Property -dict {PACKAGE_PIN E17 IOSTANDARD LVCMOS33} [get_ports usb_txe_n] 
+set_Property -dict {PACKAGE_PIN D19 IOSTANDARD LVCMOS33} [get_ports usb_oe_n] 
+上板验证 
+编译工程并生成比特流.bit文件。接下来我们下载程序，验证上位机与开发板通过 USB SLAVE 接口进
+行 USB 通信的数据环回功能。 
+首先我们需要准备一根 USB 数据线，将 USB 接口一端插入电脑上的 USB 口，另一端与开发板上的
+USBSLAVE接口相连接，如下图所示： 
+ 
+图 41.5.1 USB 连接实物图 
+接下来分别连接 JTAG 接口和电源线，并打开电源开关，下载程序，程序下载完成之后把主机挂载的其
+他 USB 设备拔掉（包括下载线），只保留一个 USB SlAVE 接口与主机相连接。接着我们打开 USB通信助
+
+===== PAGE 1126 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1126 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+手。USB 通信助手是上位机中用于 USB 实现数据环回调试的小工具，大家可以选择使用开发板随附的 A 盘
+资料中“6_常用软件/ATK-FUSB（USB 通信测试软件）”文件夹下提供的 ATK-FUSB通信助手。在上位机
+中打开串口助手 ATK-FUSB，如下图所示： 
+ 
+图 41.5.2 串口助手操作界面 
+首先点击“刷新”，上位机会识别出挂载在主机上的 USB Slave 设备，选择“USB<一>Serial Converter”
+后点击“打开”。 
+需要说明的是 Hex 发送和 Hex 接收要么同时勾选，要么都不勾选，未勾选时发送的数据对应的 ASCII
+码值。因为在勾选状态时，我们无法通过空格按键将数据隔开，所以这里为了方便观察我们取消勾选，然
+后在接收数据框中输入“12 空格 34空格 56 空格 78”（共计 11个字节），最后点击发送，如下图所示： 
+
+===== PAGE 1127 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1127 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 41.5.3 串口助手发送和接收数据 
+此时可以看到接收框中显示了我们所发送的数据，证明 USB 数据回环成功。需要注意的是单次发送的
+数据包长度不要超过我们程序中设置的 FIFO 深度，否则会出现丢码现象。 
+另外用户还可以做测速实验，如下图所示： 
+
+===== PAGE 1128 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1128 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 41.5.4 串口助手测速界面 
+操作和数据回环相似，也是要经过“刷新”、选择通信口，“打开”这些步骤，然后将界面切换到测
+速界面，接着点击测速按钮，这时候可以看到速度指针在 43M/s 左右晃动，再按一次按钮则停止测速。这
+里要特别注意一个问题，测速的时候把主机挂载的其他 USB 设备拔掉，避免测速不成功。 
+ 本章总结 
+经过本章的学习，我们学会了如何使用 FT232H 芯片来实现 USB 通信，该芯片在内部封装了 USB的相
+关协议，并留出了数据交互接口，这样一来我们只需要按照其接口时序编写代码来对其进行读写即可实现
+USB 通信了，这便大大提高的我们的开发效率并降低了开发的难度。 
+ 拓展训练 
+本章我们成功实现了 USB的环回通信，如果还有余力，大家不妨尝试进行以下拓展训练： 
+通过 USB 通信传递上位机发送的指令，指令长度为 1 字节，FPGA 接收到指令后除了将指令原封不动
+的返回上位机外，还需要识别指令内容并驱使板载的 LED 灯做出相应动作。指令含义如下： 
+表 41.7.1 USB指令含义表 
+指令 含义 
+00 四个LED均熄灭 
+01 四个LED均点亮 
+02 仅点亮LED0，其余LED灯状态不变 
+
+===== PAGE 1129 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1129 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+03 仅熄灭LED0，其余LED灯状态不变 
+04 仅点亮LED1，其余LED灯状态不变 
+05 仅熄灭LED1，其余LED灯状态不变 
+06 仅点亮LED2，其余LED灯状态不变 
+07 仅熄灭LED2，其余LED灯状态不变 
+08 仅点亮LED3，其余LED灯状态不变 
+09 仅熄灭LED3，其余LED灯状态不变 
+其它 无效 
+这里提供一个思路：拓展训练只需在本实验的例程基础上添加一个 LED 灯控制模块即可实现，我们将
+接收到的数据传递给 LED 灯控制模块，接着 LED 灯控制模块通过解析数据来驱动板载的 LED 灯做出相应
+动作。 
+当然思路并不唯一，大家如有其他想法就去大胆实践，无需局限于上述思路。 
+  
+===== PAGE 1130 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1130 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+DDR3 SDRAM常简称 DDR3，是当今较为常见的一种储存器，在计算机及嵌入式产品中得到广泛应用，
+特别是应用在涉及到大量数据交互的场合，比如电脑的内存条。对 DDR3的读写操作大都借助 IP核来完成，
+本次实验将采用 Xilinx公司 MIG IP 核来实现 DDR3读写测试。 
+本章包括以下几个部分： 
+42.1 DDR3 简介 
+42.2 硬件设计 
+42.3 实验任务 
+42.4 程序设计 
+42.5 下载验证 
+42.6 本章总结 
+42.7 拓展训练 
+  
+===== PAGE 1131 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1131 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ DDR3 简介 
+DDR3 SDRAM（Double-Data-Rate Three Synchronous Dynamic Random Access Memory）是 DDR SDRAM
+的第三代产品，相较于 DDR2，DDR3 有更高的运行性能与更低的电压。DDR SDRAM 是在 SDRAM 技术
+的基础上发展改进而来的，同 SDRAM相比，DDR SDRAM的最大特点是双沿触发，即在时钟的上升沿和
+下降沿都能进行数据采集和发送，同样的工作时钟，DDR SDRAM 的读写速度可以比传统的 SDRAM快一
+倍。本次实验使用的 DDR3 芯片是南亚的 NT5CC128M16IP-DI，NT5CC128M16IP-DI的 bank 位宽为 3，行
+位宽为 14，列位宽为 10，所以它的地址大小等于 2^3*2^14*2^10（即 2^27=128M），数据位宽为 16bit，所
+以容量大小为 128M*16bit，也就是 256MByte。 
+由于 DDR3 的时序非常复杂，如果直接编写 DDR3 的控制器代码，那么工作量是非常大的，且性能难
+以得到保证。值得一提的是，Artix7 系列 FPGA自带了 DDR3 控制器的硬核，用户可以直接借助 IP核来实
+现对 DDR3 的读写操作，从而大大降低了 DDR3 的开发难度。本次实验将使用 Xilinx 公司
+MIG(MemoryInterface Generators) IP核来实现 DDR3读写测试。 
+MIG IP核是 Xilinx 公司针对 DDR 存储器开发的 IP，里面集成存储器控制模块，实现 DDR 读写操作的
+控制流程，下图是 7系列的 MIG IP核结构框图。MIG IP 核对外分出了两组接口。左侧是用户接口，就是
+用户（FPGA）同 MIG交互的接口，用户只有充分掌握了这些接口才能操作 MIG。右侧为 DDR 物理芯片接
+口，负责产生具体的操作时序，并直接操作芯片管脚。这一侧用户只负责分配正确的管脚，其他不用关心。 
+ 
+图 42.1.1 MIG IP 核结构框图 
+使用这个 IP核，用户将可以进行 DDR3的读写操作而不必熟悉 DDR3具体的读写控制时序，当然用户
+必须掌握用户接口侧的操作时序，并严格遵照时序来编写代码，这样才能正确实现对 DDR3 的读写操作。
+在了解具体时序之前，大家有必要先了解相关的信号定义。下图给出了 MIG IP核用户接口的信号及其说明： 
+
+===== PAGE 1132 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1132 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+图 42.1.2 用户接口信号定义 
+
+===== PAGE 1133 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1133 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+MIG IP核用户侧端口数量共 26个，当然用户并不用去关心所有的信号，只需要了解本实验要用到几组
+重要信号。下面将对这些信号逐一讲解并以表格的形式呈现给大家。为了与官方的文档保持一致，表中标
+明的信号的方向是以 MIG IP核作为参照的，例如表格中的信号方向定义为输出，那么相对于用户端（FPGA）
+来说实际上是输入。 
+表 42.1.1 MIG IP 核用户接口部分信号定义 
+信号名 方向 端口说明 
+ui_clk output 用户时钟，由MIG IP核输出。 
+ui_clk_sync_rst output 复位，由MIG IP核提供，高电平有效。 
+init_calib_complete output 初始化完成，表明DDR3芯片初始化完成，高电平有 效。 
+app_addr [ADDR_WIDTH–1:0] input 
+用户地址输入，这是MIG IP核根据具体的物理芯片，
+整合给用户使用的地址空间，这个地址和芯片的地址
+是对应的，地址的位宽ADDR_WIDTH等于RANK位
+宽+BANK位宽+ROW位宽+COL位宽，根据计算公
+式，本次实验ADDR_WIDTH的值为28。 
+app_en input MIG IP核命令写入使能，高有效。写命令时需要拉高 该信号。 
+app_cmd[2:0] input 读写控制命令读：001；写：000。其他值保留。 
+app_rdy： output MIG IP核读写命令接收准备完成，高电平有效。 
+app_wdf_wren input MIG IP核数据写使能，高电平有效。写数据时需要拉 高该信号。 
+app_wdf_rdy output MIG IP核数据接收准备完成，高电平有效。 
+app_wdf_end input 当前时钟是突发写过程的最后一个时钟，高电平有 效。 
+app_wdf_data 
+[APP_DATA_WIDTH-1:0] input 该信号为用户写数据输入，位宽这里设定为256。 
+app_rd_data 
+[APP_DATA_WIDTH–1:0] output 该信号用于用户读取IP核发来的数据，位宽同样设置 为256。 
+app_rd_data_valid output 读数据有效信号，高电平有效。 
+以上是用户需要用到的信号，其他信号请大家自行了解。DDR3的读或者写都包含写命令操作，其中写
+操作命令（app_cmd）的值等于 0，读操作 app_cmd 的值等于 1。首先来看写命令时序，如下图所示。首先
+检查 app_rdy，为高则表明此时 IP核命令接收处于准备好状态，可以接收用户命令，在当前时钟拉高 app_en，
+同时发送命令（app_cmd）和地址（app_addr），此时命令和地址被写入。 
+===== PAGE 1134 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1134 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.1.3 写命令时序 
+下面来看写数据的时序，如下图所示。 
+ 
+图 42.1.4 非背靠背写时序 
+如上图所示，写数据有三种情形均可以正确写入：  
+（1）写数据时序和写命令时序发生在同一拍； 
+（2）写数据时序比写命令时序提前一拍；  
+（3）写数据时序比写命令时序至多延迟两拍；  
+结合上图，写时序总结如下：首先需要检查 app_wdf_rdy，该信号为高表明此时 IP 核数据接收处于准
+备完成状态，可以接收用户发过来的数据，在当前时钟拉高写使能（app_wdf_wren），给出写数据
+（app_wdf_data）。这样加上发起的写命令操作就可以成功向 IP核写数据。 
+
+===== PAGE 1135 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1135 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+对于 DDR3，内部配置采用了 8n（n代表芯片位宽）prefetch（预取）来实现高速读写。这也导致了 DDR3
+的 Burst Length一般都是 8。8n Prefetch可以使得内核时钟是 DDR 时钟的四分之一，这也是 Prefetch的根本
+意义所在。DDR3 内部存储单元容量是芯片位宽的八倍，在 4:1的 PHY到内存控制器（Memory Controller）
+时钟比模式下，UI 数据端口（app_wdf_data）宽度为芯片位宽的八倍。所以此处写时序中，写使能
+（app_wdf_wren）只需要拉高一个时钟周期（内存控制器时钟周期），写使能（app_wdf_wren）和（app_wdf_end）
+是同步的。而在 2:1 的 PHY 到内存控制器（Memory Controller）时钟比模式下，UI数据端口（app_wdf_data）
+宽度为芯片位宽的 8 倍。写使能（app_wdf_wren）需要拉高两个时钟周期（内存控制器时钟周期），
+（app_wdf_end）就在写使能（app_wdf_wren）拉高的第二个时钟周期拉高一个时钟周期。 
+注意当数据比地址写入多很多时，app_wdf_rdy 会一直为低，当地址比数据写入多很多时，app_rdy 会
+一直为低。 
+这里有一个信号 app_wdf_mask，它是用来屏蔽写入数据的，该信号为高则屏蔽相应的字节，该信号为
+0 默认不屏蔽任何字节。 
+这里需要指出的是 DDR3 的读或者写操作都可以分为背靠背和非背靠背两种情形。背靠背，即读或者
+写每个时钟都连续进行，中间没有间隙。非背靠背写则是非连续的读写。 
+对于背靠背写，其实也有三种情形，唯一点不同的是，它没有最大延迟限制，如下图所示。 
+ 
+图 42.1.5 背靠背写时序 
+接着来看读数据，如下图所示： 
+ 
+图 42.1.6 读时序 
+
+===== PAGE 1136 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1136 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+读时序比较简单，发出读命令后，用户只需等待数据有效信号（app_rd_data_valid）拉高即可，数据有
+效信号为高表明此时数据总线上的数据是有效的返回数据。需要注意的是，在发出读命令后，有效读数据
+要晚若干周期才出现在数据总线上。下面是背靠背读的情况，如下图所示。 
+ 
+图 42.1.7 背靠背读时序图 
+这里还需要注意一点，在连续读的时候，读到的数据顺序跟请求的命令/地址是相对应的。通常使用
+DDR3 的时候，为了最大限度地提高 DDR3 效能，充分利用突发写的特点，非背靠背很少用，而更多地采
+用背靠背操作。本章实验的读写操作就是基于背靠背模式进行的。 
+ 硬件设计 
+开发板上使用了 2 片南亚的 DDR3颗粒 NT5CC128M16IP-DI，硬件原理图如下图所示。在 PCB的设计
+上，完全遵照 Xilinx 的 DDR3 硬件设计规范，严格保证等长设计和阻抗控制，从而保证高速信号的数据传
+输的可靠性。实物图如下所示：   
+ 
+DDR3
+DDR3  
+图 42.2.1 DDR3 实物图 
+核心板上 DDR3 的原理图如下图所示： 
+
+===== PAGE 1137 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1137 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.2.2 DDR3 硬件原理图 1 
+
+===== PAGE 1138 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1138 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.2.3 DDR3 硬件原理图 2 
+ 
+图 42.2.4 DDR3 硬件原理图 3 
+在 PCB的设计上，完全遵照 Xilinx的 DDR3硬件设计规范，严格保证等长设计和阻抗控制，从而保证
+高速信号的数据传输的可靠性。 
+
+===== PAGE 1139 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1139 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 实验任务 
+本节的实验任务是先向 DDR3 的存储器中写入 1024个数据，写完之后再从存储器中读取相同地址的数
+据，若初始化成功，则 LED0常亮，否则 LED0闪烁；读取的值全部正确则 LED1灯常亮，否则 LED1 灯闪
+烁。 
+ 程序设计 
+ 总体模块设计 
+根据实验任务，我们可以大致规划出系统的控制流程：首先我们要测试 DDR3 的读写就需要往 DDR3
+中写入数据并读出，然后通过对比写入读出的数据是否一致来判断读写是否成功，所以我们需要一个 DDR3
+测试数据模块来产生写入数据并判断读出的数据与写入的测试数据是否一致，产生测试数据后我们需要将
+其写入 DDR3中，Artix7系列 FPGA 自带了 DDR3控制器的硬核，所以我们可以直接调用 MIG IP核来实现
+DDR3 的读写操作，本次实验测试数据位宽设置为了 16位，与 DDR3接口位宽不一致，因此我们需要进行
+位宽的转换，所以还需要一个 FIFO 控制模块来对输入和输出的数据进行位宽的转换，写入 DDR3 的数据准
+备好后，我们还需要考虑什么时候写，什么时候读，所以还需要一个 DDR3读写模块来负责 MIG IP 核的命
+令以及地址的交互，根据 FIFO控制模块中读写 FIFO的剩余量来切换 DDR3的读写命令和地址。因为 MIG 
+IP 核需要一个 200MHz 的驱动时钟，所以我们还需要一个 PLL IP 核作为时钟模块，最后为了方便观察读写
+的结果，我们可以添加一个 LED 显示模块，根据 LED灯的状态判断是否读写成功。系统架构图如下所示： 
+时钟模块
+LED显示模块
+DDR3测试
+数据模块
+DDR3控制模块
+50MHz
+50MHz
+200MHz
+错误标志
+信号
+写数据 读数据
+LED灯
+DDR3数据 总线
+ 
+图 42.4.1 DDR3系统架构图 
+接下来我们详细分析一下各个模块的作用，FPGA 顶层模块例化了以下四个模块，分别是 DDR3 控制
+模块（ddr3_controler）、DDR3 测试数据模块（test_data）、时钟模块（clk_wiz_0）和 LED 显示模块（led_disp）。  
+===== PAGE 1140 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1140 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+时钟模块（clk_wiz_0）：时钟模块通过调用 MMCM IP 核实现，共输出 2 个时钟，频率分别为 200MHz
+（DDR3参考时钟）和 50MHz时钟。200MHz时钟作为 DDR3 控制模块的驱动时钟，50MHz时钟作为读写
+测试模块和 LED 显示模块的驱动时钟。 
+DDR3 控制模块（ddr3_controler）：DDR3 控制模块负责驱动 DDR片外存储器，该模块将 MIG IP 核复
+杂的读写操作封装成类似 FIFO的用户接口，非常方便用户的使用。 
+DDR3 测试数据模块（test_data）：DDR3 测试数据模块产生测试数据并将产生的测试数据与从 DDR3
+中读取到的数据进行对比从而得出读写测试结果。 
+LED 显示模块（led_disp）：LED 显示模块用 LED 灯不同的显示状态指示 DDR3 初始化和读写测试的
+结果。 
+由此可以得出系统框图如下图所示： 
+top_ddr3_rw
+clk_wiz_0 test_data
+led_disp
+sys_rst_n
+控制总线
+地址总线
+led
+sys_clk
+ddr3_controler
+mig_sieries
+ddr3_fifo_ctrl
+rd_fifowr_fifo ddr3_rw
+error_flag
+wr_data
+app_enwr_ddr3_data rd_ddr3_data
+wr_clk
+clk_50m
+clk_50m
+rd_datard_req
+sys_clk_i
+clk_ref_i
+rd_clk
+app_wren
+数据总线
+app_cmdui_clk
+wr_en
+init_calib_complete
+ 
+图 42.4.2 DDR3 读写测试系统框图 
+ DDR3 控制模块 
+在设计 DDR3控制模块之前，我们先了解一下 DDR3 控制模块的设计框图 
+===== PAGE 1141 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1141 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+rst_n
+ddr3_controler
+mig_series
+ddr3_rw
+wr_data
+app_wdf_data
+app_rd_data
+clk_ref_i
+wr_clk
+wr_en
+rddata
+rd_clk
+地址总线
+数据总线
+rfifo_wcountwfifo_rcount
+sys_clk_i 控制总线
+ddr3_fifo_ctrl
+rd_fifowr_fifo
+app_cmd
+app_addr
+wr_addr_min
+wr_addr_max
+wr_brust_len
+ui_clk_sync_rst
+ui_clk
+app_wdf_wren
+app_en
+app_wdf_end
+rd_addr_min
+rd_addr_max
+rd_brust_len init_calib_complete
+app_rdy
+app_wdf_rdy
+app_rd_data_valid
+rfifo_wrenwfifo_rden
+rd_req
+ddr3_read_valid
+init_calib_complete
+ 
+图 42.4.3 ddr3控制模块框图 
+DDR3 控制模块主要完成 DDR3 读写模块(ddr3_rw)、FIFO 控制模块(ddr3_fifo_ctrl)和 MIG IP 核
+(mig_series)的例化。DDR3 控制模块产生读写 MIG IP 核用户接口的时序，实现与 MIG IP 核的数据及信号
+交互，一方面负责与用户（FPGA）进行数据交互，另一方面还产生控制 DDR3读写的各种时序，并实现对
+DDR 芯片的读写操作。DDR3 读写模块负责与 MIG 模块的命令和地址的交互，根据 FIFO 控制模块中读写
+FIFO的剩余数据量来切换 DDR3 的读写命令和地址。MIG IP核一边与用户端进行交互，另一边对芯片进行
+操作，以实现数据的存储。FIFO控制模块负责对输入数据（写入写 FIFO的数据 wrdata）和输出的数据（写
+入读 FIFO 的数据 app_rd_data）进行时钟域的切换和位宽的转换。 
+模块信号端口说明如下表，与 DDR3 硬件连接的端口省略。 
+表 42.4.1 DDR3控制模块端口信号 
+信号名 方向 位宽 端口说明 
+sys_clk_i input 1 MIG IP核驱动时钟 
+clk_ref_i input 1 MIG IP核参考时钟 
+rst_n input 1 复位信号 
+rd_clk input 1 读FIFO读时钟 
+===== PAGE 1142 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1142 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+wr_clk input 1 写FIFO写时钟 
+ddr3_read_valid input 1 读数据有效 
+wfifo_rcount input 10 写端口FIFO中的数据量 
+rfifo_wcount input 10 读端口FIFO中的数据量 
+app_addr_rd_min input 28 读DDR3的起始地址 
+app_addr_rd_max input 28 读DDR3的结束地址 
+rd_bust_len input 8 从DDR3中读数据时的突发长度 
+app_addr_wr_min input 28 写DDR3的起始地址 
+app_addr_wr_max input 28 写DDR3的结束地址 
+wr_bust_len input 8 从DDR3中写数据时的突发长度 
+rd_req input 1 读数据请求信号 
+wr_en input 1 写数据使能信号 
+wr_data input 16 写有效数据 
+rd_data output 16 读有效数据 
+init_calib_complete output 1 DDR3初始化完成信号 
+编写代码 
+根据模块的设计分析以及我们绘制的 DDR3控制模块框图，我们可以编写 DDR3控制模块的整体代码；
+内部实例化 DDR3 读写模块、FIFO 控制模块和 MIG IP 核，连接各自对应信号，代码编写较为简单，无需
+波形图绘制。 
+1   module ddr3_controler( 
+2       inout   [31:0]      ddr3_dq            ,   //DDR3 数据 
+3       inout   [3:0]       ddr3_dqs_n         ,   //DDR3 dqs负 
+4       inout   [3:0]       ddr3_dqs_p         ,   //DDR3 dqs正   
+5       output  [13:0]      ddr3_addr          ,   //DDR3 地址    
+6       output  [2:0]       ddr3_ba            ,   //DDR3 bank 选择 
+7       output              ddr3_ras_n         ,   //DDR3 行选择 
+8       output              ddr3_cas_n         ,   //DDR3 列选择 
+9       output              ddr3_we_n          ,   //DDR3 读写选择 
+10      output              ddr3_reset_n       ,   //DDR3 复位 
+11      output  [0:0]       ddr3_ck_p          ,   //DDR3 时钟正 
+12      output  [0:0]       ddr3_ck_n          ,   //DDR3 时钟负 
+13      output  [0:0]       ddr3_cke           ,   //DDR3 时钟使能 
+14      output  [0:0]       ddr3_cs_n          ,   //DDR3 片选 
+15      output  [3:0]       ddr3_dm            ,    
+16      output  [0:0]       ddr3_odt           ,     
+17      output              init_calib_complete, 
+===== PAGE 1143 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1143 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+18      input               sys_clk_i          , 
+19      input               clk_ref_i          , 
+20      input               ddr3_read_valid    ,   //DDR3 读使能  
+21       
+22      input               rst_n              ,   //复位信号  
+23      input [27:0]        app_addr_rd_min    , 
+24      input [27:0]        app_addr_rd_max    ,  
+25      input [7:0]         rd_bust_len        ,  
+26      input [27:0]        app_addr_wr_min    ,  
+27      input [27:0]        app_addr_wr_max    ,  
+28      input [7:0]         wr_bust_len        ,     
+29       
+30      input               wr_clk             ,   //写 FIFO写时钟 
+31      input               rd_clk             ,   //读 FIFO读时钟 
+32      input               rd_req             ,   //读数据请求使能  
+33      input               wr_en              ,   //写数据使能信号 
+34      input  [15:0]       wrdata             ,   //写有效数据  
+35      output [15:0]       rddata                 //读有效数据  
+36      ); 
+37       
+38  //wire define   
+39  wire                  app_rdy              ;   //MIG IP核空闲 
+40  wire                  app_wdf_rdy          ;   //MIG写数据空闲 
+41  wire                  app_rd_data_valid    ;   //读数据有效 
+42  wire [27:0]           app_addr             ;   //DDR3 地址 
+43  wire [2:0]            app_cmd              ;   //用户读写命令 
+44  wire                  app_en               ;   //MIG IP核使能 
+45  wire [255:0]          app_rd_data          ;   //用户读数据 
+46  wire                  app_rd_data_end      ;   //突发读当前时钟最后一个数据  
+47  wire [255:0]          app_wdf_data         ;   //用户写数据  
+48  wire                  app_wdf_end          ;   //突发写当前时钟最后一个数据  
+49  wire [31:0]           app_wdf_mask         ;   //写数据屏蔽  
+50  wire                  app_sr_active        ;   //保留   
+51  wire                  app_ref_ack          ;   //刷新请求  
+52  wire                  app_zq_ack           ;   //ZQ 校准请求    
+53  wire                  ui_clk               ;   //用户时钟   
+54  wire                  ui_clk_sync_rst      ;   //用户复位信号     
+55  wire [8:0]            wfifo_rcount         ;   //wfifo写进数据计数  
+56  wire [8:0]            rfifo_wcount         ;   //rfifo剩余数据计数 
+57   
+58  //***************************************************** 
+59  //** main code 
+===== PAGE 1144 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1144 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+60  //*****************************************************  
+61   
+62  //读写模块  
+63   ddr3_rw u_ddr3_rw(  
+64      .ui_clk               (ui_clk                  ),  
+65      .ui_clk_sync_rst      (ui_clk_sync_rst | ~rst_n),  
+66      //MIG 接口  
+67      .init_calib_complete  (init_calib_complete     ),   //DDR3初始化完成信号      
+68      .app_rdy              (app_rdy                 ),   //MIG IP核空闲  
+69      .app_wdf_rdy          (app_wdf_rdy             ),   //写空闲      
+70      .app_rd_data_valid    (app_rd_data_valid       ),   //读数据有效  
+71      .app_addr             (app_addr                ),   //DDR3 地址   
+72      .app_en               (app_en                  ),   //MIG IP核使能  
+73      .app_wdf_wren         (app_wdf_wren            ),   //DDR3 写使能  
+74      .app_wdf_end          (app_wdf_end             ),   //突发写当前时钟最后一个数据   
+75      .app_cmd              (app_cmd                 ),   //用户读写命令   
+76      //DDR3 地址参数  
+77      .app_addr_rd_min      (app_addr_rd_min         ),   //读 DDR3的起始地址    
+78      .app_addr_rd_max      (app_addr_rd_max         ),   //读 DDR3的结束地址  
+79      .rd_bust_len          (rd_bust_len             ),   //从 DDR3中读数据时的突发长度  
+80      .app_addr_wr_min      (app_addr_wr_min         ),   //写 DDR3的起始地址  
+81      .app_addr_wr_max      (app_addr_wr_max         ),   //写 DDR3的结束地址  
+82      .wr_bust_len          (wr_bust_len             ),   //从 DDR3中写数据时的突发长度  
+83      //用户接口                                                  
+84      .rfifo_wren           (rfifo_wren              ),   //从 DDR3读出数据的有效使能  
+85      .ddr3_read_valid      (ddr3_read_valid         ),   //DDR3 读使能 
+86      .wfifo_rcount         (wfifo_rcount            ),   //wfifo写进数据计数   
+87      .rfifo_wcount         (rfifo_wcount            )    //rfifo剩余数据计数 
+88      ); 
+89       
+90  //MIG IP核模块 
+91  mig_7series_0 u_mig_7series_0 ( 
+92      // Memory interface ports 
+93      .ddr3_addr            (ddr3_addr               ),          
+94      .ddr3_ba              (ddr3_ba                 ),             
+95      .ddr3_cas_n           (ddr3_cas_n              ),          
+96      .ddr3_ck_n            (ddr3_ck_n               ),         
+97      .ddr3_ck_p            (ddr3_ck_p               ),           
+98      .ddr3_cke             (ddr3_cke                ),             
+99      .ddr3_ras_n           (ddr3_ras_n              ),          
+100     .ddr3_reset_n         (ddr3_reset_n            ),       
+101     .ddr3_we_n            (ddr3_we_n               ),         
+===== PAGE 1145 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1145 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+102     .ddr3_dq              (ddr3_dq                 ),  
+103     .ddr3_dqs_n           (ddr3_dqs_n              ),  
+104     .ddr3_dqs_p           (ddr3_dqs_p              ),  
+105     .ddr3_cs_n            (ddr3_cs_n               ),  
+106     .ddr3_dm              (ddr3_dm                 ),  
+107     .ddr3_odt             (ddr3_odt                ),  
+108     // Application interface ports   
+109     .app_addr             (app_addr                ),   
+110     .app_cmd              (app_cmd                 ),   
+111     .app_en               (app_en                  ),   
+112     .app_wdf_data         (app_wdf_data            ),   
+113     .app_wdf_end          (app_wdf_end             ),   
+114     .app_wdf_wren         (app_wdf_wren            ),   
+115     .app_rd_data          (app_rd_data             ),   
+116     .app_rd_data_end      (app_rd_data_end         ),   
+117     .app_rd_data_valid    (app_rd_data_valid       ),   
+118     .init_calib_complete  (init_calib_complete     ),   
+119     .app_rdy              (app_rdy                 ),   
+120     .app_wdf_rdy          (app_wdf_rdy             ),   
+121     .app_sr_req           (0                       ),   
+122     .app_ref_req          (0                       ),   
+123     .app_zq_req           (0                       ),   
+124     .app_sr_active        (app_sr_active           ),   
+125     .app_ref_ack          (app_ref_ack             ),   
+126     .app_zq_ack           (app_zq_ack              ),   
+127     .ui_clk               (ui_clk                  ),   
+128     .ui_clk_sync_rst      (ui_clk_sync_rst         ),   
+129     .app_wdf_mask         (32'b0                   ),   
+130     // System Clock Ports  
+131     .sys_clk_i            (sys_clk_i               ),   
+132     // Reference Clock Ports  
+133     .clk_ref_i            (clk_ref_i               ),   
+134     .sys_rst              (rst_n                   )   
+135     );                                                
+136                                                       
+137 ddr3_fifo_ctrl u_ddr3_fifo_ctrl ( 
+138     .rst_n                (rst_n && init_calib_complete),   
+139     //输入源接口 
+140     .wr_clk               (wr_clk                      ), 
+141     .rd_clk               (rd_clk                      ), 
+142     .ui_clk               (ui_clk                      ),    
+143     .wr_en                (wr_en                       ), 
+===== PAGE 1146 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1146 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+144     .wrdata               (wrdata                      ), 
+145     .rfifo_din            (app_rd_data                 ), 
+146     .rdata_req            (rd_req                      ), 
+147     .rfifo_wren           (rfifo_wren                  ), 
+148     .wfifo_rden           (app_wdf_wren                ),   
+149     .wfifo_dout           (app_wdf_data                ), 
+150     .wfifo_rcount         (wfifo_rcount                ), 
+151     .rfifo_wcount         (rfifo_wcount                ), 
+152     .rddata               (rddata                      )  
+153     ); 
+154  
+155 endmodule 
+程序的第 63 行到 88行完成了对于 DDR3 读写模块的例化，第 91行到 135行完成了对于 MIG IP核的
+例化，程序的 137行到 153行完成了对于 FIFO 控制模块的例化。根据 MIG IP核手册，第 121行 app_sr_req
+该输入被保留并应连接至 0，第 122 行 app_ref_req 高电平输入请求向 DRAM 发出刷新命令，第 123 行
+app_zq_req高电平输入请求向 DRAM 发出 ZQ 校准命令。第 124 行 app_sr_active 该输出被保留，第 125行
+app_ref_ack 高电平输出表示内存控制器已经向 PHY 接口发送了请求的刷新命令，第 125 行 app_ref_ack 高
+电平输出表示内存控制器已经向 PHY 接口发送了请求的 ZQ 校准命令。由于在本次实验中不需要用到这些
+功能，保持生成 IP 核后的状态。 
+ MIG IP 核 
+接下来学习一下 MIG IP 核在 Vivado中的配置过程：首先在 Vivado环境里新建一个工程，本实验取名
+为 ddr3_rw_top。再点击 Project Manager界面下的 IP Catalog，打开 IP Catalog界面。本次实验是以 200T芯
+片为例，35T芯片和 100T芯片的配置也与此类似，200T芯片的配置如下图所示。 
+===== PAGE 1147 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1147 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.4 “IP Catalog”按钮 
+在搜索栏中输入 MIG，此时出现 MIG IP 核，直接双击打开。如下图所示。 
+ 
+图 42.4.5 搜索栏中输入关键字 
+下面让确认工程的信息，主要是芯片信息和编译环境的信息，如果没什么问题，直接点击“Next”。
+如下图所示： 
+===== PAGE 1148 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1148 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.6 工程信息展示 
+如下图所示，这一页选择“Create Design”，在“Component Name”一栏设置该 IP 元件的名称，这里
+取默认软件的名称，再往下选择控制器数量，默认为“1”即可。最后关于 AXI4 接口，因为本工程不去使
+用，所以不勾选。配置完成点击“Next”。 
+
+===== PAGE 1149 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1149 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.7 IP顶层配置 
+如下图所示，这一页主要是让用户选择可以兼容的芯片，本工程默认不勾选，即不需要兼容其他的 FPGA
+芯片。配置完成点击“Next”。 
+
+===== PAGE 1150 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1150 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.8 FPGA芯片管脚兼容设置 
+如下图所示，这一页选择第一个选项“DDR3 SDRAM”，因为本实验用的就是 DDR3芯片。配置完成
+点击“Next”。 
+
+===== PAGE 1151 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1151 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.9 存储器类型选择 
+如下图所示，从下一页开始，下面来讲解如何配置 MIG IP核，大家可以对照图片和文字来详细了解各
+个选项和本次实验的配置参数。 
+
+===== PAGE 1152 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1152 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.10 时钟及物理芯片配置（上） 
+
+===== PAGE 1153 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1153 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.11 时钟及物理芯片配置（下） 
+Clock Period：DDR3 芯片运行时钟周期，这个参数的范围和 FPGA的芯片类型以及具体类型的速度等
+级有关。本实验选择 2500ps，对应 400M，这是本次实验所采用芯片可选的最大频率。注意这个时钟是 MIG 
+IP 核产生，并输出给 DDR3 物理芯片使用的，它关系到 DDR3 芯片具体的运行带宽。比如本次实验的开发
+板板载了两颗 DDR3 芯片，数据位宽总共 32 位，因为是双沿触发，这里带宽达到了 25.6Gb/s(800M*32bit)。 
+PHY to Controller Clock Ratio：DDR3 物理芯片运行时钟和 MIG IP核的用户端（FPGA）的时钟之比
+一般有 4:1和 2:1两个选项，本次实验选 4:1。由于 DDR 芯片的运行时钟是 400MHz，因此 MIG IP 核的用
+户时钟（ui_clk）就是 100MHz。一般来说高速传输的场合选择 4:1，要求低速的场合选择 2:1。这里还要指
+出，当 DDR3时钟选择选择了 350M到最高的 400M，比例默认只为 4:1，低于 350M才有 4:1和 2:1两个选
+项。 
+VCCAUX_IO：这是 FPGA 高性能 bank（High Performance bank）的供电电压，Vccaux_io 必须设置为
+2.0V 以实现最高数据速率。在 FPGA高范围 bank（High Range banks）中无法使用 Vccaux_io。因为本实验
+使用的是高范围 bank，所以未使用 Vccaux_io。 
+Memory Type：DDR3 储存器类型选择。本实验选择 Component。 
+Memory Part：DDR3 芯片的具体型号。本实验选择 MT41J128M16XX-125，这个型号其实和实际硬件
+原理图上的型号 NT5CC128M16IP-DI是不同的，这个没关系，只要用户的 DDR3 芯片容量和位宽一致大部
+分是可以兼容的，其他的型号也是可以的，大家有兴趣可以去尝试。如果这里没有兼容的器件，可以点击
+“Create Custom Part（创建自定义器件）”按钮创建一个器件。 
+Memory Voltage：是 DDR3芯片的电压选择，本实验选 1.5V。 
+Data Width：数据位宽选择，这里选择 32，因为是 2 块 DDR3 拼接而成的。数据宽度值可以在这里根
+据之前选择的存储器类型来选择。列表中显示了所选部件的所有支持的数据宽度。可以选择其中一个数据
+宽度。这些值通常是各个器件数据宽度的倍数。在某些情况下，宽度可能不是一个精确的倍数。例如，16
+位是 x16元件的默认数据宽度，但 8位也是一个有效的值。 
+ECC：ECC 校验使能，数据位宽为 72 位的时候才能使用。本实验不使用它。 
+
+===== PAGE 1154 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1154 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+Data Mask：数据屏蔽管脚使能。勾选它才会产生屏蔽信号，本实验没用到数据屏蔽，但是在这里还是
+把它勾选上。 
+Number of Bank Machines：Bank Machine的数量是用来对具体的每个或某几个来单独控制的，选择多
+了控制效率就会高，相应的占用的资源也多，本实验选择 4 个，平均一个 Bank Machine控制两个 BANK(本
+次实验的 DDR3 芯片是八个 bank)。 
+ORDERING：该信号用来决定 MIG控制器是否可以对它收到的指令进行重新排序，选择 Normal则允
+许，Strict则禁止。本实验选择 Normal，从而获得更高效率。 
+Create Custom Part：点击“Create Custom Part”按钮，界面如下图所示。 
+===== PAGE 1155 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1155 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.12 创建自定义器件 
+Select Base Part：从“选择基础器件（Select Base Part）”列表中选择合适的基础器件。 
+Enter new memory part name：在文本框中输入适当的存储器器件名称。 
+Value：根据需要改变所需的时间参数。不能超过“Range”中的值，单位为“ns”。tCKE：时钟有效
+===== PAGE 1156 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1156 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+到命令允许延迟时间；tFAW：四个行激活命令的间隔时间；tRAS：行激活到行预充电的时间；tRCD：行激
+活到列激活的时间；tREFI：自刷新间隔时间；tRFC：自刷新周期；tRP：行预充电到行激活的时间；tRRD：
+行行间延迟时间；tRTP：行到行延迟时间；tWTR：写到读延迟时间；tWR：写恢复时间。如果有芯片手册，
+可以根据手册来修改。  
+Row address：行地址。 
+Column address：列地址。 
+Bank address：Bank 地址。 
+编辑完所需的参数后，点击“Save”保存。新的器件会以输入的名称保存。这个新器件会被添加到控
+制器选项页面的内存器列表中。它也被保存到数据库中，以便于重复使用和制作设计。此时界面回到时钟
+及物理芯片配置界面。界面如下图所示。 
+ 
+图 42.4.13 时钟及物理芯片配置界面 
+===== PAGE 1157 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1157 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+可以看到在“Memory Part”选项栏，器件名字是输入的名称。以本次实验的芯片名字为例。 
+点击“NEXT”按钮，界面如下图所示。 
+ 
+图 42.4.14 储存器配置（上） 
+
+===== PAGE 1158 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1158 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.15 储存器配置（下） 
+Input Clock Period：MIG IP 核的系统输入时钟周期，该输入时钟是由 FPGA内部产生的，本次实验选
+择的时钟频率为 5000ps（200MHz）。本次实验所用的 Vivado 20.2版此处存在一个软件 BUG，生成 IP后重
+新打开，会变成 2500ps（400MHz），后续修改 IP时注意此处。 
+Read Burst Type and Length：突发类型选择，突发类型有顺序突发和交叉突发两种，本实验选择顺序
+突发（Sequential），其突发长度固定为 8。 
+Output Driver Impdance Control：输出阻抗控制。本实验选择 RZQ/7。 
+RTT：终结电阻，可进行动态控制。本次实验选择 RZQ/4。 
+Controller Chip Select Pin：片选管脚引出使能。本实验选择 enable，表示把片选信号 cs#引出来，由外
+部控制。 
+BANK_ROW_COLUMN：寻址方式选择。本实验选择第二种，即 BANK-ROW-COLUMN 的形式，这
+是一种最常规的 DDR3寻址方式，即要指定某个地址，先指定 bank，再指定行，最后指定列，这样就确定
+了一个具体地址。一般来说这样寻址方式有利于降低功耗，但是读写性能（效率）上不如
+“ROW_BANK_COLUMN”。配置完成点击“Next”。 
+如下图所示这是对 MIG IP系统时钟的属性设置。 
+
+===== PAGE 1159 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1159 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.16 系统时钟配置（上） 
+
+===== PAGE 1160 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1160 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.17 系统时钟配置（下） 
+System Clock：MIG IP 核输入时钟。本实验选择“No Buffer”，因为 IP 核的输入系统时钟是单端时钟，
+是由内部的 MMCM产生的，MMCM所产生的时钟默认添加了 buffer。 
+Reference Clock：MIG IP 核参考时钟。同样选择“No Buffer”，将由时钟模块生成。感兴趣的用户也
+可以选择“Use System Clock”这个选项，这时候的 MIG IP 系统时钟同时作为了参考时钟，IP核参考时钟
+要求是 200MHz，而 MIG IP 核的系统时钟刚好也使用了 200MHz的系统时钟。 
+System Reset Polarity：复位有效电平选择。本实验选择“ACTIVE LOW”低电平有效。 
+Debug Signals Control:该选项用于控制 MIG IP核是否把一些调试信号引出来，它会自动添加到 ILA，
+这些信号包括一些 DDR 芯片的校准状态信息。本实验选择选择“OFF”，不需要让 IP 核生产各种调试信
+号。 
+Sample Data Depth：采样深度选择。当“Debug Signals Control”选择“OFF”时，所有采样深度是不
+可选的。 
+Internal Vref：内部参考管脚，表示将某些参考管脚当成普通的输入管脚来用。由于开发板的 IO 资源
+较为紧张，因此这里需要选择“ON”，把参考管脚当做普通的输入管脚来用。 
+IO Power Reduction：IO 管脚节省功耗设置。本实验选择“ON”，即开启。 
+XADC Instantiation：XADC 模块例化。使用 MIG IP 核运行的时候需要进行温度补偿，可以直接选择
+
+===== PAGE 1161 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1161 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+XADC 模块的温度数据引到 MIG IP 核来使用，否则需要额外提供温度数据，所以本实验选择“Enable”。
+继续点击“NEXT”按钮，界面如下图所示。 
+ 
+图 42.4.18 端接阻抗 
+上图界面是内部高性能 bank端接匹配阻抗的设置，这里不去改它，默认 50欧姆即可。接下来点击“NEXT”
+按钮，界面如下图所示。 
+ 
+图 42.4.19 “Pin/Bank Selection Mode”选项卡 
+Pin/Bank Selection Mode：管脚模式选择。本次实验选择第二种。 
+继续点击“Next”按钮，界面如下图所示 
+
+===== PAGE 1162 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1162 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.20 管脚分配导入选项卡 
+选择“Read XDC/UCF”，直接导入管脚分配文件，紧接着弹出如下图所示界面。 
+
+===== PAGE 1163 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1163 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+  
+图 42.4.21 导入管脚分配 
+在工程目录下，已经为大家准备好了一个 ddr3_xdc 文件，大家可以直接从例程中拷贝。用户只要直接
+导入这个 ucf文件，就可以完成 DDR3 的管脚分配。如下图，导入后点击“Validate”，此时会跳出对话框，
+表明已经验证通过，点击“OK”，此时“Next”变成可选，点击“Next”完成管脚分配。 
+
+===== PAGE 1164 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1164 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.22 分配验证管脚 
+如下图所示，这里软件默认设置，直接点击“Next”。 
+
+===== PAGE 1165 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1165 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.23 系统信号选择选项卡 
+如下图所示，这里显示 DDR3 IP配置的概况，查看一下，没有问题就点击“Next”。 
+
+===== PAGE 1166 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1166 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.24 MIG IP 核配置信息汇总 
+如下图所示，选择“Accept”，然后点击“Next”。 
+
+===== PAGE 1167 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1167 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.25 仿真选项卡 
+如下图，这是 PCB 信息选项卡，直接点击“Next”。 
+ 
+图 42.4.26 PCB 信息选项卡 
+如下图，这是整个 MIG IP核设计的汇总，直接点击“Generate”。 
+
+===== PAGE 1168 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1168 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.27 “Design Notes”选项卡 
+如下图所示，选择“Global”，然后点击“Generate”。到这里完成了 MIG IP 核的所有配置。并最终
+生成 IP核。 
+
+===== PAGE 1169 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1169 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.28 “Generate Output Products”选项卡 
+ DDR3 读写模块 
+DDR3 读写模块负责与 MIG IP核的命令和地址进行交互，根据 FIFO控制模块中读写 FIFO的剩余数据
+量来切换 DDR3 的读写命令和地址。DDR3读写模块框图如下。 
+===== PAGE 1170 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1170 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ddr3_rw
+app_cmd
+app_addrwr_addr_min
+wr_addr_max
+wr_brust_len
+rfifo_wcount
+wfifo_rcount
+ui_clk_sync_rst
+ui_clk
+app_wdf_wren
+app_en
+app_wdf_end
+rd_addr_min
+rd_addr_max
+rd_brust_len
+init_calib_complete
+app_rdy
+app_wdf_rdy
+app_rd_data_valid
+ddr3_read_valid
+rfifo_wren
+ 
+图 42.4.29 DDR3 读写模块框图 
+下表是该模块的端口信号说明。 
+表 42.4.2 DDR3读写模块端口信号 
+信号名 方向 位宽 端口说明 
+ui_clk input 1 用户时钟 
+ui_clk_sync_rst input 1 复位，高有效 
+init_calib_complete input 1 DDR3初始化完成 
+app_rdy input 1 MIG IP核空闲 
+app_wdf_rdy input 1 MIG写数据空闲 
+app_rd_data_valid input 1 读数据有效 
+wfifo_rcount input 10 写端口FIFO中的数据量 
+rfifo_wcount input 10 读端口FIFO中的数据量 
+app_addr_rd_min input 28 读DDR3的起始地址 
+app_addr_rd_max input 28 读DDR3的结束地址 
+rd_bust_len input 8 从DDR3中读数据时的突发长度 
+app_addr_wr_min input 28 写DDR3的起始地址 
+app_addr_wr_max input 28 写DDR3的结束地址 
+===== PAGE 1171 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1171 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+wr_bust_len input 8 从DDR3中写数据时的突发长度 
+ddr3_read_valid input 1 DDR3读使能（一直为高） 
+rfifo_wren output 1 从ddr3读出数据的有效使能 
+app_addr  output 28 DDR3地址 
+app_en output 1 MIG IP核操作使能 
+app_wdf_wren output 1 用户写使能 
+app_wdf_end output 1 突发写当前时钟最后一个数据 
+app_cmd output 3 MIG IP核操作命令，读或者写 
+状态机设计 
+此模块设计使用状态机易于实现，所以本次实验采用了状态机。状态跳转图如下。 
+IDLE
+DDR3_DONE
+WRITEREAD
+ddr3初始化完成
+ 
+图 42.4.30 ddr3读写状态跳转图 
+DDR3 初始化完成后，处于 DDR3_DONE 状态，由于此时读写 FIFO 中都无数据并且 DDR3 读使能
+（ddr3_read_valid）一直为高，会先进入读状态（READ），控制 MIG IP 核从 DDR3 中读取一次读突发长
+度的数据量，写入读 FIFO中，以此来保证读 FIFO中一直会有数据，避免出现读空。读完后进入 DDR3_DONE
+状态，若此时写 FIFO中有至少一次写突发长度的数据量，就会进入写状态，向 MIG IP核传输一次突发长
+度的数据后写入到 DDR3 中。写入完成后又会进入到等待状态（DDR3_DONE）。总之，状态机会根据读
+写 FIFO的数据余量进行读写状态的切换。下面来讲解具体的各状态，主要是写和读状态。 
+写状态首先判断 MIG IP 核发送过来的信号 app_rdy 和 app_wdf_rdy，当这两个信号同时为高时，拉高
+app_en 和 app_wdf_wren，同时给写出命令，即 app_cmd 为 0，此刻正式进行 DDR3 写过程。写的过程中，
+写数据 app_wdf_data和地址计数 wr_addr_cnt在每个时钟自加 1。另外大家注意写地址（app_addr_wr）每次
+要自加 8，前面其实提到，用户端在每一个用户时钟进行一个 256bit 的数据的传输，在 DDR3 物理芯片端
+需要分 8 次传输，每次传输一个地址位宽 32bit，8次就需要 8个地址。 
+===== PAGE 1172 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1172 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+在读状态，判断 MIG IP核发送过来的信号 app_rdy，当这个信号为高时，拉高 app_en，同时给出读命
+令，即 app_cmd为 1，此时开始进行读操作。在进行读操作的时候，读地址（app_addr_rd）同样每次自加 8。 
+代码编写 
+1   module ddr3_rw(           
+2       input           ui_clk               ,  //用户时钟 
+3       input           ui_clk_sync_rst      ,  //复位,高有效 
+4       input           init_calib_complete  ,  //DDR3初始化完成 
+5       input           app_rdy              ,  //MIG IP核空闲 
+6       input           app_wdf_rdy          ,  //MIG写数据空闲 
+7       input           app_rd_data_valid    ,  //读数据有效 
+8       input    [8:0]  wfifo_rcount         ,  //写端口 FIFO 中的数据量 
+9       input    [8:0]  rfifo_wcount         ,  //读端口 FIFO 中的数据量 
+10      input   [27:0]  app_addr_rd_min      ,  //读DDR3的起始地址 
+11      input   [27:0]  app_addr_rd_max      ,  //读DDR3的结束地址 
+12      input    [7:0]  rd_bust_len          ,  //从DDR3中读数据时的突发长度 
+13      input   [27:0]  app_addr_wr_min      ,  //写DDR3的起始地址 
+14      input   [27:0]  app_addr_wr_max      ,  //写DDR3的结束地址 
+15      input    [7:0]  wr_bust_len          ,  //从DDR3中写数据时的突发长度 
+16      input           ddr3_read_valid      ,  //DDR3 读使能   
+17                
+18      output          rfifo_wren           ,  //从DDR3读出数据的有效使能  
+19      output  [27:0]  app_addr             ,  //DDR3地址                  
+20      output          app_en               ,  //MIG IP核操作使能 
+21      output          app_wdf_wren         ,  //用户写使能    
+22      output          app_wdf_end          ,  //突发写当前时钟最后一个数据  
+23      output  [2:0]   app_cmd                 //MIG IP核操作命令，读或者写        
+24      ); 
+25       
+26  //localparam  
+27  localparam IDLE        = 4'b0001;   //空闲状态 
+28  localparam DDR3_DONE   = 4'b0010;   //DDR3初始化完成状态 
+29  localparam WRITE       = 4'b0100;   //写状态 
+30  localparam READ        = 4'b1000;   //读状态 
+31   
+32  //reg define  
+33  reg    [27:0] app_addr_rd      ;    //DDR3读地址 
+34  reg    [27:0] app_addr_wr      ;    //DDR3写地址 
+35  reg    [3:0]  state_cnt        ;    //状态计数器 
+36  reg    [9:0]  rd_addr_cnt      ;    //用户读地址计数 
+37  reg    [9:0]  wr_addr_cnt      ;    //用户写地址计数  
+38  reg    [27:0] app_addr_rd_min_a;    //读DDR3的起始地址 
+39  reg    [27:0] app_addr_rd_max_a;    //读DDR3的结束地址 
+===== PAGE 1173 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1173 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+40  reg    [7:0]  rd_bust_len_a    ;    //从DDR3中读数据时的突发长度 
+41  reg    [27:0] app_addr_wr_min_a;    //写DDR3的起始地址 
+42  reg    [27:0] app_addr_wr_max_a;    //写DDR3的结束地址 
+43  reg    [7:0]  wr_bust_len_a    ;    //从DDR3中写数据时的突发长度 
+44   
+45  //wire define  
+46  wire          rst_n; 
+47   
+48   //***************************************************** 
+49  //**                    main code 
+50  //*****************************************************  
+51   
+52  //将数据有效信号赋给 wfifo写使能 
+53  assign rfifo_wren = app_rd_data_valid; 
+54  assign rst_n      = ~ui_clk_sync_rst; 
+55   
+56  //在写状态MIG空闲且写有效,或者在读状态MIG空闲，此时使能信号为高，其他情况为低 
+57  assign app_en = ((state_cnt == WRITE && (app_rdy && app_wdf_rdy)) 
+58                  ||(state_cnt == READ && app_rdy)) ? 1'b1:1'b0; 
+59                   
+60  //在写状态,MIG空闲且写有效，此时拉高写使能 
+61  assign app_wdf_wren = (state_cnt == WRITE && (app_rdy && app_wdf_rdy)) ? 1'b1:1'b0; 
+62   
+63  //由于我们DDR3芯片时钟和用户时钟的分频选择 4:1，突发长度为8，故两个信号相同 
+64  assign app_wdf_end = app_wdf_wren;  
+65   
+66  //处于读的时候命令值为 1，其他时候命令值为 0 
+67  assign app_cmd = (state_cnt == READ) ? 3'd1 :3'd0;  
+68   
+69  //将数据读写地址赋给 ddr地址 
+70  assign app_addr = (state_cnt == READ) ? {3'b0,app_addr_rd[24:0]}:{3'b0,app_addr_wr[24:0]}; 
+71   
+72  //对异步信号进行打拍处理 
+73  always @(posedge ui_clk or negedge rst_n)  begin 
+74      if(~rst_n)begin 
+75          app_addr_rd_min_a <= 28'd0; 
+76          app_addr_rd_max_a <= 28'd0;  
+77          rd_bust_len_a     <= 8'd0;  
+78          app_addr_wr_min_a <= 8'd0;   
+79          app_addr_wr_max_a <= 8'd0;  
+80          wr_bust_len_a     <= 8'd0;     
+81      end    
+===== PAGE 1174 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1174 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+82      else begin 
+83          app_addr_rd_min_a <= app_addr_rd_min; 
+84          app_addr_rd_max_a <= app_addr_rd_max;  
+85          rd_bust_len_a     <= rd_bust_len;  
+86          app_addr_wr_min_a <= app_addr_wr_min;   
+87          app_addr_wr_max_a <= app_addr_wr_max;  
+88          wr_bust_len_a     <= wr_bust_len;                     
+89      end     
+90  end  
+91      
+92  //DDR3读写逻辑实现 
+93  always @(posedge ui_clk or negedge rst_n) begin 
+94      if(~rst_n) begin  
+95          state_cnt    <= IDLE;               
+96          wr_addr_cnt  <= 10'd0;       
+97          rd_addr_cnt  <= 10'd0;        
+98          app_addr_wr  <= app_addr_wr_min_a;    
+99          app_addr_rd  <= app_addr_rd_min_a;   
+100     end 
+101     else begin 
+102         case(state_cnt) 
+103             IDLE:begin 
+104                 if(init_calib_complete) 
+105                     state_cnt <= DDR3_DONE ; 
+106                 else 
+107                     state_cnt <= IDLE; 
+108             end 
+109             DDR3_DONE:begin//当读到结束地址对读地址计数器清零 
+110                 if(app_addr_rd >= app_addr_rd_max_a - 28'd8)begin  
+111                     state_cnt   <= DDR3_DONE; 
+112                     rd_addr_cnt <= 10'd0;  
+113                     app_addr_rd <= app_addr_rd_min_a; 
+114                 end //当写到结束地址对写地址计数器清零 
+115                 else if(app_addr_wr >= app_addr_wr_max_a - 28'd8)begin  
+116                     state_cnt   <= DDR3_DONE; 
+117                     wr_addr_cnt <= 10'd0;  
+118                     app_addr_wr <= app_addr_wr_min_a; 
+119                 end 
+120                else if(wfifo_rcount >= (wr_bust_len_a - 8'd2))begin   
+121                     state_cnt   <= WRITE;              //跳到写操作 
+122                     wr_addr_cnt <= 10'd0;                        
+123                     app_addr_wr <= app_addr_wr;      //写地址保持不变 
+===== PAGE 1175 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1175 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+124                 end 
+125                  //当rfifo存储数据少于一次突发长度 
+126                 else if(rfifo_wcount <= (rd_bust_len_a - 8'd2) && ddr3_read_valid )begin 
+127                     state_cnt   <= READ;                              //跳到读操作 
+128                     rd_addr_cnt <= 10'd0; 
+129                     app_addr_rd <= app_addr_rd;      //读地址保持不变 
+130                 end  
+131                 else begin 
+132                     state_cnt   <= state_cnt;    
+133                     wr_addr_cnt <= 10'd0;       
+134                     rd_addr_cnt <= 10'd0;                                       
+135                 end 
+136             end     
+137             WRITE:   begin  
+138                 if((wr_addr_cnt >= (wr_bust_len_a - 8'd1)) &&  
+139                    (app_rdy && app_wdf_rdy))begin    //写到设定的长度跳到等待状态    
+140                     state_cnt   <= DDR3_DONE;                  
+141                     app_addr_wr <= app_addr_wr + 28'd8;  //一次性写进8个数，故加 8 
+142                 end        
+143                 else if(app_rdy && app_wdf_rdy)begin   //写条件满足 
+144                     wr_addr_cnt <= wr_addr_cnt + 10'd1;//写地址计数器自加 
+145                     app_addr_wr <= app_addr_wr + 28'd8;   //一次性写进8个数，故加 8 
+146                 end 
+147                 else begin                             //写条件不满足，保持当前值      
+148                     wr_addr_cnt <= wr_addr_cnt; 
+149                     app_addr_wr <= app_addr_wr;  
+150                 end 
+151             end 
+152             READ:begin                      //读到设定的地址长度     
+153                 if((rd_addr_cnt >= (rd_bust_len_a - 8'd1)) && app_rdy)begin 
+154                     state_cnt   <= DDR3_DONE;          //则跳到空闲状态  
+155                     app_addr_rd <= app_addr_rd + 28'd8; 
+156                 end        
+157                 else if(app_rdy)begin               //若 MIG已经准备好,则开始读 
+158                     rd_addr_cnt <= rd_addr_cnt + 8'd1; //用户地址计数器每次加一 
+159                     app_addr_rd <= app_addr_rd + 28'd8; //一次性读出8个数,DDR3 地址加8 
+160                 end 
+161                 else begin                         //若MIG没准备好,则保持原值 
+162                     rd_addr_cnt <= rd_addr_cnt; 
+163                     app_addr_rd <= app_addr_rd;  
+164                 end 
+165             end              
+===== PAGE 1176 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1176 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+166             default:begin 
+167                 state_cnt   <= IDLE; 
+168                 wr_addr_cnt <= 10'd0; 
+169                 rd_addr_cnt <= 10'd0; 
+170             end 
+171         endcase 
+172     end 
+173 end           
+174                  
+175 endmodule 
+代码第 2 行到第 23 行是模块的接口定义，其实大部分是 MIG IP 核中要操作的用户接口信号，这些信
+号在上文已经以表格的形式详细呈现给大家，有不清楚的地方请回去查看；另一部分是读写 FIFO的数据余
+量，以及读写地址的最小值和最大值以及读写突发长度。代码第 27 行到第 30 行是定义了读写测试的四个
+状态，IDLE（空闲）、WRITE（写）、DDR3_DONE（等待）、READ（读）。 
+代码第 54 行，信号 ui_clk_sync_rst 是 MIG IP 核产生，用于复位用户逻辑，高电平有效。在代码中将
+ui_clk_sync_rst信号取反，是为了转换成代码中习惯使用的复位低电平有效。 
+代码第 57 行到 58 行定义了 DDR3 的命令使能，当状态跳到读或写状态即说明我们将要进行读操作或
+者写操作，读或者写状态都要拉高该信号，需要特别指出的是，在写的时候，app_en拉高的条件是：app_rdy
+（MIG 命令接收准备好标志）和 app_wdf_rdy（MIG 数据接收准备好标致）同时为高，根据数据手册，其
+实用户可以只判断 app_rdy 信号，当 app_rdy 信号为高，就可以拉高使能 app_en，之所以同时判断 app_rdy
+和 app_wdf_rdy 是因为本实验只需要考虑 DDR3 写数据使能和写数据同时有效的情形，这样的做法基本上
+不会对 DDR3读写操作效率造成很大影响，但是却能大大简化代码编写难度。 
+代码第 61 行定义了 DDR3 的写数据使能（app_wdf_wren），当状态跳到写状态即说明写 FIFO 里面已
+经存够了一次写长度的数据。如上所述，本实验只考虑写数据使能和写数据同时有效的情形，当检测到
+app_rdy（命令接收）和 app_wdf_rdy（数据接收标志）同时拉高的时候，写操作也在同一时间被发起，即拉
+高 app_wdf_wren（写数据使能）。 
+这里要解释一下代码第 64行。上文说过 app_wdf_end表明当前时钟是突发写过程的最后一个时钟周期，
+由于本实验采用的是 4:1模式，每一个用户时钟周期实际上都完成了一个写突发操作，所以在突发写有效时，
+即 app_wdf_wren拉高，每个时钟，app_wdf_end 也跟着拉高，在 4:1模式信号 app_wdf_end 和 app_wdf_wren
+是同步变化的。 
+第 70行是将数据读写地址赋给 DDR3 地址，当状态处于写状态时就将写地址赋给 DDR3 地址，反之就
+将读地址赋给 DDR3 地址。 
+代码 93行起的 always模块是 DDR3读写逻辑的实现。采用了一段式状态机来编写整个读写测试逻辑。
+状态机的运行在状态机设计部分已经讲解。 
+从代码第 120 行可以看出在写 FIFO 数据计数器在 30（本次实验读写突发长度都为 32）时状态机跳转
+到写状态，开始向 DDR3写数据，这是因为本次实验在 fifo控制模块中用的 FIFO不是标准 FIFO的模式，
+是 First Word Fall Through模式（此时 FIFO的最大数据量为计数器最大值加 2），这种模式的特点是数据和
+读使能同时出来，也就是说前两个数据会被储存在 FIFO 的缓冲区，使得 FIFO 的数据计数器比实际上的数
+据量少 2，这也是在下面的代码编写部分程序第 130 行减 2的原因。进入写状态时，由于本次实验，DDR3
+读使能一直拉高，所以在读 FIFO 数据计数器小于 30（原因同上）后，就会进入下一次读 DDR3，而此时
+DDR3 数据测试模块继续读取读 FIFO中的数据，总之读 FIFO 中的数据量会一直保持在 30 及以上。 
+DDR3 读写模块波形如下： 
+===== PAGE 1177 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1177 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.31 读 FIFO 为空 
+从上图可以看出，此时 DDR3 数据测试模块正在向写 FIFO 写入数据，读 FIFO 为空，DDR3 读写模块
+读 DDR3 信号一直拉高，所以控制 MIG IP核读取 DDR3向读 FIFO 写入数据，保持读 FIFO中一直有最少
+一次读突发长度的数据。 
+ 
+图 42.4.32 读 FIFO 写数据 
+从上图中可以看出，DDR3 读写模块控制 MIG IP 核向读 FIFO 写入一次读突发长度的数据，读地址计
+数器计数到了 31（0~31 共 32 个）。而 MIG IP 核写入读 FIFO 需要一定的时间，导致此时的读 FIFO 数据
+量不足一次突发长度，状态机会再次进入到读状态，在第二次读操作结束时，读 FIFO一共会读取两次读突
+发长度（本次实验为 64）的数据量。所以读 FIFO中前 1024个数据（64个 256位宽数据即 1024 个 16位宽
+数据）是无效数据。 
+ 
+图 42.4.33 写状态 
+
+===== PAGE 1178 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1178 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.34 读状态 
+当写 FIFO 的存储数据达到一次写操作的长度时，就将状态跳到写状态（WRITE），如图 42.4.33。当
+rfifo里面的数据不满一次读操作的情况下，将状态跳转到读状态（READ），如图 42.4.34，否则留在 DDR3
+空闲状态。在写状态，当写地址计数器达到一次写操作的时候并且握手信号命令使能 app_rdy 和写数据有效
+使能 app_wdf_rdy同时为高的时候，将状态跳转到 DDR3 空闲状态。同理读状态也是如此，此处不再详述。 
+ FIFO 控制模块 
+FIFO控制模块负责对输入和输出的数据进行时钟域的切换和位宽的转换。FIFO 控制模块的框图如下： 
+ 
+rst_n
+ddr3_fifo_ctrl
+rd_fifowr_fifo
+wrdata
+rfifo_din
+rd_clk
+wr_en
+rddata
+rdata_req
+rfifo_wcount
+wfifo_rcount
+ui_clk
+wr_clk
+wfifo_doutwfifo_rden rfifo_wren  
+图 42.4.35 fifo控制模块框图 
+写 FIFO（wr_fifo）写入时钟为系统时钟 50MHz，读时钟为用户时钟（即 IP 核输出的时钟）100MHz。
+读 FIFO（rd_fifo）写入时钟为用户时钟，读时钟为系统时钟。 
+该模块的端口信号说明如下表： 
+表 42.4.3 FIFO控制模块端口信号 
+信号名 方向 位宽 端口说明 
+rst_n input 1 复位信号 
+wr_clk input 1 写FIFO写时钟 
+rd_clk input 1 读FIFO读时钟 
+ui_clk input 1 用户时钟 
+wr_en input 1 数据有效使能信号 
+wrdata input 16 写有效数据 
+rfifo_din input 256 用户读数据 
+rdata_req input 1 读数据请求信号 
+rfifo_wren input 1 从DDR3读出数据的有效使能 
+
+===== PAGE 1179 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1179 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+wfifo_rden input 1 wfifo读使能  
+wfifo_dout output 256 用户写数据 
+wfifo_rcount output 10 rfifo剩余数据计数 
+rfifo_wcount output 10 wfifo写进数据计数 
+rddata output 16 读有效数据 
+绘制波形图 
+由于 MIG IP核的用户写数据（app_wdf_data）为 256位宽，本次实验使用的写 FIFO的写数据（wfifo_din）
+使用 256 位宽，而写有效数据（wrdata）的位宽为 16 位宽，所以需要对写入的数据进行位宽转换（数据拼
+接）。FIFO 控制模块写 FIFO写数据数据转化的波形图如下。 
+wr_clk
+rst_n
+wrdata[15:0]
+wfifo_din[255:0]
+wr_en
+wfifo_wren
+16'h0 1 2 3 4 5 6 7 8 9 a b c d
+0000000000000001
+byte_cnt[3:0] 4'd0 1 2 3 4 5 6 7
+256'h0
+e f 10 11 12 13 14 15
+0 1 2 3 48 9 10 11 12 13 14 15
+0000000000000123
+0000000000123456
+0000000123456789
+0000123456789abcd
+... ........................ ... ... ... ...
+123456789abcdef10
+...
+ 
+图 42.4.36 写数据数据转换 
+从波形图中可以看出写入数据有效（wr_en)16 个周期后，写 FIFO 的写使能 wfifo_wren 才有效。并且
+进行了 16 次移位操作，这样就完成了对 16 个 16 位宽的数据转化为一个 256 位宽的数据写入写 FIFO 中。
+波形图中的写数据图中进行了简化，真实数据应为 256’h0000100020003000400050006000700080009000a000
+b000c000d000e000f0010 类型。 
+MIG IP核的用户读数据（app_rd_data）为 256位宽（写入读 fifo的数据），从读 FIFO中读出的数据也
+使用 256位宽。为了对读出的数据进行测试，也需要进行位宽转换（数据拆分）。读 FIFO 读数据数据转化
+的波形图如下。 
+rd_clk
+rst_n
+rfifo_dout[255:0]
+rddata_req
+rfifo_rden
+rddata[15:0] 12
+i[3:0] 4'd0 1 2 3 4 5 6 7 8 9 10 11 12 13 0 1 2 3 414 15
+111213141516171819...
+13 14 1516'h0
+...
+123456789abcdef10
+a b c e92 3 4 51 76 8 10 11f
+ 
+图 42.4.37 读数据数据转化 
+从波形图中可以看出读数据请求（rddata_req）拉高16个周期后，读FIFO的读使能rfifo_rden才有效。
+这样就完成了对一个256位宽的数据转化为一个16位宽的数据发送到DDR测试数据模块。 
+代码编写 
+1   module ddr3_fifo_ctrl( 
+===== PAGE 1180 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1180 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+2       input               rst_n            ,  //复位信号 
+3       input               wr_clk           ,  //写FIFO写时钟 
+4       input               rd_clk           ,  //读FIFO读时钟 
+5       input               ui_clk           ,  //用户时钟 
+6       input               wr_en            ,  //写数据有效使能信号 
+7       input  [15:0]       wrdata           ,  //写有效数据 
+8       input  [255:0]      rfifo_din        ,  //用户读数据 
+9       input               rdata_req        ,  //读数据请求信号  
+10      input               rfifo_wren       ,  //从DDR3读出数据的有效使能 
+11      input               wfifo_rden       ,  //wfifo读使能        
+12   
+13      output [255:0]      wfifo_dout       ,  //用户写数据 
+14      output [8:0]        rfifo_wcount     ,  //rfifo剩余数据计数 
+15      output [8:0]        wfifo_rcount     ,  //wfifo写进数据计数 
+16      output reg [15:0]   rddata              //读有效数据        
+17      ); 
+18              
+19  //reg define 
+20  reg  [255:0] wrdata_t          ;  //由16bit输入源数据移位拼接得到    
+21  reg  [3:0]   byte_cnt          ;  //写数据移位计数器 
+22  reg  [3:0]   i                 ;  //读数据移位计数器 
+23  reg          wfifo_wren        ;  //wfifo写使能信号 
+24   
+25  //wire define  
+26  wire [255:0] rfifo_dout        ;  //rfifo输出数据     
+27  wire [255:0] wfifo_din         ;  //wfifo写数据 
+28  wire [15:0]  dataout[0:15]     ;  //定义输出数据的二维数组 
+29  wire         rfifo_rden        ;  //rfifo的读使能 
+30   
+31  //***************************************************** 
+32  //**                    main code 
+33  //*****************************************************   
+34  assign wfifo_din = wrdata_t ; 
+35   
+36  //移位寄存器计满时，从 rfifo读出一个数据 
+37  assign rfifo_rden = (rdata_req && (i == 4'd15)) ? 1'b1  :  1'b0;  
+38   
+39  //rfifo输出的数据存到二维数组 
+40  assign dataout[0]  = rfifo_dout[255:240]; 
+41  assign dataout[1]  = rfifo_dout[239:224]; 
+42  assign dataout[2]  = rfifo_dout[223:208]; 
+43  assign dataout[3]  = rfifo_dout[207:192]; 
+===== PAGE 1181 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1181 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+44  assign dataout[4]  = rfifo_dout[191:176]; 
+45  assign dataout[5]  = rfifo_dout[175:160]; 
+46  assign dataout[6]  = rfifo_dout[159:144]; 
+47  assign dataout[7]  = rfifo_dout[143:128]; 
+48  assign dataout[8]  = rfifo_dout[127:112]; 
+49  assign dataout[9]  = rfifo_dout[111:96]; 
+50  assign dataout[10] = rfifo_dout[95:80]; 
+51  assign dataout[11] = rfifo_dout[79:64]; 
+52  assign dataout[12] = rfifo_dout[63:48]; 
+53  assign dataout[13] = rfifo_dout[47:32]; 
+54  assign dataout[14] = rfifo_dout[31:16]; 
+55  assign dataout[15] = rfifo_dout[15:0]; 
+在程序的第 40 行至 55 行是将 DDR3 输出的 128bit 的数据存入一个数组（dataout）中，方便后面的数
+据拆解。在程序的第 37行，表示当读请求信号（rdata_req）拉高 16个时钟周期后，rd_fifo的读使能（rfifo_rden）
+拉高一个周期，这么做的原因是 rd_fifo的数据输出为 256bit而本模块的数据输出（rd_data）为 16bit。 
+57  //16位数据转256位数据         
+58  always @(posedge wr_clk or negedge rst_n) begin 
+59      if(!rst_n) begin 
+60          wrdata_t <= 256'd0; 
+61          byte_cnt <= 4'd0; 
+62      end 
+63      else if(wr_en) begin 
+64          if(byte_cnt == 4'd15)begin 
+65              byte_cnt <= 4'd0; 
+66              wrdata_t <= {wrdata_t[239:0],wrdata}; 
+67          end 
+68          else begin 
+69              byte_cnt <= byte_cnt + 1; 
+70              wrdata_t <= {wrdata_t[239:0],wrdata}; 
+71          end 
+72      end 
+73      else begin 
+74          byte_cnt <= byte_cnt; 
+75          wrdata_t <= wrdata_t; 
+76      end     
+77  end  
+78   
+79  //wfifo写使能产生 
+80  always @(posedge wr_clk or negedge rst_n) begin 
+81      if(!rst_n)  
+82          wfifo_wren <= 1'b0; 
+83      else if(wfifo_wren == 1'b1) 
+===== PAGE 1182 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1182 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+84          wfifo_wren <= 1'b0; 
+85      else if(byte_cnt == 4'd15 && wr_en)  //输入源数据传输 16次，写使能拉高一次 
+86          wfifo_wren <= 1'b1; 
+87      else  
+88          wfifo_wren <= 1'b0; 
+89   end    
+90   
+91  //对 rfifo出来的 256bit数据拆解成16个 16bit数据 
+92  always @(posedge rd_clk or negedge rst_n) begin 
+93      if(!rst_n) begin 
+94          rddata <= 16'b0; 
+95          i      <= 4'd0; 
+96      end 
+97      else if(rdata_req) begin 
+98          if(i == 4'd15)begin 
+99              rddata <= dataout[i]; 
+100             i      <= 4'd0; 
+101         end 
+102         else begin 
+103             rddata <= dataout[i]; 
+104             i      <= i + 4'd1; 
+105         end 
+106     end  
+107     else begin 
+108        rddata <= rddata; 
+109        i      <= 4'd0; 
+110    end 
+111 end   
+112  
+113 rd_fifo u_rd_fifo ( 
+114   .rst               (~rst_n      ),  
+115   .wr_clk            (ui_clk      ),    
+116   .rd_clk            (rd_clk      ),     
+117   .din               (rfifo_din   ),  
+118   .wr_en             (rfifo_wren  ), 
+119   .rd_en             (rfifo_rden  ), 
+120   .dout              (rfifo_dout  ), 
+121   .full              (            ),   
+122   .empty             (            ),   
+123   .rd_data_count     (            ),   
+124   .wr_data_count     (rfifo_wcount),   
+125   .wr_rst_busy       (            ),   
+===== PAGE 1183 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1183 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+126   .rd_rst_busy       (            )  
+127 ); 
+128  
+129 wr_fifo u_wr_fifo ( 
+130   .rst               (~rst_n      ), 
+131   .wr_clk            (wr_clk      ),   
+132   .rd_clk            (ui_clk      ),   
+133   .din               (wfifo_din   ),  
+134   .wr_en             (wfifo_wren  ),   
+135   .rd_en             (wfifo_rden  ),  
+136   .dout              (wfifo_dout  ),   
+137   .full              (            ),   
+138   .empty             (            ),   
+139   .rd_data_count     (wfifo_rcount),   
+140   .wr_data_count     (            ),   
+141   .wr_rst_busy       (            ),       
+142   .rd_rst_busy       (            )     
+143 ); 
+144  
+145 endmodule  
+在程序的第 40 行至 55 行是将 DDR3 输出的 128bit 的数据存入一个数组（dataout）中，方便后面的数
+据拆解。在程序的第 37行，表示当读请求信号（rdata_req）拉高 16个时钟周期后，rd_fifo的读使能（rfifo_rden）
+拉高一个周期，这么做的原因是 rd_fifo的数据输出为 256bit而本模块的数据输出（rd_data）为 16bit。 
+在程序的第 58 行至 77 行对写数据进行了移位拼接。因为输入数据（wrdata）为 16bit 每时钟周期，而
+MIG 核每一个时钟周期写入的信号位宽为 256bit，所以写数据移位计数器（byte_cnt）信号计到 15时清零，
+同时 FIFO 的写使能 wfifo_wren 拉高一个周期。同理模块的输出也是 16bit一个时钟周期，所以在程序的第
+92 行至 111行对 256bit的数据进行了拆解。 
+在程序的第 80 行至 89 行，当写数据有效使能信号（wr_en）拉高 16 个时钟周期后，wr_fifo 的写使能
+才拉高一个周期，这么做的原因是 wr_fifo的数据输入为 256bit 而本模块的数据输入（wrdata）为 16bit。 
+FIFO控制模块读写转化波形如下。 
+ 
+图 42.4.38 写数据数据转换 
+从上图可以看出 FIFO 控制模块成功将每 16 个 16 位宽数据转为 1 个 256位宽写入写 FIFO 中，并且前
+两位 256位宽数据因为 FIFO 选择的模式并未被计数。 
+
+===== PAGE 1184 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1184 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.39 MIG IP 核写入读 fifo 
+从上图可以看出读 FIFO 信号（rdata_req）还未被拉高，也就是说 DDR3 数据测试模块写数据还未完成，
+此时 DDR3读写模块为避免读空，控制 MIG IP核向读 FIFO写入了 64个（数据计数器 62 个）随机数据。 
+ 
+图 42.4.40 读数据数据转换 
+从上图可以看出 FIFO控制模块成功将写入 DDR3数据读出来并进行了位宽转换，而 MIG IP 核写入的
+无效数据也被读出。 
+ DDR 测试数据模块 
+由上述分析可知，DDR 测试数据模块的作用是写入和读出 DDR 控制器的数据并且将读写数据进行比
+较。模块框图如下。 
+test_data
+error
+wr_data
+rd_req
+wr_data_valid
+clk_50m
+rd_data
+rst_n
+init_calib_complete
+ 
+图 42.4.41 DDR3 测试数据模块框图 
+模块的端口信号说明如下表。 
+表 42.4.4 DDR3测试数据模块端口信号 
+信号名 方向 位宽 端口说明 
+clk_50m input 1 时钟，50MHz 
+rst_n input 1 复位，低有效 
+init_calib_complete input 1 DDR3初始化完成 
+
+===== PAGE 1185 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1185 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+rd_data input 16 读取DDR3的数据 
+rd_req output 1 读数据请求使能 
+wr_data output 16 写入DDR3的数据 
+wr_en output 1 写数据使能信号 
+error output 1 读写测试错误信号 
+代码编写 
+DDR3测试数据模块从写起始地址开始，连续向 1024个存储空间中写入数据 1~1024。写完成后进行读
+操作，持续将该存储空间的数据读出，并从第二次读出的数据进行测试，根据测试结果输出错误信号（error）。 
+1   module test_data( 
+2       input               clk_50m             , 
+3       input               rst_n               , 
+4       input               init_calib_complete ,  //DDR3初始化完成 
+5       input      [15:0]   rd_data             , 
+6        
+7       output reg          rd_req              , 
+8       output reg [15:0]   wr_data             , 
+9       output reg          wr_en               , 
+10      output reg          error 
+11      ); 
+12   
+13  //parameter 
+14  //定义写入的数据最大值 
+15  parameter TEST_LENGTH = 12'd1024; 
+16   
+17  //reg define 
+18  reg [11:0] rd_cnt      ; 
+19  reg [11:0] rd_cnt_d0   ; 
+20  reg        wr_finish   ; 
+21  reg        init_done_d0;  
+22  reg        init_done_d1; 
+23  reg        rd_valid    ; 
+24   
+25  //同步 DDR3 初始化完成信号 
+26  always @(posedge clk_50m or negedge rst_n) begin 
+27      if(!rst_n) begin 
+28          init_done_d0 <= 1'b0; 
+29          init_done_d1 <= 1'b0; 
+30      end 
+31      else begin 
+32          init_done_d0 <= init_calib_complete; 
+===== PAGE 1186 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1186 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+33          init_done_d1 <= init_done_d0; 
+34      end 
+35  end  
+36   
+37  //同步数据来临 
+38  always @(posedge clk_50m or negedge rst_n) begin 
+39      if(!rst_n) 
+40          rd_cnt_d0 <= 11'd0; 
+41      else  
+42          rd_cnt_d0 <= rd_cnt; 
+43  end 
+44   
+45  //写入数据完成后，读取读 fifo数据，读使能 
+46  always @(posedge clk_50m or negedge rst_n)begin  
+47      if(!rst_n) 
+48          rd_req <= 1'b0; 
+49      else if(wr_finish) 
+50          rd_req <= 1'b1; 
+51      else 
+52          rd_req <= rd_req; 
+53  end  
+54   
+55  //写数据操作完成 
+56  always @(posedge clk_50m or negedge rst_n)begin  
+57      if(!rst_n)  
+58          wr_finish <= 1'b0; 
+59      else if(wr_data >= TEST_LENGTH - 12'd1)//写数据完成 
+60          wr_finish <= 1'b1; 
+61      else  
+62          wr_finish <= wr_finish; 
+63  end  
+64   
+65  //写 FIFO写使能，写入数据（1~1024） 
+66  always @(posedge clk_50m or negedge rst_n)begin  
+67      if(!rst_n) begin 
+68          wr_data <= 16'd0; 
+69          wr_en   <= 1'b0; 
+70      end 
+71      else if((wr_data <= TEST_LENGTH - 12'd1) && init_done_d1 && !wr_finish)begin 
+72          wr_data <= wr_data + 16'd1;//写入数据（1~1024） 
+73          wr_en   <= 1'b1;            //写fifo写使能 
+74      end 
+===== PAGE 1187 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1187 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+75      else begin 
+76          wr_data <= 16'd0; 
+77          wr_en   <= 1'b0; 
+78      end 
+79  end  
+80   
+81  //对读操作进行计数 
+82  always @(posedge clk_50m or negedge rst_n) begin 
+83      if(~rst_n) 
+84          rd_cnt <= 12'd1; 
+85      else if(rd_req)begin 
+86          if(rd_cnt >= TEST_LENGTH) 
+87              rd_cnt <= 12'd1; 
+88          else  
+89              rd_cnt <= rd_cnt + 12'd1;  
+90      end 
+91  end   
+92   
+93  //第一次读取的数据无效，后续读操作所读取的数据才有效 
+94  always @(posedge clk_50m or negedge rst_n)begin  
+95      if(!rst_n) 
+96          rd_valid <= 1'b0; 
+97      else if(rd_cnt_d0 == TEST_LENGTH)//等待第一次读操作结束 
+98          rd_valid <= 1'b1;//后续读取的数据有效 
+99      else 
+100         rd_valid <= rd_valid; 
+101 end  
+102  
+103 //读数据有效时,若读取数据错误,给出标志信号 
+104 always @(posedge clk_50m or negedge rst_n) begin 
+105     if(~rst_n) 
+106         error <= 1'b0;  
+107     else if(rd_valid) 
+108         if(rd_cnt_d0 != rd_data ) 
+109             error <= 1'b1;  
+110         else 
+111             error <= error; 
+112     else  
+113         error <= error; 
+114 end   
+115  
+116 endmodule 
+===== PAGE 1188 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1188 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+需要注意的是程序中第 98行通过变量 rd_valid 将第一次读出的 1024 个数据排除，并未参与读写测试。
+在图 42.4.39 第一次读操作结束后，读 FIFO 中的无效数据被读出并丢弃，后续读 DDR3 得到的数据才用于
+验证读写过程是否正确。 
+程序第 38 行到 43 行对读操作进行打拍，是因为在 FIFO 控制模块中从读 FIFO 读出数据后进行了位宽
+转换，使得读数据到来延迟了一拍，故在此进行打拍操作。 
+ 
+图 42.4.42 写数据 
+从上图可以看出，数据测试模块写入了 1~1024，总共 1024个数据。 
+ 
+图 42.4.43 读数据 
+从上图中可以看出第一次读出的数据不是实验写入的数据（1~1024）。在第一次读取数据后，rd_valid
+拉高，此时读取的数据刚好与读操作打一拍后相等。 
+ LED显示模块 
+由实验任务可知，LED 显示模块用 LED灯不同的显示状态指示 DDR3初始化和读写测试的结果。 
+
+===== PAGE 1189 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1189 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+led_disp
+clk_50m
+rst_n
+error_flag
+init_calib_complete
+led[0]
+led[1]
+ 
+图 42.4.44 LED显示模块框图 
+模块端口信号说明如下表。 
+表 42.4.5 LED显示模块端口信号 
+信号名 方向 位宽 端口说明 
+clk_50m input 1 系统时钟，50MHz 
+rst_n input 1 复位，低有效 
+init_calib_complete input 1 DDR3初始化完成 
+error_flag output 1 错误标志信号 
+led[0] output 1 LED[0]灯 
+led[1] output 1 LED[1]灯 
+代码编写 
+LED显示模块用 led[0]和 led[1]不同的显示状态指示 DDR3 初始化和读写测试的结果：若初始化和读写
+测试正确无误，则 led[0]和 led[1]常亮；若出现 DDR3 初始化失败或者读写错误（读出的数据与写入的数据
+不一致），则 led[0]和 led[1]以 0.5s为周期闪烁。 
+1  module led_disp( 
+2      input            clk_50m            ,  //系统时钟 
+3      input            rst_n              ,  //系统复位 
+4      input            error_flag         ,  //错误标志信号 
+5      input            init_calib_complete, 
+6       
+7      output reg [1:0] led                   //LED 灯  
+8  ); 
+9   
+10 //reg define 
+11 reg [24:0] led_cnt;          //控制 LED 闪烁周期的计数器 
+12  
+13 //***************************************************** 
+14 //** main code 
+15 //*****************************************************  
+16  
+17 //计数器对 50MHz 时钟计数，计数周期为 0.5s 
+===== PAGE 1190 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1190 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+18 always @(posedge clk_50m or negedge rst_n) begin 
+19     if(!rst_n) 
+20         led_cnt <= 25'd0; 
+21     else if(led_cnt < 25'd25000000) 
+22         led_cnt <= led_cnt + 25'd1; 
+23     else 
+24         led_cnt <= 25'd0; 
+25 end 
+26  
+27 //利用 LED 灯不同的显示状态指示错误标志的高低 
+28 always @(posedge clk_50m or negedge rst_n) begin 
+29     if(rst_n == 1'b0)begin 
+30         led[1] <= 1'b0; 
+31         led[0] <= 1'b0; 
+32     end 
+33     else if(!init_calib_complete) begin 
+34         if(led_cnt == 25'd25000000) 
+35             led[0] <= ~led[0]; //DDR3 初始化失败时，LED[0]每隔 0.5s闪烁一次 
+36         else 
+37             led[0] <= led[0]; 
+38         end  
+39     else if(error_flag) begin 
+40         if(led_cnt == 25'd25000000) 
+41             led[1] <= ~led[1]; //错误标志为高时，LED[1]每隔 0.5s 闪烁一次 
+42         else 
+43             led[1] <= led[1]; 
+44         end  
+45     else begin 
+46         led[0] <= 1'b1; //DDR3初始化成功时，LED[0]常亮 
+47         led[1] <= 1'b1; //错误标志为低时，LED[1]常亮 
+48     end 
+49 end 
+50  
+51 endmodule 
+注意如果 DDR3初始化失败，led[0]会闪烁，led[1]会常灭。 
+ 时钟模块 
+本次实验使用了两个时钟，分别是 200MHz 和 50MHz，200MHz 用于 MIG IP 核的驱动，即参考时钟
+（sys_clk_i、clk_ref_i），50MHz 用于写 FIFO 的写操作时钟（wr_clk）和读 FIFO 的读操作时钟（rd_clk）。
+模块框图如下。 
+===== PAGE 1191 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1191 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+clk_wiz_0
+sys_clk
+reset
+clk_200m
+clk_50m
+locked
+ 
+图 42.4.45 时钟模块框图 
+时钟模块的生成及使用在前面的章节已经讲过，这里不再赘述。 
+ 顶层模块 
+代码编写 
+顶层模块中主要完成对其余模块的例化，和对应的信号连接，代码编写较为容易，无需波形图的绘制。 
+顶层模块 top_ddr3_rw的代码如下： 
+1   module top_ddr3_rw( 
+2       input              sys_clk             ,   //系统时钟，50MHz 
+3       input              sys_rst_n           ,   //复位,低有效         
+4       // DDR3 IO接口  
+5       inout   [31:0]     ddr3_dq             ,   //DDR3 数据 
+6       inout   [3:0]      ddr3_dqs_n          ,   //DDR3 dqs负 
+7       inout   [3:0]      ddr3_dqs_p          ,   //DDR3 dqs正   
+8       output  [13:0]     ddr3_addr           ,   //DDR3 地址    
+9       output  [2:0]      ddr3_ba             ,   //DDR3 bank 选择 
+10      output             ddr3_ras_n          ,   //DDR3 行选择 
+11      output             ddr3_cas_n          ,   //DDR3 列选择 
+12      output             ddr3_we_n           ,   //DDR3 读写选择 
+13      output             ddr3_reset_n        ,   //DDR3 复位 
+14      output  [0:0]      ddr3_ck_p           ,   //DDR3 时钟正 
+15      output  [0:0]      ddr3_ck_n           ,   //DDR3 时钟负 
+16      output  [0:0]      ddr3_cke            ,   //DDR3 时钟使能 
+17      output  [0:0]      ddr3_cs_n           ,   //DDR3 片选 
+18      output  [3:0]      ddr3_dm             ,    
+19      output  [0:0]      ddr3_odt            ,          
+20      //用户 
+21      output  [1:0]      led                     //LED灯 
+22      );                 
+23                         
+24  //wire define   
+25  wire                  clk_50m             ; 
+26  wire                  clk_200m            ;                                           
+27  wire                  init_calib_complete ;   //DDR3初始化完成信号  
+28  wire                  error               ;    
+===== PAGE 1192 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1192 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+29  wire [15:0]           rd_data             ;   //读取DDR3的数据 
+30  wire [15:0]           wr_data             ;   //写入DDR3的数据 
+31  wire [27:0]           app_addr_rd_min     ; 
+32  wire [27:0]           app_addr_rd_max     ;   
+33  wire [7:0]            rd_bust_len         ;   
+34  wire [27:0]           app_addr_wr_min     ;   
+35  wire [27:0]           app_addr_wr_max     ;   
+36  wire [7:0]            wr_bust_len         ;   
+37  wire                  wr_en               ;   
+38  wire                  locked              ;    
+39                                                                                                                                          
+40  //*****************************************************                                
+41  //**                    main code                                                      
+42  //*****************************************************      
+43                             
+44  assign app_addr_rd_min = 28'd0; 
+45  assign app_addr_rd_max = 28'd512; 
+46  assign rd_bust_len     = 8'd32; 
+47  assign app_addr_wr_min = 28'd0; 
+48  assign app_addr_wr_max = 28'd512; 
+49  assign wr_bust_len     = 8'd32;  
+50   
+51  //复位信号 
+52  assign rst_n =  locked && sys_rst_n ;  
+53                                                                                     
+54  //读写模块                                                                             
+55   ddr3_controler u_ddr3_controler(                                                                                
+56      //MIG 接口                                                                         
+57      .init_calib_complete (init_calib_complete         ),  //DDR3初始化完成信号                                                                                                                                                             
+58      //DDR3 地址参数                                                                   
+59      .app_addr_rd_min     (app_addr_rd_min             ),  //读DDR3的起始地址                                   
+60      .app_addr_rd_max     (app_addr_rd_max             ),  //读DDR3的结束地址                                   
+61      .rd_bust_len         (rd_bust_len                 ),  //从DDR3中读数据时的突发长度                                   
+62      .app_addr_wr_min     (app_addr_wr_min             ),  //写DDR3的起始地址                                   
+63      .app_addr_wr_max     (app_addr_wr_max             ),  //写DDR3的结束地址                                   
+64      .wr_bust_len         (wr_bust_len                 ),  //从DDR3中写数据时的突发长度                                   
+65      // Memory interface port 
+66      .ddr3_addr           (ddr3_addr                   ),          
+67      .ddr3_ba             (ddr3_ba                     ),             
+68      .ddr3_cas_n          (ddr3_cas_n                  ),          
+69      .ddr3_ck_n           (ddr3_ck_n                   ),         
+70      .ddr3_ck_p           (ddr3_ck_p                   ),           
+===== PAGE 1193 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1193 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+71      .ddr3_cke            (ddr3_cke                    ),             
+72      .ddr3_ras_n          (ddr3_ras_n                  ),          
+73      .ddr3_reset_n        (ddr3_reset_n                ),       
+74      .ddr3_we_n           (ddr3_we_n                   ),         
+75      .ddr3_dq             (ddr3_dq                     ),             
+76      .ddr3_dqs_n          (ddr3_dqs_n                  ),         
+77      .ddr3_dqs_p          (ddr3_dqs_p                  ),                                                        
+78      .ddr3_cs_n           (ddr3_cs_n                   ),                          
+79      .ddr3_dm             (ddr3_dm                     ),     
+80      .ddr3_odt            (ddr3_odt                    ), 
+81      // System Clock Ports                             
+82      .sys_clk_i           (clk_200m                    ), 
+83      .rst_n               (rst_n                       ),    
+84      // Reference Clock Ports                          
+85      .clk_ref_i           (clk_200m                    ),        
+86      .ddr3_read_valid     (1'b1                        ),  //DDR3 读使能 
+87      //用户接口                                                                       
+88      .rd_req              (rd_req                      ),  //读请求信号 
+89      .wr_clk              (clk_50m                     ), 
+90      .rd_clk              (clk_50m                     ), 
+91      .wr_en               (wr_en                       ), 
+92      .wrdata              (wr_data                     ), 
+93      .rddata              (rd_data                     )  
+94      ); 
+95   
+96  test_data u_test_data( 
+97      .clk_50m             (clk_50m                     ),       
+98      .rst_n               (rst_n && init_calib_complete), 
+99      .init_calib_complete (init_calib_complete         ),  //DDR3初始化完成信号                 
+100     .rd_data             (rd_data                     ),    
+101     .rd_req              (rd_req                      ),   
+102     .wr_data             (wr_data                     ),       
+103     .wr_en               (wr_en                       ),                                                            
+104     .error               (error                       ) 
+105 );    
+106  
+107 led_disp u_led_disp( 
+108     .clk_50m             (clk_50m                     ), 
+109     .rst_n               (rst_n                       ), 
+110     //DDR3初始化失败或者读写错误都认为是实验失败 
+111     .error_flag          (error                       ), 
+112     .init_calib_complete (init_calib_complete         ),  
+===== PAGE 1194 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1194 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+113     .led                 (led                         )  
+114 ); 
+115  
+116 clk_wiz_0 u_clk_wiz( 
+117     // Clock out ports 
+118     .clk_out1            (clk_200m                    ),  // output clk_out1 
+119     .clk_out2            (clk_50m                     ),  // output clk_out2 
+120     // Status and control signals 
+121     .reset               (~sys_rst_n                  ),  // input reset 
+122     .locked              (locked                      ),  // output locked 
+123      // Clock in ports 
+124     .clk_in1             (sys_clk                     )   // input clk_in1 
+125 );       
+126  
+127 endmodule 
+在顶层模块定义了最大和最小读写地址，在调用时数据在该地址空间中连续读写，也指定 DDR控制器
+的一次读写长度，这里的长度是可以修改的，但必须能被写入 DDR3 的最大数据地址整除，也不要大于最
+大地址除 DDR3 突发长度的值。如果大于就会在读取 DDR3中数据（读取的是读 FIFO 中的数据）时，出现
+前面两次读出的数据。 
+ 仿真验证 
+编写 TB文件 
+本次实验仿真文件是在 Xilinx 官方提供的例程仿真文件的基础上修改的，进行仿真还需要官方提供的
+ddr3_model.sv（system verilog 文件，硬件的仿真文件）、ddr3_model_parameters.vh（ddr3_model 参数头文
+件）和 wire_delay.v（控制双向总线），三个文件；注意本次实验使用的时钟模块为了生成时钟信号稳定，
+需要复位信号至少拉低 100ns，由于数据总线是双向的，所以仿真中需要对数据总线进行控制。DDR3读写
+TB模块代码如下： 
+1   `timescale 1ps/100fs 
+2    
+3   module tb_top_ddr3_rw; 
+4    
+5   //*************************************************************************** 
+6   // The following parameters refer to width of various ports 
+7   //*************************************************************************** 
+8    
+9   parameter CS_WIDTH  = 1;  // # of unique CS outputs to memory. 
+10  parameter DM_WIDTH  = 4;  // # of DM (data mask) 
+11  parameter DQ_WIDTH  = 32; // # of DQ (data) 
+12  parameter DQS_WIDTH = 4;  // # of DQ per DQS 
+13  parameter ODT_WIDTH = 1;  // # of ODT outputs to memory. 
+14  parameter ROW_WIDTH = 14; // # of memory Row Address bits. 
+15   
+===== PAGE 1195 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1195 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+16  //**************************************************************************// 
+17  // Local parameters Declarations 
+18  //**************************************************************************// 
+19   
+20  localparam real TPROP_DQS         = 0.00; // Delay for DQS signal during Write Operatio 
+21  localparam real TPROP_DQS_RD      = 0.00; // Delay for DQS signal during Read Operation 
+22  localparam real TPROP_PCB_CTRL    = 0.00; // Delay for Address and Ctrl signals 
+23  localparam real TPROP_PCB_DATA    = 0.00; // Delay for data signal during Write operation 
+24  localparam real TPROP_PCB_DATA_RD = 0.00; // Delay for data signal during Read operation 
+25  localparam MEMORY_WIDTH = 16; 
+26  localparam NUM_COMP     = DQ_WIDTH / MEMORY_WIDTH; 
+27   
+28  //**************************************************************************// 
+29  // Wire Declarations 
+30  //**************************************************************************// 
+31   
+32  reg                           sys_clk              ; 
+33  reg                           sys_rst_n            ; 
+34  wire [1:0]                    led                  ; 
+35  wire                          ddr3_reset_n         ; 
+36  wire [DQ_WIDTH-1:0]           ddr3_dq_fpga         ; 
+37  wire [DQS_WIDTH-1:0]          ddr3_dqs_p_fpga      ; 
+38  wire [DQS_WIDTH-1:0]          ddr3_dqs_n_fpga      ; 
+39  wire [ROW_WIDTH-1:0]          ddr3_addr_fpga       ; 
+40  wire [3-1:0]                  ddr3_ba_fpga         ; 
+41  wire                          ddr3_ras_n_fpga      ; 
+42  wire                          ddr3_cas_n_fpga      ; 
+43  wire                          ddr3_we_n_fpga       ; 
+44  wire [1-1:0]                  ddr3_cke_fpga        ; 
+45  wire [1-1:0]                  ddr3_ck_p_fpga       ; 
+46  wire [1-1:0]                  ddr3_ck_n_fpga       ; 
+47  wire                          init_calib_complete  ; 
+48  wire [(CS_WIDTH*1)-1:0]       ddr3_cs_n_fpga       ; 
+49  wire [DM_WIDTH-1:0]           ddr3_dm_fpga         ; 
+50  wire [ODT_WIDTH-1:0]          ddr3_odt_fpga        ;  
+51   
+52  reg  [(CS_WIDTH*1)-1:0]       ddr3_cs_n_sdram_tmp  ; 
+53  reg  [DM_WIDTH-1:0]           ddr3_dm_sdram_tmp    ;      
+54  reg  [ODT_WIDTH-1:0]          ddr3_odt_sdram_tmp   ; 
+55   
+56  wire [DQ_WIDTH-1:0]           ddr3_dq_sdram        ; 
+57  reg  [ROW_WIDTH-1:0]          ddr3_addr_sdram [0:1]; 
+===== PAGE 1196 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1196 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+58  reg  [3-1:0]                  ddr3_ba_sdram [0:1]  ; 
+59  reg                           ddr3_ras_n_sdram     ; 
+60  reg                           ddr3_cas_n_sdram     ; 
+61  reg                           ddr3_we_n_sdram      ; 
+62  wire [(CS_WIDTH*1)-1:0]       ddr3_cs_n_sdram      ; 
+63  wire [ODT_WIDTH-1:0]          ddr3_odt_sdram       ; 
+64  reg  [1-1:0]                  ddr3_cke_sdram       ; 
+65  wire [DM_WIDTH-1:0]           ddr3_dm_sdram        ; 
+66  wire [DQS_WIDTH-1:0]          ddr3_dqs_p_sdram     ; 
+67  wire [DQS_WIDTH-1:0]          ddr3_dqs_n_sdram     ; 
+68  reg  [1-1:0]                  ddr3_ck_p_sdram      ; 
+69  reg  [1-1:0]                  ddr3_ck_n_sdram      ; 
+70   
+71  //**************************************************************************// 
+72  // Reset Generation 
+73  //**************************************************************************// 
+74   
+75  initial begin 
+76      sys_rst_n = 1'b0; 
+77      #200000 
+78      sys_rst_n = 1'b1;  
+79  end 
+80   
+81  //**************************************************************************// 
+82  // Clock Generation 
+83  //**************************************************************************// 
+84   
+85  initial 
+86    sys_clk = 1'b0; 
+87  always 
+88    sys_clk = #10000 ~sys_clk; 
+89     
+90  always @( * ) begin 
+91    ddr3_ck_p_sdram     <=  ddr3_ck_p_fpga; 
+92    ddr3_ck_n_sdram     <=  ddr3_ck_n_fpga; 
+93    ddr3_addr_sdram[0]  <=  ddr3_addr_fpga; 
+94    ddr3_addr_sdram[1]  <=  ddr3_addr_fpga; 
+95    ddr3_ba_sdram[0]    <=  ddr3_ba_fpga; 
+96    ddr3_ba_sdram[1]    <=  ddr3_ba_fpga; 
+97    ddr3_ras_n_sdram    <=  ddr3_ras_n_fpga; 
+98    ddr3_cas_n_sdram    <=  ddr3_cas_n_fpga; 
+99    ddr3_we_n_sdram     <=  ddr3_we_n_fpga; 
+===== PAGE 1197 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1197 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+100   ddr3_cke_sdram      <=  ddr3_cke_fpga; 
+101 end 
+102  
+103 always @( * ) 
+104   ddr3_cs_n_sdram_tmp <=  ddr3_cs_n_fpga; 
+105  
+106 assign ddr3_cs_n_sdram =  ddr3_cs_n_sdram_tmp; 
+107  
+108 always @( * ) 
+109   ddr3_dm_sdram_tmp <=  ddr3_dm_fpga;//DM signal generation 
+110  
+111 assign ddr3_dm_sdram = ddr3_dm_sdram_tmp;      
+112  
+113 always @( * ) 
+114   ddr3_odt_sdram_tmp <=   ddr3_odt_fpga; 
+115  
+116 assign ddr3_odt_sdram =  ddr3_odt_sdram_tmp; 
+117  
+118 // Controlling the bi-directional BUS 
+119 genvar dqwd; 
+120 generate 
+121   for (dqwd = 1;dqwd < DQ_WIDTH;dqwd = dqwd+1) begin : dq_delay 
+122     WireDelay # 
+123     ( 
+124     .Delay_g     (TPROP_PCB_DATA   ), 
+125     .Delay_rd    (TPROP_PCB_DATA_RD), 
+126     .ERR_INSERT  ("OFF"            ) 
+127     ) 
+128     u_delay_dq 
+129     ( 
+130     .A                 (ddr3_dq_fpga[dqwd]                                ), 
+131     .B                 (ddr3_dq_sdram[dqwd]                               ), 
+132     .reset             (sys_rst_n                                         ), 
+133     .phy_init_done     (u_top_ddr3_rw.u_ddr3_controler.init_calib_complete) 
+134     ); 
+135   end 
+136  
+137   WireDelay # 
+138   ( 
+139     .Delay_g     (TPROP_PCB_DATA   ), 
+140     .Delay_rd    (TPROP_PCB_DATA_RD), 
+141     .ERR_INSERT  ("OFF"            ) 
+===== PAGE 1198 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1198 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+142   ) 
+143   u_delay_dq_0 
+144   ( 
+145     .A                 (ddr3_dq_fpga[0]                                   ), 
+146     .B                 (ddr3_dq_sdram[0]                                  ), 
+147     .reset             (sys_rst_n                                         ), 
+148     .phy_init_done     (u_top_ddr3_rw.u_ddr3_controler.init_calib_complete) 
+149   ); 
+150 endgenerate 
+151  
+152 genvar dqswd; 
+153 generate 
+154   for (dqswd = 0;dqswd < DQS_WIDTH;dqswd = dqswd+1) begin : dqs_delay 
+155     WireDelay # 
+156     ( 
+157       .Delay_g     (TPROP_DQS   ), 
+158       .Delay_rd    (TPROP_DQS_RD), 
+159       .ERR_INSERT  ("OFF"       ) 
+160     ) 
+161     u_delay_dqs_p 
+162     ( 
+163       .A                 (ddr3_dqs_p_fpga[dqswd]                            ), 
+164       .B                 (ddr3_dqs_p_sdram[dqswd]                           ), 
+165       .reset             (sys_rst_n                                         ), 
+166       .phy_init_done     (u_top_ddr3_rw.u_ddr3_controler.init_calib_complete) 
+167     ); 
+168  
+169     WireDelay # 
+170     ( 
+171       .Delay_g     (TPROP_DQS   ), 
+172       .Delay_rd    (TPROP_DQS_RD), 
+173       .ERR_INSERT  ("OFF"       ) 
+174     ) 
+175     u_delay_dqs_n 
+176     ( 
+177       .A                 (ddr3_dqs_n_fpga[dqswd]                            ), 
+178       .B                 (ddr3_dqs_n_sdram[dqswd]                           ), 
+179       .reset             (sys_rst_n                                         ), 
+180       .phy_init_done     (u_top_ddr3_rw.u_ddr3_controler.init_calib_complete) 
+181     ); 
+182   end 
+183 endgenerate 
+===== PAGE 1199 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1199 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+184  
+185 //=========================================================================== 
+186 //                                 FPGA Memory Controller 
+187 //=========================================================================== 
+188  
+189 top_ddr3_rw  u_top_ddr3_rw( 
+190   .ddr3_dq                  (ddr3_dq_fpga   ), 
+191   .ddr3_dqs_n               (ddr3_dqs_n_fpga), 
+192   .ddr3_dqs_p               (ddr3_dqs_p_fpga), 
+193   .ddr3_addr                (ddr3_addr_fpga ), 
+194   .ddr3_ba                  (ddr3_ba_fpga   ), 
+195   .ddr3_ras_n               (ddr3_ras_n_fpga), 
+196   .ddr3_cas_n               (ddr3_cas_n_fpga), 
+197   .ddr3_we_n                (ddr3_we_n_fpga ), 
+198   .ddr3_reset_n             (ddr3_reset_n   ), 
+199   .ddr3_ck_p                (ddr3_ck_p_fpga ), 
+200   .ddr3_ck_n                (ddr3_ck_n_fpga ), 
+201   .ddr3_cke                 (ddr3_cke_fpga  ), 
+202   .ddr3_cs_n                (ddr3_cs_n_fpga ),      
+203   .ddr3_dm                  (ddr3_dm_fpga   ),   
+204   .ddr3_odt                 (ddr3_odt_fpga  ),          
+205   .sys_clk                  (sys_clk        ), 
+206   .sys_rst_n                (sys_rst_n      ), 
+207   .led                      (led            ) 
+208 ); 
+209  
+210 //**************************************************************************// 
+211 // Memory Models instantiations 
+212 //**************************************************************************// 
+213  
+214 genvar r,i; 
+215 generate 
+216   for (r = 0; r < CS_WIDTH; r = r + 1) begin: mem_rnk 
+217       for (i = 0; i < NUM_COMP; i = i + 1) begin: gen_mem 
+218         ddr3_model u_comp_ddr3 
+219         ( 
+220           .rst_n    (ddr3_reset_n                       ), 
+221           .ck       (ddr3_ck_p_sdram                    ), 
+222           .ck_n     (ddr3_ck_n_sdram                    ), 
+223           .cke      (ddr3_cke_sdram[r]                  ), 
+224           .cs_n     (ddr3_cs_n_sdram[r]                 ), 
+225           .ras_n    (ddr3_ras_n_sdram                   ), 
+===== PAGE 1200 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1200 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+226           .cas_n    (ddr3_cas_n_sdram                   ), 
+227           .we_n     (ddr3_we_n_sdram                    ), 
+228           .dm_tdqs  (ddr3_dm_sdram[(2*(i+1)-1):(2*i)]   ), 
+229           .ba       (ddr3_ba_sdram[r]                   ), 
+230           .addr     (ddr3_addr_sdram[r]                 ), 
+231           .dq       (ddr3_dq_sdram[16*(i+1)-1:16*(i)]   ), 
+232           .dqs      (ddr3_dqs_p_sdram[(2*(i+1)-1):(2*i)]), 
+233           .dqs_n    (ddr3_dqs_n_sdram[(2*(i+1)-1):(2*i)]), 
+234           .tdqs_n   (                                   ), 
+235           .odt      (ddr3_odt_sdram[r]                  ) 
+236         ); 
+237       end 
+238     end 
+239 endgenerate 
+240  
+241 endmodule 
+程序中第一行代码定义的仿真单位是 1ps，仿真精度为 100fs。第 75 行到 79 行是产生复位信号，拉低
+了 200ns，第 85 行到 88 行是产生 50MHz 的系统时钟。第 119 行到 183 行是对于数据总线的控制，数据总
+线是双向总线，在 TB 文件中使用 MIG IP核输出的 DDR3初始化完成信号（init_calib_complete）作为控制
+信号，所以在第 133 行将初始化完成信号（init_calib_complete）从 DDR3 控制模块（ddr3_controler）中引
+出。 
+ 
+图 42.4.46 DDR3控制模块仿真图 
+
+===== PAGE 1201 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1201 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.4.47 DDR3读写测试顶层模块仿真图 
+从上图中可以看出 DDR3初始化完成信号（init_calib_complete）在 100000ns后才拉高，所以本次实验
+仿真所需的时间较长，需要一定的等待时间。 
+ 下载验证 
+引脚约束 
+在仿真验证完成后，接下来创建工程，对引脚进行分配并上板验证。本实验中 DDR3 的引脚约束在创
+建 MIG IP 核时已经完成，系统时钟、按键复位以及两个 LED端口的管脚分配如下表所示： 
+表 42.5.1 DDR3读写实验管脚分配 
+信号名 方向 管脚 端口说明 电平标准 
+sys_clk input R4 系统时钟，50MHz LVCMOS15 
+sys_rst_n input U7 系统复位按键，低电平有效 LVCMOS15 
+led[0] output V9 初始化指示灯 LVCMOS15 
+led[1] output Y8 读写测试指示灯 LVCMOS15 
+对应的 XDC 约束语句如下所示： 
+set_Property -dict {PACKAGE_PIN R4 IOSTANDARD LVCMOS15} [get_ports sys_clk] 
+set_Property -dict {PACKAGE_PIN U7 IOSTANDARD LVCMOS15} [get_ports sys_rst_n] 
+set_Property -dict {PACKAGE_PIN V9 IOSTANDARD LVCMOS15} [get_ports led[0]] 
+set_Property -dict {PACKAGE_PIN Y8 IOSTANDARD LVCMOS15} [get_ports led[1]] 
+上板验证 
+下载器一端连接电脑，另一端与开发板上的 JTAG 下载口连接，连接电源线，并打开开发板的电源开关。
+硬件连接完成后，将程序下载到开发板中，待程序下载完成后，开发板上的 LED0和 LED1 在短暂延时之后，
+始终处于常亮的状态，如下图所示： 
+
+===== PAGE 1202 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1202 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+图 42.5.1 DDR3 板子测试结果 
+此时说明 DDR3 读写测试成功。 
+ 本章总结 
+本章需要掌握 MIG IP核的配置以及使用，DDR3的读写时序。 
+ 拓展训练 
+本次实验只进行了一次写操作，对现有例程进行修改进行循环读写。 
+  
+
+===== PAGE 1203 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1203 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 
+OV5640 是 OmniVision（豪威科技）公司生产的一颗 CMOS 图像传感器，该传感器功耗低、可靠性高
+并且采集速率快，主要应用在手机、数码相机和电脑多媒体等领域。本章我们将使用 FPGA 开发板实现对
+OV5640 的数字图像采集并通过 LCD实时显示。 
+本章包括以下几个部分： 
+43.1 简介 
+43.2 硬件设计 
+43.3 实验任务 
+43.4 程序设计 
+43.5 下载验证 
+43.6 本章总结 
+43.7 拓展训练 
+  
+===== PAGE 1204 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1204 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+ 简介 
+OV5640 是一款 1/4 英寸单芯片图像传感器，其感光阵列达到 2592*1944（即 500W 像素），能实现最
+快 15fpsQSXVGA（2592*1944）或者 90fps VGA（640*480）分辨率的图像采集。传感器采用 OmniVision
+推出的 OmniBSI（背面照度）技术，使传感器达到更高的性能，如高灵敏度、低串扰和低噪声。传感器内
+部集成了图像处理的功能，包括自动曝光控制（AEC）、自动白平衡（AWB）等。同时该传感器支持 LED
+补光、MIPI（移动产业处理器接口）输出接口和 DVP（数字视频并行）输出接口选择、ISP（图像信号处理）
+以及 AFC（自动聚焦控制）等功能。 
+ 
+图 43.1.1 OV5640 功能框图 
+由上图可知，时序发生器（timing generator）控制着感光阵列（image array）、放大器（AMP）、AD
+转换以及输出外部时序信号（VSYNC、HREF 和 PCLK），外部时钟 XVCLK 经过 PLL 锁相环后输出的时
+钟作为系统的控制时钟；感光阵列将光信号转化成模拟信号，经过增益放大器之后进入 10 位 AD 转换器；
+AD 转换器将模拟信号转化成数字信号，随后经过 ISP 进行相关图像处理，最终输出所配置格式的 10 位视
+频数据流。增益放大器的参数以及 ISP等都可以通过寄存器（registers）来配置，配置寄存器的接口就是 SCCB
+接口，该接口协议兼容 IIC 协议。 
+SCCB（Serial Camera Control Bus，串行摄像头控制总线）是由 OV（OmniVision 的简称）公司定义和
+发展的三线式串行总线，该总线控制着摄像头大部分的功能，包括图像数据格式、分辨率以及图像处理参
+数等。OV公司为了减少传感器引脚的封装，现在 SCCB大多采用两线式接口总线。 
+OV5640使用的是两线式 SCCB接口总线，该接口总线包括 SIO_C串行时钟输入线和 SIO_D 串行双向
+数据线，分别相当于 IIC 协议的 SCL 信号线和 SDA 信号线。我们在前面提到过 SCCB 协议兼容 IIC 协议，
+是因为 SCCB 协议和 IIC协议非常相似，有关 IIC协议的详细介绍请大家参考“EEPROM读写实验”章节。
+
+===== PAGE 1205 =====
+ 
+ 
+原子哥在线教学：www.yuanzige.com                           论坛:www.openedv.com/forum.php  
+1205 
+ 
+达芬奇 Pro 之 FPGA 开发指南 
+OV5640 是用 16位（两个字节）表示寄存器地址。OV5640 SCCB的写传输协议如下图所示： 
+ 
+图 43.1.2 SCCB 写传输协议 
+上图中的 ID Address 由 7位器件地址和 1位读写控制位构成（0：写 1：读），OV5640的器件地址为
+7’h3c，所以在写传输协议中，ID Address（W）= 8’h78（器件地址左移 1 位，低位补 0）；Sub-address(H)
+为高 8 位寄存器地址，Sub-address(L)为低 8 位寄存器地址，在 OV5640 众多寄存器中，有些寄存器是可改
+写的，有些是只读的，只有可改写的寄存器才能正确写入；Write Data为 8位写数据，每一个寄存器地址对
+应 8 位的配置数据。上图中的第 9位 X 表示 Don’t Care（不必关心位），该位是由从机（此处指 OV5640）
+发出应答信号来响应主机表示当前 ID Address、Sub-address和 Write Data 是否传输完成，但是从机有可能不
+发出应答信号，因此主机（此处指 FPGA）可不用判断此处是否有应答，直接默认当前传输完成即可。 
+我们可以发现，SCCB和 IIC 写传输协议是极为相似的，只是在 SCCB写传输协议中，第 9位为不必关
+心位，而 IIC 写传输协议为应答位。SCCB 的读传输协议和 IIC 有些差异，在 IIC 读传输协议中，写完寄存
+器地址后会有 restart 即重复开始的操作；而 SCCB 读传输协议中没有重复开始的概念，在写完寄存器地址
+后，发起总线停止信号，下图为 SCCB 的读传输协议。 
+ 
+图 43.1.3 SCCB读传输协议 
+由上图可知，SCCB 读传输协议分为两个部分。第一部分是写器件地址和寄存器地址，即先进行一次虚
+写操作，通过这种虚写操作使地址指针指向虚写操作中寄存器地址的位置，当然虚写操作也可以通过前面
+介绍的写传输协议来完成。第二部分是读器件地址和读数据，此时读取到的数据才是寄存器地址对应的数
+据，注意 ID Address（R）= 8’h43（器件地址左移 1位，低位补 1）。上图中的 NA 位由主机（这里指 FPGA）
+产生，由于 SCCB 总线不支持连续读写，因此 NA位必须为高电平。 
+在 OV5640 正常工作之前，必须先对传感器进行初始化，即通过配置寄存器使其工作在预期的工作模
+式，并输出较好画质的图像。因为 SCCB 的写传输协议和 IIC几乎相同，因此我们可以直接使用 IIC的驱动
+程序来配置摄像头。当然这么多寄存器也并非都需要配置，很多寄存器可以采用默认的值。OV公司提供了
+OV5640 的软件应用手册和数据手册（两份手册都位于开发板所随附的资料“7_芯片数据手册/16_OV5640
+资料”文件夹下），如果某些寄存器不知道如何配置，可以参考这两份手册，下表是本程序用到的关键寄
+存器的配置说明。 
+ 
+ 
+ 
+ 

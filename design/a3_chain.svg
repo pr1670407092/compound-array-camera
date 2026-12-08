@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1040" viewBox="0 0 1900 1040"
+     font-family="Noto Sans SC, Microsoft YaHei, Arial, sans-serif" role="img"
+     aria-labelledby="a3title a3desc">
+  <title id="a3title">3A 数据与实验链路：02 数据集 → 03 结果 → RTL/板级证据</title>
+  <desc id="a3desc">三列竖向链路：左列 02 数据集页（数据集、校验、线性化/mask、任务适配）；中列 03 实验结果页（方法、指标、选型、结论/边界）；右列 RTL/板级证据（Python 黄金、定点导出、RTL 对拍、板级）。虚线为 02/03 页面边界。</desc>
+
+  <defs>
+    <marker id="arrGray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="arr02" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr03" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arrRTL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    </marker>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="0.55" stop-color="#ea580c"/>
+      <stop offset="1" stop-color="#16a34a"/>
+    </linearGradient>
+
+    <style>
+      .ttl   { font-size:30px; font-weight:700; fill:#0f172a; }
+      .sub   { font-size:14px; fill:#475569; }
+      .h2    { font-size:20px; font-weight:700; }
+      .h2b   { fill:#1d4ed8; }
+      .h2o   { fill:#c2410c; }
+      .h2g   { fill:#15803d; }
+      .hsub  { font-size:12.5px; fill:#475569; }
+      .bandtx{ font-size:11px; font-weight:600; }
+      .box   { fill:#ffffff; stroke-width:1.5; filter:url(#sh); }
+      .b02   { stroke:#2563eb; }
+      .b03   { stroke:#ea580c; }
+      .brtl  { stroke:#16a34a; }
+      .bt    { font-size:16px; font-weight:700; fill:#0f172a; }
+      .step  { font-size:11px; fill:#94a3b8; }
+      .divider { stroke:#e2e8f0; stroke-width:1; }
+      .s     { font-size:12.5px; fill:#475569; }
+      .em    { font-size:12.5px; font-weight:600; fill:#1e293b; }
+      .warn  { font-size:12.5px; font-weight:600; fill:#b45309; }
+      .lab   { font-size:11px; font-weight:700; }
+      .lab02 { fill:#2563eb; }
+      .lab03 { fill:#c2410c; }
+      .labrtl{ fill:#15803d; }
+      .pill02{ fill:#eff6ff; stroke:#bfdbfe; stroke-width:1; }
+      .ptxt02{ font-size:11px; font-weight:600; fill:#1d4ed8; }
+      .pageb { stroke:#94a3b8; stroke-width:1.4; stroke-dasharray:6 5; }
+      .va02  { stroke:#2563eb; stroke-width:2; fill:none; marker-end:url(#arr02); }
+      .va03  { stroke:#ea580c; stroke-width:2; fill:none; marker-end:url(#arr03); }
+      .vartl { stroke:#16a34a; stroke-width:2; fill:none; marker-end:url(#arrRTL); }
+      .ha    { stroke:#475569; stroke-width:2; fill:none; marker-end:url(#arrGray); }
+      .lpill { fill:#ffffff; stroke:#cbd5e1; stroke-width:1; }
+      .lptx  { font-size:11px; font-weight:600; fill:#334155; }
+      .callh { font-size:13px; font-weight:700; fill:#0f172a; }
+      .callb { font-size:12.5px; fill:#334155; }
+      .callb2{ font-size:12.5px; font-weight:600; fill:#0f172a; }
+      .legend{ font-size:11px; fill:#475569; }
+    </style>
+  </defs>
+
+  <!-- background -->
+  <rect x="0" y="0" width="1900" height="1040" fill="#f8fafc"/>
+
+  <!-- title -->
+  <text class="ttl" x="40" y="50">3A 数据与实验链路：02 数据集 → 03 结果 → RTL/板级证据</text>
+  <text class="sub" x="40" y="80">02 管数据：文件/位深/黑电平/mask/GT → 线性化 → 任务适配；03 管方法与证据：方法 → 指标 → 选型 → 定点/RTL → UART</text>
+
+  <!-- page band -->
+  <rect x="40" y="102" width="560" height="24" rx="7" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text class="bandtx" x="56" y="118" fill="#1d4ed8">docs/02_3a_datasets.html · 数据集页</text>
+  <rect x="660" y="102" width="1180" height="24" rx="7" fill="#fff7ed" stroke="#fed7aa" stroke-width="1"/>
+  <text class="bandtx" x="676" y="118" fill="#9a3412">docs/03_3a_results.html · 实验结果页（中列结果 + 右列 RTL/板级证据）</text>
+
+  <!-- page boundary (02 / 03) -->
+  <line class="pageb" x1="630" y1="132" x2="630" y2="854"/>
+
+  <!-- column headers -->
+  <rect x="40" y="132" width="5" height="26" rx="2.5" fill="#2563eb"/>
+  <text class="h2 h2b" x="56" y="152">02 · 3A 数据集</text>
+  <text class="hsub" x="56" y="174">数据是什么、怎么加载/校验/适配</text>
+
+  <rect x="660" y="132" width="5" height="26" rx="2.5" fill="#ea580c"/>
+  <text class="h2 h2o" x="676" y="152">03 · 3A 实验结果</text>
+  <text class="hsub" x="676" y="174">方法怎么跑、指标怎么算、怎么选</text>
+
+  <rect x="1280" y="132" width="5" height="26" rx="2.5" fill="#16a34a"/>
+  <text class="h2 h2g" x="1296" y="152">RTL / 板级证据</text>
+  <text class="hsub" x="1296" y="174">同一输入向量走到 xsim、bitstream、UART</text>
+
+  <!-- ================= COLUMN 1 : 02 DATASET ================= -->
+
+  <!-- 1.1 数据集 -->
+  <g>
+    <rect class="box b02" x="40" y="190" width="560" height="140" rx="12"/>
+    <rect x="64" y="210" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="80" y="220">数据集 · 公开集 + 合成集</text>
+    <text class="step" x="576" y="220" text-anchor="end">1 / 4</text>
+
+    <text class="lab lab02" x="64" y="244">公开</text>
+    <rect class="pill02" x="100" y="229" width="112" height="22" rx="11"/>
+    <text class="ptxt02" x="156" y="244" text-anchor="middle">Gehler-Shi 568</text>
+    <rect class="pill02" x="220" y="229" width="78" height="22" rx="11"/>
+    <text class="ptxt02" x="259" y="244" text-anchor="middle">Cube+ 200</text>
+    <rect class="pill02" x="306" y="229" width="72" height="22" rx="11"/>
+    <text class="ptxt02" x="342" y="244" text-anchor="middle">NUS-8 64</text>
+
+    <text class="lab lab02" x="64" y="274">合成</text>
+    <rect class="pill02" x="100" y="259" width="72" height="22" rx="11"/>
+    <text class="ptxt02" x="136" y="274" text-anchor="middle">C11 AWB</text>
+    <rect class="pill02" x="180" y="259" width="64" height="22" rx="11"/>
+    <text class="ptxt02" x="212" y="274" text-anchor="middle">C12 AE</text>
+    <rect class="pill02" x="252" y="259" width="64" height="22" rx="11"/>
+    <text class="ptxt02" x="284" y="274" text-anchor="middle">C13 AF</text>
+
+    <text class="lab lab02" x="64" y="304">复核</text>
+    <rect class="pill02" x="100" y="289" width="98" height="22" rx="11"/>
+    <text class="ptxt02" x="149" y="304" text-anchor="middle">Real-MFF 30</text>
+    <rect class="pill02" x="206" y="289" width="56" height="22" rx="11"/>
+    <text class="ptxt02" x="234" y="304" text-anchor="middle">HCI 3</text>
+  </g>
+
+  <!-- 1.2 校验 -->
+  <g>
+    <rect class="box b02" x="40" y="360" width="560" height="140" rx="12"/>
+    <rect x="64" y="380" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="80" y="390">校验 · 先验数据，再算指标</text>
+    <text class="step" x="576" y="390" text-anchor="end">2 / 4</text>
+    <line class="divider" x1="64" y1="402" x2="576" y2="402"/>
+    <text class="em" x="64" y="424">数量、位深、黑/白、饱和、mask、GT 行序、SHA</text>
+    <text class="s" x="64" y="446">逐集断言：Gehler 568 · Cube+ 200（原 1,707）· NUS 8×8</text>
+    <text class="s" x="64" y="468">manifest + SHA256 可追溯；行序错 → 指标全失真</text>
+  </g>
+
+  <!-- 1.3 线性化 / mask -->
+  <g>
+    <rect class="box b02" x="40" y="530" width="560" height="140" rx="12"/>
+    <rect x="64" y="550" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="80" y="560">线性化 / mask</text>
+    <text class="step" x="576" y="560" text-anchor="end">3 / 4</text>
+    <line class="divider" x1="64" y1="572" x2="576" y2="572"/>
+    <text class="s" x="64" y="594">减黑 → 除白 → clip [0,1] → downsample（2/4）</text>
+    <text class="s" x="64" y="616">mask 去掉过暗/过亮/坏区：&lt;0.002、≥0.98 / 0.995</text>
+    <text class="warn" x="64" y="638">不重复 gamma / 黑减：GT 已处理</text>
+  </g>
+
+  <!-- 1.4 任务适配 -->
+  <g>
+    <rect class="box b02" x="40" y="700" width="560" height="140" rx="12"/>
+    <rect x="64" y="720" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="80" y="730">任务适配 · 3A 各自的输入</text>
+    <text class="step" x="576" y="730" text-anchor="end">4 / 4</text>
+    <line class="divider" x1="64" y1="742" x2="576" y2="742"/>
+    <text class="lab lab02" x="64" y="764">AWB</text>
+    <text class="s" x="104" y="764">线性 RGB / 合成 Bayer 四相（RGGB）</text>
+    <text class="lab lab02" x="64" y="786">AE</text>
+    <text class="s" x="104" y="786">radiance + 曝光 profile（step/ramp/flicker/cut）</text>
+    <text class="lab lab02" x="64" y="808">AF</text>
+    <text class="s" x="104" y="808">9 级双侧焦栈 + ROI（sharp k=4）</text>
+  </g>
+
+  <!-- ================= COLUMN 2 : 03 RESULTS ================= -->
+
+  <!-- 2.1 方法 -->
+  <g>
+    <rect class="box b03" x="660" y="190" width="560" height="140" rx="12"/>
+    <rect x="684" y="210" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt" x="700" y="220">方法 · 每条 3A 的候选集</text>
+    <text class="step" x="1196" y="220" text-anchor="end">1 / 4</text>
+    <line class="divider" x1="684" y1="232" x2="1196" y2="232"/>
+    <text class="lab lab03" x="684" y="254">AWB</text>
+    <text class="s" x="724" y="254">GW · WP99 · SoG2/4/6 · GE · CCT 投影</text>
+    <text class="lab lab03" x="684" y="276">AE</text>
+    <text class="s" x="724" y="276">M0 · M1 · R1-P · R1-PI · 前馈+PI · R2</text>
+    <text class="lab lab03" x="684" y="298">AF</text>
+    <text class="s" x="724" y="298">Tenengrad · Laplacian · Brenner + 3+2 / 5+2 / 爬山</text>
+  </g>
+
+  <!-- 2.2 指标 -->
+  <g>
+    <rect class="box b03" x="660" y="360" width="560" height="140" rx="12"/>
+    <rect x="684" y="380" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt" x="700" y="390">指标 · 先定义再比较</text>
+    <text class="step" x="1196" y="390" text-anchor="end">2 / 4</text>
+    <line class="divider" x1="684" y1="402" x2="1196" y2="402"/>
+    <text class="lab lab03" x="684" y="424">AWB</text>
+    <text class="s" x="724" y="424">角误差 · ΔE00 · duv · P95（median/IQR）</text>
+    <text class="lab lab03" x="684" y="446">AE</text>
+    <text class="s" x="724" y="446">settle · OS · SSE · clip · ripple</text>
+    <text class="lab lab03" x="684" y="468">AF</text>
+    <text class="s" x="724" y="468">peak error · 单峰率 · PSR · 峰邻比 · n_meas</text>
+  </g>
+
+  <!-- 2.3 选型 -->
+  <g>
+    <rect class="box b03" x="660" y="530" width="560" height="140" rx="12"/>
+    <rect x="684" y="550" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt" x="700" y="560">选型 · 未达门槛保留基线</text>
+    <text class="step" x="1196" y="560" text-anchor="end">3 / 4</text>
+    <line class="divider" x1="684" y1="572" x2="1196" y2="572"/>
+    <text class="em" x="684" y="594">硬门槛 → 最小效应 → Pareto → 可交付性</text>
+    <text class="s" x="684" y="616">AE：settle ≤ 15 帧 · OS ≤ 10% · SSE ≤ ±2% · clip ≤ 1%</text>
+    <text class="s" x="684" y="638">AWB：median ≤ 4.5°；AF：单峰 ≥ 90%、峰邻 ≥ 1.2</text>
+  </g>
+
+  <!-- 2.4 结论 / 边界 -->
+  <g>
+    <rect class="box b03" x="660" y="700" width="560" height="140" rx="12"/>
+    <rect x="684" y="720" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt" x="700" y="730">结论 / 边界 · 写进 03 页</text>
+    <text class="step" x="1196" y="730" text-anchor="end">4 / 4</text>
+    <line class="divider" x1="684" y1="742" x2="1196" y2="742"/>
+    <text class="em" x="684" y="764">选型：AWB WP99 · AE M1 · AF Tenengrad + 3+2</text>
+    <text class="s" x="684" y="786">公开集 WP99：2.55° / 1.63° / 1.26°（Gehler/Cube/NUS）</text>
+    <text class="s" x="684" y="808">边界：L0/L1 已做、L2 未做；三套公开集不混表</text>
+  </g>
+
+  <!-- ================= COLUMN 3 : RTL / BOARD ================= -->
+
+  <!-- 3.1 Python 黄金 -->
+  <g>
+    <rect class="box brtl" x="1280" y="190" width="560" height="140" rx="12"/>
+    <rect x="1304" y="210" width="8" height="8" rx="2" fill="#16a34a"/>
+    <text class="bt" x="1320" y="220">Python 黄金（L0）</text>
+    <text class="step" x="1816" y="220" text-anchor="end">1 / 4</text>
+    <line class="divider" x1="1304" y1="232" x2="1816" y2="232"/>
+    <text class="s" x="1304" y="254">固定 seed；JSON / CSV / 图 = 黄金输出</text>
+    <text class="s" x="1304" y="276">同一输入向量：raw → 光源估计 / 增益 / FV 曲线</text>
+    <text class="s" x="1304" y="298">a3bench：awb · ae · af · metrics 统一入口</text>
+  </g>
+
+  <!-- 3.2 定点导出 -->
+  <g>
+    <rect class="box brtl" x="1280" y="360" width="560" height="140" rx="12"/>
+    <rect x="1304" y="380" width="8" height="8" rx="2" fill="#16a34a"/>
+    <text class="bt" x="1320" y="390">定点导出 · Python → RTL 同源</text>
+    <text class="step" x="1816" y="390" text-anchor="end">2 / 4</text>
+    <line class="divider" x1="1304" y1="402" x2="1816" y2="402"/>
+    <text class="s" x="1304" y="424">gR/gB、AE 增益：Q4.12；归一化系数：Q1.16</text>
+    <text class="s" x="1304" y="446">LUT / hex / .mem：由 rtl_export.py 生成</text>
+    <text class="s" x="1304" y="468">参数固化后禁止手改；改动必须回写 Python</text>
+  </g>
+
+  <!-- 3.3 RTL 对拍 -->
+  <g>
+    <rect class="box brtl" x="1280" y="530" width="560" height="140" rx="12"/>
+    <rect x="1304" y="550" width="8" height="8" rx="2" fill="#16a34a"/>
+    <text class="bt" x="1320" y="560">RTL 对拍 · 同一输入向量</text>
+    <text class="step" x="1816" y="560" text-anchor="end">3 / 4</text>
+    <line class="divider" x1="1304" y1="572" x2="1816" y2="572"/>
+    <text class="s" x="1304" y="594">AWB：awb_stats / awb_ctrl（GW · SoG6 · WP99）</text>
+    <text class="s" x="1304" y="616">AE：ae_hist / ae_ctrl；AF：af_fv / af_search</text>
+    <text class="s" x="1304" y="638">xsim / ModelSim：逐位一致、误差 0–2 LSB</text>
+  </g>
+
+  <!-- 3.4 板级 -->
+  <g>
+    <rect class="box brtl" x="1280" y="700" width="560" height="140" rx="12"/>
+    <rect x="1304" y="720" width="8" height="8" rx="2" fill="#16a34a"/>
+    <text class="bt" x="1320" y="730">板级 · bitstream + UART</text>
+    <text class="step" x="1816" y="730" text-anchor="end">4 / 4</text>
+    <line class="divider" x1="1304" y1="742" x2="1816" y2="742"/>
+    <text class="s" x="1304" y="764">A3 top 128×128：LUT 3,506 / FF 1,327 / BRAM 8.5 / DSP 10</text>
+    <text class="s" x="1304" y="786">UART A5 5B/5C：帧号 + gR/gB + AE + checksum</text>
+    <text class="s" x="1304" y="808">证据止于回放（L1）；不写“真实相机已验证”</text>
+  </g>
+
+  <!-- vertical arrows inside columns -->
+  <path class="va02" d="M320 331 V356"/>
+  <path class="va02" d="M320 501 V526"/>
+  <path class="va02" d="M320 671 V696"/>
+  <path class="va03" d="M940 331 V356"/>
+  <path class="va03" d="M940 501 V526"/>
+  <path class="va03" d="M940 671 V696"/>
+  <path class="vartl" d="M1560 331 V356"/>
+  <path class="vartl" d="M1560 501 V526"/>
+  <path class="vartl" d="M1560 671 V696"/>
+
+  <!-- horizontal hand-off arrows between columns -->
+  <path class="ha" d="M600 260 H656"/>
+  <rect class="lpill" x="602" y="203" width="56" height="40" rx="8"/>
+  <text class="lptx" x="630" y="219" text-anchor="middle">适配后的</text>
+  <text class="lptx" x="630" y="235" text-anchor="middle">数据</text>
+
+  <path class="ha" d="M1220 260 H1276"/>
+  <rect class="lpill" x="1222" y="203" width="56" height="40" rx="8"/>
+  <text class="lptx" x="1250" y="219" text-anchor="middle">同一输入</text>
+  <text class="lptx" x="1250" y="235" text-anchor="middle">向量</text>
+
+  <!-- bottom callout -->
+  <rect x="40" y="880" width="1820" height="130" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" filter="url(#sh)"/>
+  <rect x="40" y="880" width="6" height="130" rx="3" fill="url(#accent)"/>
+
+  <rect x="72" y="903" width="4" height="14" rx="2" fill="#2563eb"/>
+  <text class="callh" x="84" y="915">02/03 是什么</text>
+  <text class="callb" x="72" y="942">02 = 3A 数据集页（左列）；03 = 3A 实验结果页（中列 + 右列）。</text>
+  <text class="callb2" x="72" y="966">两页合起来是一条链，不是两套东西。</text>
+
+  <line x1="950" y1="900" x2="950" y2="990" stroke="#e2e8f0" stroke-width="1"/>
+
+  <rect x="982" y="903" width="4" height="14" rx="2" fill="#ea580c"/>
+  <text class="callh" x="994" y="915">一致性</text>
+  <text class="callb" x="982" y="942">同一数据/mask/split/归一化；不混 Gehler/Cube/NUS；不在测试集调参。</text>
+  <text class="callb2" x="982" y="966">RTL 目标 AWB ≤ 0.5%、AE &lt; 1%、FV ≤ 2%。</text>
+
+  <!-- legend -->
+  <rect x="40" y="1017" width="14" height="12" rx="3" fill="#2563eb"/>
+  <text class="legend" x="60" y="1028">02 · 数据集页</text>
+  <rect x="160" y="1017" width="14" height="12" rx="3" fill="#ea580c"/>
+  <text class="legend" x="180" y="1028">03 · 实验结果页</text>
+  <rect x="290" y="1017" width="14" height="12" rx="3" fill="#16a34a"/>
+  <text class="legend" x="310" y="1028">RTL / 板级证据</text>
+  <line x1="430" y1="1023" x2="466" y2="1023" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text class="legend" x="474" y="1028">页面边界</text>
+</svg>

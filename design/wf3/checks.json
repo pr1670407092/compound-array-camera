@@ -1,0 +1,365 @@
+{
+  "acc": {
+    "issues": [
+      {
+        "area": "AE 方法选型 / 论文结论",
+        "severity": "high",
+        "problem": "把 arXiv:2506.18844（BorealHDR，8 方法）的结论绝对化为「AE50 在 8 种方法里表现最好」「学习型与搜索型未在野外胜出」。论文自身数据：AE50 的中位网格覆盖率 93.5%、匹配数 920 最高；但 DRL 的 RTE 18.4%/RRE 0.33° 优于 AE50 的 18.8%/0.34°，Fix 的成功轨迹 40/59 最多（AE50 31）。论文称 AE50 robust and versatile，并把 DRL 列为有前景方向，并未说 AE50 所有指标最好。「2025 唯一专门 AE benchmark」也不是论文的声明；TFR24 只出现在仓库名 TFR24_BorealHDR 中，不是独立数据集。",
+        "fix": "改为「在该基准的综合覆盖率/匹配数上 AE50 最好，DRL 的位姿误差最好，Fix 的成功轨迹最多；没有单一方法全指标最优」；把「学习型未胜出」改为「学习型在部分指标胜出，但资源/可验证性不适合本周 RTL」；删除或限定「唯一」，写成「BorealHDR（仓库 TFR24_BorealHDR）」。选型结论应基于资源/验证约束，而不是「AE50 全面最好」。"
+      },
+      {
+        "area": "AWB/AF 方法选型表述",
+        "severity": "high",
+        "problem": "多处「最好」被当成事实而非待验证假设：SoG p=6「精度/成本比最好的经典法」、GE1「单色场景最强经典法」、Tenengrad「精度、噪声、成本三者平衡最好」、工业混合 AWB「鲁棒性最好」。这些结论来自 3 个颜色恒常性数据集或没有公开 AF 算子基准；AF 只有本地合成焦栈，不能支撑「最好」。",
+        "fix": "统一加范围和证据：写成「在 Gehler-Shi/NUS-8/Cube+ 的经典方法中，SoG p=6 的精度/成本比最好」「在测试的经典方法中 GE1 单色误差最低」；AF 写「先验上最平衡，作为主候选，由 AF-1 实验验证」；hybrid 写「在本项目约束下优先」，不写「鲁棒性最好」。所有「最好」必须附数据集/指标/表号，否则改为「候选/优先」。"
+      },
+      {
+        "area": "计划与工作量",
+        "severity": "high",
+        "problem": "模块级排期与总排期矛盾，构成过度承诺：AE 节给 D0–D7（8 天，含 R1/R2 RTL、上板、数据集对比）；AWB 节给 P0–P3 6–10 天；AF 节给 D1–D7 7 天；总计划却说一人 10–14 人·日、约 2–2.5 周，且一周只交付 Stage 0–3 的 xsim（Stage 1 仅 2–3 天要完成 AE/AWB/AF 三套黄金+公开集+bake-off，Stage 2 AWB RTL 仅 2 天）。三套独立「一周计划」不能同时成立；一周 5–7 人·日也装不下 6–8 人·日的 Stage 0–3。",
+        "fix": "只保留一份资源加载后的总排期：明确人数（1 人还是 2–3 人）、每阶段人·日、并行关系和砍线；把 AE/AWB/AF 节的一周计划改为「工作流参考」或删除；Stage 1 拆成 1a/1b/1c 或缩到合成集；若一人执行，明确一周只做 Stage 0 + 合成黄金 + 一个模块的 xsim，其余顺延。不要同时承诺「一周 3A 全 RTL」和「10–14 人·日」。"
+      },
+      {
+        "area": "RTL 资源预算",
+        "severity": "high",
+        "problem": "资源数字自相矛盾，Pareto/选型无法成立：AE 目标 ≤1.3k LUT/4 DSP/2 BRAM，但 RTL 估算 AE≈1.95k LUT/6 DSP/1 BRAM；选型合计 ≤8k LUT/24 DSP/4 BRAM，但模块上限相加 1.3+5+2=8.3k、BRAM 2+3+3=8，估算 9.6k LUT；AWB 方法节说 SoG 3–4k LUT/1–2 BRAM、GE 4–6k/3–5、CCM 2–3k、hybrid 4–6k，RTL 表却说 AWB 总 2.05k LUT/3 DSP/0 BRAM、SoG 500 LUT、CCM 500 LUT；GW 方法说 6–8 DSP，AWB 总说 3 DSP；AWB 注用「8k LUT=3.7% of 215k」，但 XC7A200T 是 134.6k LUT，8k=5.9%。",
+        "fix": "冻结一套按模块的 OOC 综合资源表（mandatory/optional 分开），统一用 134.6k LUT/740 DSP/365 BRAM36 分母；让上限≥估算或明确砍功能；重算 3A 总 LUT/DSP/BRAM 与 512² 双帧+ILA 的总 BRAM；在资源表里给出「估算/综合/上板」三列和误差范围。AE 不能再写「≤1% LUT (1.3k)」同时估算 1.95k；若 1.3k 仅指 R1，必须明示。"
+      },
+      {
+        "area": "AF RTL 位宽",
+        "severity": "high",
+        "problem": "Tenengrad/Laplacian/Brenner 的累加位宽严重不足。以 16-bit 满幅棋盘为例，Sobel Gx 最大 4×65535=262140，Gx²+Gy² 最大≈1.37e11；256×256 ROI 共 65536 像素，最坏和≈9.0e15，需要 54 bit 无符号。JSON 的 AF 方法与 rtl_notes 写「40 bit 累加」；接口契约写 fv_sum[47:0]（48 bit 最大 2.8e14，仍小约 32 倍）。Brenner 最坏≈2.8e14，也需要 49 bit。满对比度斜边/棋盘/星靶会溢出，FV 曲线和 AF 对比会失真。",
+        "fix": "把 FV 累加器加到 ≥56 bit（或 48 bit + 饱和/溢出标志 + 输入预缩放），按算子分别定义位宽；同步修改 af_norm 的 log2 输入位宽（math_shared 目前只到 48 bit）；在 xsim 加 0/65535 棋盘、斜边、星靶的溢出测试，并与 Python 大整数黄金比对；接口 fv_sum 改宽。"
+      },
+      {
+        "area": "AWB SoG 定点",
+        "severity": "high",
+        "problem": "SoG p=6 的 RTL 映射写成逐像素 exp2(p·log2(x)) 得 Q0.16 幂值，但没有说明 x 先归一化。原始 16-bit x=65535、p=6 时 x^6≈7.9e28，Q0.16 最大只有 65535.999，亮像素会饱和/溢出，SoG 估计必错。风险节只提暗端下溢，没提亮端溢出；「累加器 48–56 bit」只有在归一化后才成立。",
+        "fix": "在 log/exp 前把 x 归一化到 [0,1]（Q0.16），累加归一化幂值，帧末再乘 65535^p 或直接在 log 域做 log-sum-exp；明确 p=1 旁路；加 x=65535 平场、亮饱和、p=1/2/4/6 的 xsim vs 浮点黄金测试；把动态范围/饱和策略写进定点契约。"
+      },
+      {
+        "area": "AWB 数据集协议",
+        "severity": "high",
+        "problem": "数据集协议写错并与引用数字不可比：Cube+ 论文（Banić et al. 2017）用 3-fold CV，不是「作者划分/5-fold」；CLCC（arXiv:2106.04989）对 Gehler-Shi 和 NUS-8 都用 3-fold，不是 NUS-8 leave-one-camera-out。JSON 的 AWB-2 用 LOCO 是另一种协议（C5 风格），但随后拿 CLCC/Banić 的 3-fold 数字做对照，协议不一致。",
+        "fix": "每个数据集固定一个协议并在表中标注：Gehler-Shi 3-fold、Cube+ 3-fold、NUS-8 3-fold（与 CLCC 可比）或 LOCO（跨相机，需重跑所有 baseline，不能直接引用 CLCC 数字）；若两种都做，分表报告并说明不可直接比较；修正 Cube+「5-fold」为「3-fold」。"
+      },
+      {
+        "area": "AE RTL 现状 / 限幅",
+        "severity": "medium",
+        "problem": "JSON 反复写「gain Q4.12 限幅 0.25–8.0」，但 ae_ctrl.v 只在加/减前比较：0x7FFF 加 0x1FFF 得 0x9FFE≈9.99，0x0401 减 0x0100 得 0x0301≈0.188；结果没有后级饱和。实际范围约 0.188–9.99，不是 0.25–8.0。这会影响现状事实表、基线公平性和「same limits」声明。",
+        "fix": "在加/减后做饱和：g_next=min(max(g_next,0x0400),0x8000)，并用能表示 8.0 的无符号/更宽定点；加 directed test 驱动到上下轨，读回 CSR/遥测确认；更新现状事实表和实验公平性说明。"
+      },
+      {
+        "area": "论文引用",
+        "severity": "medium",
+        "problem": "M6 把「Kim」写成 arXiv:1907.12646 的作者并用 Nelder–Mead「最大化梯度、熵与噪声」。1907.12646 是 Ukcheol Shin 等的 Camera Exposure Control for Robust Robot Vision with Noise-Aware Image Quality Assessment，用 Nelder–Mead，但噪声是惩罚项（noise-aware），不是最大化；2025 benchmark 的「Kim」是另一方法（梯度+Shannon 熵+高斯过程稀疏扫描）。另外 M15 把 2408.17005 的「CPU 1.58 ms/帧」和 2404.01636 的「约 5 步/1 ms」合成一句「2024 DRL 报告 1.58 ms/帧、约 5 步」，是两篇论文的数字混用。",
+        "fix": "把 1907.12646 改为「Shin et al.」，写「noise-aware（惩罚噪声）」；benchmark 的 Kim 单独描述为梯度+熵+GP；M15 分开写「2404.01636: ~5 步/1 ms」与「2408.17005: CPU 1.58 ms/帧」，不要合并；核对所有 arXiv 作者/标题后再引用。"
+      },
+      {
+        "area": "统计位宽",
+        "severity": "medium",
+        "problem": "ae_stats/awb_stats 的 count 是 18 bit（最大 262143），hist bin 也是 18 bit。512×512=262144，正好溢出 1；960×512=491520、4096²=16.7M 更不够。当前 chain 只处理 H−1=255 行（130560）所以暂时安全，但 JSON 宣称「4096² 四相也够」（40-bit sum 够，18-bit count 不够；AWB 每相 4.19M 需 23 bit），并计划 512²/960×512 回放。平场直方图单 bin 也可能超过 262143。",
+        "fix": "按最大像素数定 count/hist 位宽：512² 需 19 bit，960×512 需 20 bit，4096² 需 24 bit（AWB 每相 23 bit）；或明确 ROI≤262143 并在 CSR 限制；加 count/hist 溢出标志与平场 512²/960×512 测试；更新接口 st_count/hist 位宽。"
+      },
+      {
+        "area": "AE 指标定义/闭环时序",
+        "severity": "medium",
+        "problem": "OS 定义「max(Y−Yt)/Yt」对阶跃下降方向不成立：Y 从高于目标降到目标时，Y−Yt 为负，max 取不到欠冲；且窗口若包含阶跃前帧，max 可能是旧亮度而不是超调。N_settle「首次进入±0.05 并保持 10 帧的帧号」没说是窗口首帧还是确认帧，后者会把指标多算 10 帧。clip 阈值 0xF000=93.75% FS，应叫「近饱和」并区分源硬饱和/增益饱和。延迟又说「2 帧/66.7 ms」，但当前 RTL 在 frame_end 后 4 拍算完 gain，frame n+1 就用新 gain，首帧受影响是 n+1，即 1 帧/33.3 ms；exp3a 指标又写「≤2 帧（33.3 ms）」，单位和帧数自相矛盾。",
+        "fix": "OS 改为方向感知：OS_up=max(0,max_{n>step}(Y−Yt)/Yt)、OS_down=max(0,max_{n>step}(Yt−Y)/Yt)，或统一用 |log2(Y/Yt)| 的最大反向偏差；窗口从阶跃后开始。N_settle 明确报「首次进入帧」与「10 帧确认帧」两个数，或把 hold 窗口排除在 ≤15 目标外。clip 定义写清 0xF000=93.75% FS、源饱和≥0xFFFF 单列。延迟以「第一帧统计均值反映新 gain」为准，实测 1 帧就写 1 帧/33.3 ms；若加 shadow/commit 到 n+2，写 2 帧/66.7 ms 并在 RTL 中体现。"
+      },
+      {
+        "area": "AF 搜索指标",
+        "severity": "medium",
+        "problem": "AF 推荐「粗到精 5+2」（5 粗 + 2 精 = 7 个测量点），但硬指标写「搜索步数/锁定帧 ≤5 帧」；1 步/帧且还要 AE settle，7 点不可能在 5 帧内完成。AF 方法与指标表都用了 ≤5，和搜索策略冲突。",
+        "fix": "改成 3+2（5 点）或 5+2 但目标 ≤7–8 帧；明确「搜索帧」是否含 AE settle/稳定等待；在 AF-2 报「步数 vs 峰值误差」Pareto，不要用单一 ≤5 硬门槛。"
+      },
+      {
+        "area": "AF 焦栈存储",
+        "severity": "medium",
+        "problem": "Stage 3 写「9×128² 或 4×256² 焦栈子图放 BRAM（≤72 BRAM36）」。4×256²×16=4.19 Mb=114 BRAM36，不是 ≤72；9×128²=147456 像素，超过 512×256 帧区 131072 像素，放不进；RTL 的 focus_stack_src 写 8×128×128（2.1 Mb，约 57–64 BRAM36）才自洽。",
+        "fix": "统一用 8×128×128（或 4×192×192≈2.36 Mb/66–72 BRAM36），给出精确像素数和 BRAM 账；把 Stage 3、rtl_notes、focus_stack_src 三处改成同一方案；加上现有 128 BRAM 后的总额和 80% 上限检查。"
+      },
+      {
+        "area": "Stage 0 验证",
+        "severity": "medium",
+        "problem": "Stage 0 要求「用 ILA 抓 frame_end/l_nuc_valid/ae_count」和「ILA 截图」，但 build_board.tcl 只综合 board_top，没有 ILA/debug core；当前 golden bitstream 不含 ILA。加 ILA 需要新综合/实现，改变资源和时序，不再是 golden_bit；UART 14 字节包只能给部分证据。",
+        "fix": "二选一：(a) 另建 debug bitstream（复制工程加 ILA），标注「debug only」并报告资源/时序 delta；(b) 从 Stage 0 验收删除 ILA，改用 UART CSV；ILA 只在后续 debug build 做。不要把「ILA 截图」写进 golden_bit 的验收。"
+      },
+      {
+        "area": "数据集说法",
+        "severity": "medium",
+        "problem": "多处数据域/许可/元数据说法不准：(a) FiveK 输入是 5,000 RAW/DNG，专家输出是 16-bit TIFF in ProPhoto RGB，不是「8-bit LDR」/「sRGB TIFF16」；按 8-bit LDR 处理会错误地做 CRF 反演并破坏色彩。(b) DDFF 12-Scene 页面写 CC BY 4.0，不是「license 未明示」。(c) HDR+ 页面说 burst 有 DNG+sidecar metadata，但没有明确逐帧 exposure/gain 文件；「带曝光与增益元数据」未验证。",
+        "fix": "FiveK 改为「RAW DNG 输入（线性）+ 16-bit ProPhoto RGB 专家 TIFF；线性实验用 RAW，显示/ΔE00 显式做色彩空间转换」；DDFF 许可改 CC BY 4.0；HDR+ 先验证 DNG 标签/sidecar 是否含 exposure/gain，再决定是否用于噪声模型，报告中写「待核实」。"
+      },
+      {
+        "area": "阵列 AWB 验收",
+        "severity": "medium",
+        "problem": "ARRAY-2/Stage 5 把「全局 AWB + 每路增益 trim」的接缝硬门槛设为 Δu′v′≤0.003；但 AWB 方法节自己说「相机光谱响应差异大时单一增益不够，需要 per-camera CCM」。NUS-8 的 8 台相机光谱响应不同，仅靠 gR/gB trim 不能校正光谱形状，0.003 很可能不可达。",
+        "fix": "要么在阵列 AWB 路径加每路 CCM（或 3×3 颜色校正）并把它纳入资源/标定，要么把 gain-trim-only 的接缝阈值放宽并单独报告 ΔE00/Δu′v′；在 NUS-8 上先做 2 路预实验再冻结阈值；不要用单一 0.003 同时约束两种架构。"
+      },
+      {
+        "area": "实验设计",
+        "severity": "medium",
+        "problem": "序列数量算术不一致：「60 条（20 合成×7 场景、20 SICE、10 Kalantari、10 HDR+）」按乘法是 20×7=140 合成 +40=180，不是 60；「12 条（7 场景族×2 亮度级，3 seed）」是 7×2=14，不是 12。若「×」表示覆盖而非乘积，文字有歧义；这会影响运行时间、seed 数和统计功效。",
+        "fix": "写成明确清单：「20 条合成序列，覆盖 7 个场景族（每族 2–3 条），+20 SICE+10 Kalantari+10 HDR+=60 条」；筛查写「14 条（7 族×2 亮度）×3 seed=42 次」，或明确只选 12 条及排除规则；用 manifest 固定。"
+      },
+      {
+        "area": "AWB RTL 范围",
+        "severity": "medium",
+        "problem": "py/rtl 是单通道 16-bit 灰度链，chain_top 的 BPC/NUC/渐晕不是 CFA-aware；Stage 2 只加 Bayer 相位解码/统计/增益，主数据面仍是一像素一通道，没有按 CFA 的坏点/NUC/渐晕。真实相机 Bayer 数据需要 CFA-aware 前端；当前「AWB RTL」只能是合成 Bayer 的 L1 演示，不能称为真实相机 AWB。",
+        "fix": "明确标注 Stage 2 为「合成 Bayer L1：AWB stats+gain」；要么增加 CFA-aware 的 BPC/NUC/渐晕路径，要么在报告中限定「不含真实 Bayer 前端，不能承诺真实传感器 AWB」；把该限制写进 Stage 2 验收和最终报告。"
+      },
+      {
+        "area": "文档/数字一致性",
+        "severity": "medium",
+        "problem": "两处引用与仓库/文档不符：(a) M14 说「当前剩余 BRAM（2 帧回放占 62.5%）」，但实测/计划是 2×512×256 128/365=35.07%，512² 双帧 256/365=70.1%；62.5%/228 是已明确废弃的旧口径。(b) 诚实节说「AE 目标 0x7333=0.45 FS 与文档 20–35% FS 建议不一致」，但 3A 文档写目标中灰约 118/255≈0.463 FS，周文档写 0.45 FS；未找到 20–35% 建议，这个「不一致」像是臆造。",
+        "fix": "把 62.5% 改为 35.07%（当前板）/70.1%（512² 双帧）并注明帧尺寸；删除「20–35%」或给出精确文件/章节；统一说「0.45 FS 与 118/255≈0.463 一致」，若要改目标用数据论证。"
+      },
+      {
+        "area": "直方图吞吐",
+        "severity": "medium",
+        "problem": "M4 写「2 拍/像素（100 MHz、15.7 Mpx/s 余量 6.4× 可节流）」。2 拍/像素在 100 MHz 只能处理 50 Mpx/s，对 15.7 Mpx/s 余量是 3.2×，不是 6.4×（6.4× 是 1 拍/像素的 100/15.7）。2-lane TDM 在 50 MHz 下 2 拍/像素=25 Mpx/s，对 15.7 Mpx/s 是 63% 占用；若按 512×256（7.86 Mpx/s）则是 31%。",
+        "fix": "统一写「2 cycles/px → 50 Mpx/s @100 MHz，3.2× 余量；50 MHz 2-lane TDM → 25 Mpx/s，63% 占用（512²）」；给出 clock、cycles/px、Mpx/s、margin 的表；不要把时钟频率当像素吞吐。"
+      }
+    ],
+    "overall": "方案的技术路线和实验框架总体合理：经典 AE + 百分位/高光约束、SoG/CCT、Tenengrad+焦栈，L1/L2 分级、合成集保底、预注册/硬砍线/不承诺真实 AF 都写得比较诚实。主要问题集中在三类：一是把单篇 BorealHDR AE 基准的 AE50 结论和多处 AWB/AF「最好」绝对化，缺少多数据集/多指标限定；二是排期和资源预算自相矛盾（三套一周计划 vs 10–14 人·日；AE 1.3k vs 1.95k；AWB 500 vs 3–4k；总 8k/4 BRAM vs 9.6k/8 BRAM）；三是若干会直接导致实验/RTL 结论无效的细节（AF 40/48-bit 累加溢出、SoG Q0.16 未归一化、18-bit 计数/直方图溢出、AE 增益限幅未饱和、Cube+ 5-fold/NUS-8 LOCO 协议错、FiveK 数据域错）。建议先修高优先级项，冻结一套资源和排期，再开始 bake-off；否则「哪个方法最好」的结论会被这些错误污染。"
+  },
+  "feas": {
+    "issues": [
+      {
+        "area": "范围与工期",
+        "severity": "high",
+        "problem": "计划自报 10–14 人·日，而一周只有 5–7 人·日；仅 Stage 0–3 就是 6–8 人·日（Stage 0 0.5–1 + Stage 1 2–3 + Stage 2 2 + Stage 3 1.5–2），且 Stage 1/2/3 的估算已偏乐观，没有为板卡、数据集下载、时序迭代留缓冲。更严重的是计划把 AWB/AF RTL 放在 D4–D7（12-07~12-10），与 2026-12-03 的停止线（截至 12-06 周末，AWB/AF 只做 Python/stretch）冲突；按现有 RTL（单通道、仅左路统计、无 CSR/AWB/AF）这个工期不成立。",
+        "fix": "先确认截止日：若仍是 12-06，一周只能做 Stage 0–1 + AE R1 RTL；若为 12-10，需明确解除停止线。无论哪种，把一周交付压到 5–6 人·日：AE R1（对数 P + clip + slew/deadband）、AWB GW（四相统计+增益）、AF Tenengrad FV（ROI/归一化+xsim）；SoG/PI/直方图/分区/16 路/搜索 FSM/焦栈上板全部后移；公开集只取 Gehler-Shi 60–100 张，其余合成。"
+      },
+      {
+        "area": "计划一致性",
+        "severity": "high",
+        "problem": "`exp.procedure` 的时间盒是 D0–D1 前置、D2 AE 主矩阵、D3 AWB 主矩阵、D4 AF、D5 阵列+L1 上板、D6–D7 报告；`plan.schedule` 是 D1 Stage 0、D2–D3 Stage 1、D4–D5 AWB RTL、D6–D7 AF RTL。两套日程不能同时成立：bake-off 跑到 D5 时 AWB/AF RTL 还没开始；RTL 从 D4 开始时 bake-off 还没冻结。",
+        "fix": "只保留一条关键路径：D1 板级基线+合成小黄金；D2 AE bake-off 冻结 R1；D2–D3 AE R1 RTL+xsim；D3 AWB GW 统计 RTL 与 AWB Python 并行；D4 AWB GW RTL+xsim；D5 AF FV RTL+xsim；D6 三项 UART 级上板；D7 报告。公开集/SoG/AF 搜索只作 stretch。"
+      },
+      {
+        "area": "3A 优先级",
+        "severity": "high",
+        "problem": "一周的“3A 全 RTL”实际是 AE 旧版（mean step）+ AWB/AF 新增；AE 升级 R1/R2 放在第二周 Stage 4。AE 是现有 RTL 最成熟、唯一有闭环上板证据、且不依赖相机颜色的块；AWB 需要全新彩色前端，AF 无马达只能做 FV。把最不确定的 AWB 放在一周主路径、把最确定的 AE 升级推后，是优先级倒置，也不满足“3A 都做 RTL/选最好方法”。",
+        "fix": "一周先做 AE R1 RTL（在 py/rtl/ae_ctrl.v 上改对数 P + clip + 限幅），AWB 只做 GW 统计/增益最小闭环，AF 只做 Tenengrad FV；AWB SoG、AF 搜索、AE R2 直方图放第二周。若老师坚持先 AWB，则报告明确 AE 升级不在本周交付。"
+      },
+      {
+        "area": "RTL 资源/吞吐（AWB SoG）",
+        "severity": "high",
+        "problem": "`awb_sog` 写 p>1 逐像素 exp2(p·log2(x))、2 clk/px、0 DSP、500 LUT、复用 math_shared；但 `math_shared` 明确是消隐期 8–32 clk/值共享单元，二者矛盾。1 px/clk 下 4 相各做 log2+exp2 至少 2 DSP/相（8 DSP），直接 x^6 约 3 DSP/相（12 DSP），500 LUT/0 DSP 不可能；TDM 到 4 相需要 4× 时钟或 1/4 吞吐。",
+        "fix": "一周只做 p=1（GW）RTL；SoG 改为 4 相 256-bin 直方图帧末算 Σcount·bin^p（1 BRAM36 + 1–2 DSP + 约 1,024 clk 消隐），或另建 8–12 DSP 的像素级 log/exp 流水；资源表把 SoG 的 DSP/LUT 单列，不再宣称复用消隐期 math_shared。"
+      },
+      {
+        "area": "数据集与实验量",
+        "severity": "high",
+        "problem": "AE-1 要 60 条序列（20 合成 + 20 SICE + 10 Kalantari + 10 HDR+）×150 帧×3 seed×7 方法；AWB-1 要 568 Gehler + 1,707 Cube+ + 1,730 NUS-8 + 500 FiveK ×12 方法；AF-1 要 6 算子×合成+Real-MFF 710+DDFF。下载/预处理/实现/调试量远超一周；HDR+ 37 GiB/GCS、FiveK 50 GB、BorealHDR 3.5 TB，NUS-8 域名不可达，SICE 走 Google Drive/Baidu，均不可控。",
+        "fix": "一周量化只用：合成 12–20 条 AE 序列 + Gehler-Shi 60–100 张（若可下）+ 合成 Bayer 12 色相×3 光源 + 合成 9 级焦栈；方法裁到 AE 4 个（M0/M1/R1/PI）、AWB 4 个（GW/WP/SoG/GE Python）、AF 3 个（Tenengrad/Laplacian/Brenner）；其余方法用文献数字并标注，不跑本地。"
+      },
+      {
+        "area": "阶段依赖",
+        "severity": "high",
+        "problem": "`plan.dependencies` 把 Stage 1（三套黄金+公开集+三类 bake-off+选型）设为 Stage 2/3/4/5 的硬前置，Stage 1 只有 2–3 天且本身超载；一旦 D3 未冻结，AWB/AF RTL 无法启动，整周归零。实际上 AWB 统计/增益、AF FV 核、AE 直方图 RTL 都不依赖完整 bake-off，只依赖各自的合成激励。",
+        "fix": "拆 Stage 1 为三个可并行的最小黄金：AE 场景/指标（0.5 d）、Bayer+光源+四相统计（1 d）、双侧焦栈+FV（0.5 d）；各自通过后立即启动对应 RTL；公开集和全矩阵在 RTL 期间并行跑，不阻塞 D4。D3 冻结的只是阈值/协议，不是所有代码。"
+      },
+      {
+        "area": "RTL 架构（双路统计/吞吐）",
+        "severity": "high",
+        "problem": "现有 `py/rtl/chain_top.v` 的 AE 只接 `l_nuc_valid`（左路），TAP1 实际是左右两路并行 valid；计划 `stats_frontend`/`a3_top` 按单像素流“扇出”，直方图 2 clk/px 在 50 MHz 下峰值只能处理 25 Mpx/s，而两路有效像素在 active 期是 100 Mpx/s；没有 FIFO/ready 就会丢统计。`bram_source.v`/`win3x3.v` 没有反压。",
+        "fix": "一周明确只统计左路并标注；若要做两路，给 `bram_source` 加全局 `pix_ready`，直方图忙时同时 stall 两路（帧率降到约 95 fps 可接受），或每路独立统计后帧末合并；不要把“2-lane TDM”写成零成本。AE/AWB 的全局决策在 Stage 5 再做，本周不承诺 16 路。"
+      },
+      {
+        "area": "板级证据（AWB 图像）",
+        "severity": "high",
+        "problem": "`py/rtl/board_top.v` 只有 UART TX 和 LED，没有 HDMI/DDR3/帧缓存/图像输出；计划 Stage 2 的“PC 侧 demosaic+固定 CCM+gamma 算 ΔE00”需要把 AWB 后的整帧取回 PC，但现有链路做不到（UART 只发 14 字节统计，ILA 深度有限）。因此 AWB 的板级 ΔE00 验收无通路。",
+        "fix": "一周 AWB 上板只做 UART 级证据（g_R/g_B、四相均值、clip/state）和 ILA 小 ROI；ΔE00 在 Python 里用 RTL 估计的增益对合成/公开图离线计算，并标注“混合验证，非板级图像”；整帧输出（HDMI/UART dump/DDR3）列为下一阶段。"
+      },
+      {
+        "area": "时序与时钟",
+        "severity": "high",
+        "problem": "计划写“板级 50 MHz 经 MMCM 到 100 MHz”，但 `fpga/board_chain/chain_board.xdc` 只有 20 ns 的 sys_clk，`util.rpt` 无 MMCM，现有板级是 50 MHz WNS +6.525 ns；`fpga/chain_synth/timing.rpt` 的 100 MHz WNS +0.009 ns 是无板级 IO 的整链实现，余量为零。新增 AWB 乘法/Sobel/直方图 RMW 后不可能靠“模块边界寄存”就保住 100 MHz；OOC 综合也不是时序签核。",
+        "fix": "一周锁定 50 MHz（板级硬门槛），删除 MMCM/DVP/100 MHz 像素时钟；新模块用 OOC synth+impl（不是只 synth）在 100 MHz 下筛查，整链只报 50 MHz WNS；100 MHz 作为下一阶段目标，不写进本周验收。"
+      },
+      {
+        "area": "资源验收",
+        "severity": "medium",
+        "problem": "资源目标与自估矛盾：`metrics` 写 AE≤1.3k LUT、合计≤8k LUT/24 DSP/4 BRAM36；`resource_totals` 估 AE≈1.95k LUT/6 DSP/1 BRAM36、3A 合计≈9.6k LUT（加余量 10.5–11k）。按计划自己的模块表，AE 和合计都超目标；`awb_gain_apply` 只算 2 DSP 也没按两路翻倍。",
+        "fix": "把验收改成与估算一致：AE R1≤1.0k、AE R2≤2.0k、3A 合计≤11k LUT/20 DSP/4 BRAM36；或砍 legacy 重复/CSR 900 LUT/telemetry 400/mode 200 回到 8k。资源不是 XC7A200T 的瓶颈（9.6k=7.1%），不要用不切实际的 8k 目标制造假失败。"
+      },
+      {
+        "area": "数据集格式与依赖",
+        "severity": "medium",
+        "problem": "AWB 数据集表把 Gehler-Shi 写成“线性 RAW 基准……可直接做 Bayer 四相统计”；实际 SFU 版本是 12-bit 线性 camera RGB PNG（两个绿色已平均、未去马赛克），Cube+ 也是标定线性 RGB，NUS-8 多为 sRGB/JPEG。它们不是 Bayer RAW，不能直接验证四相统计/CFA 相位。`py/pyproject.toml` 也没有 scipy/opencv/colour-science；Gehler-Shi/Cube+ 的 GT 常见为 .mat，12/16-bit RGB PNG 用 Pillow 读取可能被截成 8-bit。",
+        "fix": "公开集只用 RGB 通道均值做 AWB 估计器对比（与文献协议一致），并明确“非 Bayer”；Bayer 四相/CFA 相位只用合成 Bayer 验证。D1 先验证 Gehler-Shi 一帧的位深/通道/GT 读取；加 scipy（.mat）与 opencv-python-headless 或 pypng（16-bit PNG），ΔE00 用 colour-science 或自写；若网络受限，预先把 GT 转 CSV、图像转 .npy 并记 SHA256；按 0.5–1 天计入 Stage 1。"
+      },
+      {
+        "area": "AF 搜索指标",
+        "severity": "medium",
+        "problem": "`metrics`/`af` 写“粗到精 5+2 目标≤5 帧”，但 5 个粗点+2 个精点至少 7 次 FV 评估（即使复用峰值点也要 7 帧），与 ≤5 帧验收矛盾；全扫 9 点更不可能 ≤5。",
+        "fix": "一周把搜索验收改为“5+2 ≤7 帧、全扫 ≤9 帧”，或改 3+2（3 粗+2 精）冲 ≤5；AF-2 矩阵里把全扫明确标为“上界，不参与 ≤5 帧比较”。"
+      },
+      {
+        "area": "AF 焦栈/BRAM",
+        "severity": "medium",
+        "problem": "9×128×128×16=2.36 Mb，按 36 Kb/BRAM 是 66–72 块，超过单个 512×256×16 帧区的 64 块；计划同时写“9 级”和“8×128×128 复用一帧”，且 `af_roi` 默认 256×256 与 128×128 焦栈不匹配，FV 会把零边框计入 count/mean²。",
+        "fix": "板级焦栈固定 8 级×128×128（正好 2.097 Mb=64 BRAM36），AF ROI 设 128×128；9 级只用于 Python/仿真；若必须 9 级，明确从第二帧区借 8 块 BRAM 或降分辨率，并在资源表体现。"
+      },
+      {
+        "area": "AE 现有 RTL 限幅",
+        "severity": "medium",
+        "problem": "`py/rtl/ae_ctrl.v` 只在加减前判断 `gain>0x0400`/`gain<0x8000`，加减后不 clamp；例如 0x7000+25%=0x8C00=8.75>8.0，0x0500−25%=0x03C0=0.234<0.25。计划把现状描述为“Q4.12 限幅 0.25–8.0”并让 R1 继承，若不修，闭环在大误差时会越过执行器限幅。",
+        "fix": "在 `ae_ctrl.v` 加减后加饱和（next>0x8000→0x8000；next<0x0400→0x0400），并加定向 testbench（0x7000/0x0500 两个边界）；R1 重写时同样先 clamp 再提交。"
+      },
+      {
+        "area": "AE 统计 mask",
+        "severity": "medium",
+        "problem": "现有统计不是 512×256：`py/rtl/win3x3.v` 只在 x≥1、y≥1 输出，`py/rtl/bram_source.v` 每行还会在 x==W 多发一个重复末列像素；`ae_stats` 直接数 `l_nuc_valid`，实际计数约 512×255=130,560（含重复末列），不是 131,072。计划的多处 golden/指标按 512×256 算，RTL vs 黄金的 <1% 对比会被 mask 差异污染。",
+        "fix": "Stage 0 用 ILA/UART 实测 count，冻结“有效像素 mask”（x=1..W 含重复末列、y=1..H−1）；Python golden 按同一 mask 生成 sum/count/clip；或给统计加干净的 `stat_valid`（排除 x==W 重复）并同时改 golden。两种方案二选一，写进 Stage 0 事实表。"
+      },
+      {
+        "area": "彩色前端/CFA",
+        "severity": "high",
+        "problem": "现有 `OFF_RX=3`（奇数）使右路 CFA 相位相对左路翻转；`py/rtl/bad_pixel_correct.v` 的 3×3 median 跨 R/G/B 相；`stitch_rowbuf.v` 在 Bayer 域羽化；`af_fv` 若直接在 raw Bayer 上做 Tenengrad 会被 CFA 棋盘高频主导。计划只说“补彩色 Bayer 黄金/前端”，没把 BPC/stitch/AF 的 CFA 处理计入工作量；一个全局 `CFA_PHASE` 也不够。",
+        "fix": "一周彩色 demo 只走左路、旁路 BPC 和 stitch（或用偶数 OFF_RX/OFF_RY），AF 用 G 相或 luma proxy；若要做两路彩色，先做 per-lane CFA phase 寄存器 + per-phase BPC + CFA-aware stitch（或 demosaic 后 blend），并把 1–2 天计入 Stage 2，否则 AWB/AF 的彩色结论不成立。"
+      },
+      {
+        "area": "消隐预算",
+        "severity": "medium",
+        "problem": "`FRAME_GAP` 默认 256 clk，但帧末要串行做 256-bin 直方图扫描（256）、百分位（256）、AE log/exp、AWB 4 相比值、AF 归一化（math_shared 8–32 clk/值×10–20 值），合计约 700–1,000 clk；256 clk 不够，会把更新挤到下一帧或丢帧。",
+        "fix": "把 FRAME_GAP 默认改 1,024 clk（50 MHz 下 20.5 µs，占 190 fps 帧周期 <0.4%），或让 AE/AWB/AF 的 math 并行/分帧；在 `frame_ctrl` 加“gap 不足”状态/计数器，仿真覆盖最坏 20 个值。"
+      },
+      {
+        "area": "学习型/MPC/下游指标",
+        "severity": "medium",
+        "problem": "计划把 MPC、RL/CNN、C4/CLCC/C5 作为离线上界，但仓库没有这些模型/权重/训练数据/训练预算；C4/CLCC 需要论文代码与预训练权重，RL 需要仿真环境与训练，MPC 需要 QP 求解器。一周内“跑本地”不现实。另 `metrics`/E2E-1 要“Pd at Pfa=1e-3”和“VO keypoints/RTE/RRE”，但仓库只有拼接 golden，没有检测器/VO 链；没有检测器就无法量化 3A 的下游收益。",
+        "fix": "一周完全不做学习型/MPC 的本地训练；对比表只放文献数字并加“literature, not reproduced”列；MPC 最多做解析一阶模型的 1D 预测，RL/CNN 列入下一阶段；下游指标只做“简单匹配滤波/阈值检测器”的 Pd（10–20 行 Python）或直接删掉，VO 留给有 VO 栈的下一阶段。"
+      },
+      {
+        "area": "L1/L2 指标口径",
+        "severity": "medium",
+        "problem": "AE-3 的“数字增益占比≤20%”“50/60 Hz 曝光量化成功率≥95%”“时间→模拟→数字分配”都是 L2（真实传感器/I2C）指标；无相机 L1 只有数字增益，无法真正改积分时间，50/60 Hz 量化也无法在 L1 验证。把它们和 L1 的收敛/clip 放同一验收表会产生无法通过的项。另 AWB 指标写“收敛≤15 帧、稳态增益 std≤1%”，但 `rtl_notes` 写 IIR α=1/8–1/16、slew 10%/帧；α=1/16 的 τ=16 帧，15 帧不到 1τ，无法收敛到 1%。",
+        "fix": "分两张表：L1 只验收敛/OS/SSE/clip/under/ripple（合成注入 100 Hz 光调制）；L2 另表验分配质量/防闪烁量化/AE_SAT，L1 报告写“数字增益 only，曝光分配 N/A”。AWB 明确收敛定义（如 |g−g*|/g*≤2% 保持 5 帧）；若 α=1/16，目标改 30–50 帧；若坚持 ≤15 帧，α 改 1/4–1/8、slew 15–20%/帧，并在合成光源阶跃上先仿真确认。"
+      },
+      {
+        "area": "CSR/集成",
+        "severity": "medium",
+        "problem": "模块表新增 `csr_file` 900 LUT + UART 桥 300、`telemetry` 400、`mode_bypass` 200，但当前 `board_top.v` 没有 CSR、没有 bypass、UART 只有 TX（XDC 只约束 uart_txd），`chain_top` 也没有逐级 mux；这些不是 LUT 成本，而是重写 board_top/chain_top、加 UART RX 引脚/协议、逐级 bypass 的集成工作量，计划只按 LUT 估。",
+        "fix": "一周不做完整 CSR/UART 命令桥/9 个 preset；用编译期参数 + 现有 14 字节 UART + 1–2 个按键/VIO 跑模式；只在新顶层加最小 `MODE` 寄存器（4–8 个），其余地址留给下一阶段；若坚持 CSR，把集成 1–2 天计入 Stage 2。"
+      },
+      {
+        "area": "相机类型/3A 上板证据",
+        "severity": "medium",
+        "problem": "摄像头模块尚未确认（memory：彩色/红外两分支）；若最终是红外/灰度，AWB 指标 N/A，Stage 2 的两天 AWB RTL/实验就是演示代码，不能承诺真实收益。另计划里 AWB 上板是 stretch（D5 18:00 冻结）、AF 上板是 stretch（D7 12:00 决定）；若两项都砍，一周只有 AE 旧版上板，AWB/AF 只有 xsim，与“3A 都要上板”不一致。",
+        "fix": "D1 前确认相机类型；彩色才启动 Stage 2 AWB，IR 则 AWB 只保留 Python/合成演示，把 D4–D5 让给 AE R1 和 AF FV；报告首页写“相机类型/彩色或 IR”。把 AWB/AF 的 UART 级上板设为必做（不做图像 ΔE00/不做光学 AF）：AWB 上板输出 g_R/g_B/四相均值/state，AF 上板用 8×128×128 焦栈输出 FV/idx/state，各 0.5 天；图像级/光学级留 stretch。"
+      }
+    ],
+    "overall": "方案的方法学、数据/指标设计和诚实边界明显好于一般方案：基准、R1/R2/R3、TAP、整数契约、L1/L2 分级都写得清楚，2025 AE benchmark、Gehler-Shi/SoG 等引用也基本对得上。但作为“一周、无相机、XC7A200T、现有 RTL”的工程，它不可执行：自估 10–14 人·日、两套冲突日程、AWB SoG 逐像素 pow 预算错误、公开数据/实验矩阵过载、AWB 板级无图像输出通路，且一周内把 AE 升级推到第二周。建议砍成 5–6 人·日的垂直切片：AE R1 RTL + AWB GW 统计/增益 + AF Tenengrad FV，50 MHz，合成 + Gehler-Shi 小子集，三项 UART 级上板；SoG/直方图 PI/分区/16 路/学习型/MPC/焦栈上板全部后移。现有 RTL 关键事实已核对：board_chain 50 MHz WNS +6.525 ns、3606 LUT/6 DSP/128 BRAM35.07%；chain_synth 100 MHz WNS +0.009 ns；统计仅左路、clip_cnt 未接、无 CSR/AWB/AF；这些与计划 Stage 0 事实表一致，可作为裁剪后的基线。"
+  },
+  "cons": {
+    "issues": [
+      {
+        "area": "一周交付边界（AE 上板 vs AWB/AF RTL）",
+        "severity": "high",
+        "problem": "《一周实验设计》§0/§7 把“AE 闭环可上板：6× 亮度阶跃、饱和、噪声三场景，UART CSV + ILA 曲线”列为三条底线之一，§14.2/§14.6 又明确“AWB/AF 本周不进 RTL，只交 Python 证明或方案”。方案 plan.schedule/plan.honesty 却把 AE 阶跃/高光/噪声上板推迟到第二周 Stage 4，把 AWB RTL xsim（Stage 2）和 AF RTL xsim（Stage 3）放进第一周；honesty 只说“一周只能交付 Stage 0+1+2/3 xsim”，没有说明它替换了文档的 AE 上板承诺。",
+        "fix": "加一张“文档承诺 → 方案阶段”对照表；若要按用户新要求把 AWB/AF 提前到 RTL，必须显式声明 supersedes《一周实验设计》§0/§7 的底线与 §14.2/§14.6 的边界，并同步修订文档；否则应把 AE 6× 阶跃/饱和/噪声上板保留在 D4–D5，AWB/AF RTL 放第二周。"
+      },
+      {
+        "area": "排期与工作量",
+        "severity": "high",
+        "problem": "同一 JSON 内有至少五套互斥排期/工作量：exp.recommendation（D0–D1 协议/数据/黄金，D2 R1，D3 R2，D4 上板，D5 数据集，D6–D7 报告）、exp.procedure（D0–D1 前置，D2 AE，D3 AWB，D4 AF，D5 阵列+L1，D6–D7 报告）、awb.rtl_notes P0–P4（1–2+2–3+1–2+2–3 天，合计 6–10 人·日）与 af.rtl_notes（D1–D7 共 7 天）、plan.stages（Stage 0 D1；Stage 1 D2–D3；Stage 2 D4–D5；Stage 3 D6–D7；Stage 4/5 第二周）。组件估算合计约 20–25 人·日，plan.stages 总计写 10–14 人·日；Stage 1 只有 2–3 天却包含 AE/AWB/AF 三套黄金、公开集下载和 bake-off。",
+        "fix": "以 plan.stages 为唯一主计划；删掉或改写各组件里的“一周 D1–D7 / P0–P4”独立排期，改为引用 Stage 编号与依赖；重新核对工作量，AWB P0–P4 与 AF D1–D7 不能同时压进 D2–D7；把 Stage 1 拆成“合成黄金（保证）”与“公开集（可选）”两条线。"
+      },
+      {
+        "area": "AE 目标与亮度域",
+        "severity": "high",
+        "problem": "方案 honesty 写“AE 目标 0x7333=0.45 FS 与文档 20–35% FS 建议不一致”，但五份文档中不存在“20–35% FS”（已逐份检索 HTML）：《3A 零基础》§2.1 只给 8 bit 118/255、约 18% 反射率；《一周实验设计》§5.4 只给 AE_TARGET=0.45 FS 与实测基线 mean≈0.30 FS。并且 118/255≈46% 是 sRGB/gamma 域码值，0.45 FS 在 16-bit 线性链上是 45% 线性反射率，不是 18% 中灰；文档与方案都没有说明目标所在域。",
+        "fix": "删除“20–35% FS”或给出真实出处；明确 AE 目标的域（线性 U16 FS vs gamma/8-bit 码值）：若按 18% 线性反射率应约 0x2E14，若坚持 0x7333 则说明它是场景相关目标（测试图 mean≈0.30 FS 需提亮），不要称其为 18% 中灰；Stage 1 的 0.30/0.35/0.45 扫描需记录对应域与场景。"
+      },
+      {
+        "area": "TAP 与流水线顺序",
+        "severity": "high",
+        "problem": "《3A 零基础》§5.4 的数据面是 [坏点]→[NUC]→[渐晕]→[3A 统计]→[3A 增益应用]→[几何/拼接]（统计/增益在渐晕后）；《一周实验设计》§2.4/§3.2/§5.1 与方案 rtl.integration 是 [坏点]→[列NUC]→[TAP1 统计]→[AWB 增益]→[渐晕]→[几何]（统计/增益在渐晕前）。方案一边说 TAP1“冻结为唯一定义，不再沿用其它文档的 TAP1 口径”，一边在 af.rtl_notes/af.recommendation 建议 FV 取“DPC/NUC/渐晕后”并称“与 3A 主统计同一 TAP”，而 AE/AWB 的 TAP1 在渐晕前，自相矛盾；awb.rtl_notes 还引用《3A 零基础》§5.4 支持 TAP1 渐晕前，属于误引。",
+        "fix": "先裁决并写死一张数据面顺序表（含渐晕与增益作用点），说明沿用《一周实验设计》TAP1 还是《3A 零基础》§5.4，并更新另一份文档或加“本项目采用前者”注记；AF 若取渐晕后，必须明确它不是“与 AE/AWB 同一 TAP”，给出理由与对照实验；删除或更正 §5.4 的误引与“不再沿用其它文档”的表述。"
+      },
+      {
+        "area": "AWB 数据集格式（Gehler-Shi）",
+        "severity": "high",
+        "problem": "awb.datasets/recommendation 把 Gehler-Shi 称为“线性 RAW 基准”“可直接做 Bayer 四相统计，是 RTL 方法对比的首选公开集”“Gehler-Shi（RAW 角误差主榜）”。SFU 的 Shi-Gehler 重处理版实际是 12-bit PNG、gamma=1 的半分辨率线性相机 RGB：raw RGGB 保留、两个绿通道已平均、未做去马赛克（process_568.m 需减黑电平，5D=129/1D=0）。它不是 Bayer RAW，无法直接做 R/Gr/Gb/B 四相统计，也无法计算方案里的 Gr/Gb imbalance；把它当 Bayer 违背方案自己定的“不能把非 RAW 当传感器响应”原则。",
+        "fix": "把 Gehler-Shi 重新归类为“线性 RGB（半分辨率，非 Bayer）”，只用于 Python 算法级角误差/ΔE00；RTL 四相统计/增益与 Gr/Gb 诊断只能用合成 Bayer（或自行 mosaic 并注明是合成 CFA，不代表真实传感器）。删除“RAW”“可直接做 Bayer 四相”“RTL 方法对比首选集”的表述，并把 process_568.m/黑电平写入预处理清单。"
+      },
+      {
+        "area": "AE 验收阈值跨文档冲突",
+        "severity": "medium",
+        "problem": "《3A 零基础》§2.6/§7.4 的 AE 指标是收敛 ≤10 帧、稳态 <5%、死区 ±3%、限速 ±20%；《一周实验设计》§3.4 是收敛 ≤15 帧（stretch ≤10）、稳态 ±2%、死区 2%、斜率 25%。方案 exp.metrics 采用 ≤15/±2%/25%/2%，Stage 4 acceptance 却写“R2 xsim 达到 ≤10 帧收敛”，而 exp 的 stretch 才是 ≤10；同一方案内目标与验收不一致，且没有说明为何不采用《3A 零基础》的 ≤10/<5%。另外《一周实验设计》§3.4 写 log 域 P 控制律，§14.2 与实际 RTL 却是 4 拍步进 FSM，方案 Stage 0 也记录为步进。",
+        "fix": "指定一份验收基准（建议《一周实验设计》§3.4），把 3A 教学篇的 ≤10/<5% 标为“教学建议/更严目标”或同步修订；plan 统一写“target ≤15、stretch ≤10”，Stage 4 acceptance 不要单独写 ≤10；明确 week doc §3.4 的 log P 与本周期实际 step FSM 的关系。"
+      },
+      {
+        "area": "资源预算与分母",
+        "severity": "medium",
+        "problem": "《3A 零基础》§6.4 给 3A 的量级是 <2–3% LUT/FF、1–2 BRAM、2–4 DSP，§7.4 验收是 <5% LUT、≤2 BRAM；方案 rtl.resource_totals 估算 3A 增量 ≈9.6k LUT（7.1% of 134.6k）、14 DSP、2 BRAM36，已超过 5%；exp.metrics 的合计上限“≤8k LUT/24 DSP/4 BRAM36”（8k/134.6k≈5.9%）也超过 5%，且分项上限 AE 1.3k + AWB 5k + AF 2k = 8.3k 已大于 8k。awb.rtl_notes 又把 8k 写成“3.7% of 215k”（用 LC 而非 LUT 作分母），与 rtl 的 134.6k 口径不一致。",
+        "fix": "统一用 134.6k LUT 作分母重算所有百分比；明确“3A 全功能”与“单模块”两个资源上限，分项之和不得超过合计；若保留 3A 教学篇的 <5%，需把 AWB 5k/CCM 9 DSP 等砍到预算内或明确修订该文档；把 215k LC 与 134.6k LUT 分开标注。"
+      },
+      {
+        "area": "BRAM/分辨率基线",
+        "severity": "medium",
+        "problem": "《一周实验设计》标题/§0/§1/§2/§4.1/§9 写“2 路 512×512×16@30”，§4.5/§5.6/§10 的 BRAM 预算是 2×512²=228/365≈62.5%，降级线 >85%；但 §6.3 实测 board_chain 是 128/365=35.1%（2×512×256），§4.7/§13.2 又写 512×256。方案 Stage 0 按 2×512×256/35.07%，rtl 冻结 512² 双帧 256/70.1%，并把 80% 称“验收线”，而 M14 仍引用“2 帧回放占 62.5%”。同一“当前/512²”基线有 62.5%、70.1%、35.07% 三个数，阈值有 80%/85% 两个。",
+        "fix": "以 Vivado util.rpt 实测口径冻结一张表：当前 2×512×256=128/365（35.07%）、512² 单帧=128、双帧=256（70.1%）；文档中把 228/62.5% 标为“理论打包值/不用于本计划”或直接修正；统一降级阈值（建议沿用 85%，或明确改 80% 并同步修订 §4.5/§7/§10）；修正 M14 的 62.5%。"
+      },
+      {
+        "area": "帧率/时序基线",
+        "severity": "medium",
+        "problem": "《一周实验设计》§5.4 要求“确认 FRAME_ID 每 33.3 ms +1”，方案也以 30 fps 换算 33.3/66.7 ms，并写 FRAME_GAP 256 clk（100 MHz 下 2.56 µs，“30 fps 下”）。但当前 board_top 是 50 MHz、bram_source 自由连续回放（每行 513 clk、255 行≈131k clk≈2.6 ms/帧；输出行 960 列时约 5 ms/帧），chain_top 没有整帧 gap，并没有 30 fps 的整帧节拍；FRAME_GAP 256 clk 也远小于 33.3 ms。按此实测，AE 的“≤15 帧=0.5 s”和 UART 每帧一包（115200、扩展包约 40 B≈3.5 ms）都不成立。",
+        "fix": "Stage 0 先测实际 FRAME_ID 周期并写入事实表；若需要 30 fps，加入整帧 pacing（按 33.3 ms 计数）或明确 L1 回放是“快于 30 fps 的算法节拍”，所有 ms 换算只在 30 fps 目标下标注；UART 每帧一包需加 divider 或在高速回放时降采样。"
+      },
+      {
+        "area": "数据集可获得性",
+        "severity": "medium",
+        "problem": "方案承认 NUS-8 原域名 2026-12 DNS 不可达（实测确实 NXDOMAIN）、Cube+ 可能 403、Gehler-Shi GB 级、HDR+ curated 37 GiB、FiveK 50 GB、BorealHDR 3.5 TB；但 AWB-1/AWB-2 的跨相机验收、ARRAY-2 的“NUS-8（8 相机同场景）”与“≥2/3 数据集”最小效应仍以 NUS-8 为主，Stage 1 只有 2–3 天却包含多套 GB 级数据下载/预处理。合成集虽被声明为“唯一一周保证路径”，但验收/选择规则没有完全改成以合成为主。",
+        "fix": "把合成 Bayer/合成跨相机设为 P0 硬门槛，NUS-8 降为 P1 可选并给出已验证镜像或明确“无镜像则 N/A”；把“≥2/3 数据集”改为“在可用数据集集合上”并预先写死；Stage 1 的公开集只做下载尝试+manifest，不占 bake-off 关键路径；ARRAY-2 的接缝 Δu′v′ 只能来自合成 2/16 路，NUS-8 只报全局白点一致性。"
+      },
+      {
+        "area": "数据域口径（FiveK）",
+        "severity": "medium",
+        "problem": "exp.datasets 正确写明 FiveK 是 5,000 RAW/DNG + TIFF16 专家修图，但 rtl_notes 与 risks 又写“SICE 与 FiveK 是 8-bit LDR，需 CRF 反演”“不能把 tone-mapping 当传感器响应”。FiveK 的输入是 RAW/DNG（12/14-bit 线性），把它归为 8-bit LDR 与方案自己的数据集表矛盾，也会导致错误的 CRF 反演/噪声建模。",
+        "fix": "把 FiveK 改为“RAW/DNG 输入（线性）+ TIFF16 输出”，只在用专家修图 TIFF 做感知 ΔE00 时按 sRGB/gamma 处理；CRF 反演只用于 SICE 等 8-bit LDR 集；risks 中分开写 SICE（8-bit）与 FiveK（RAW）。"
+      },
+      {
+        "area": "AWB/AF 范围与三份文档",
+        "severity": "medium",
+        "problem": "三份文档对 AWB/AF 的本周优先级不一致：《3A 零基础》§7.3 把 AWB 无相机分支列为“必做”、AF 的 FPGA 评价函数为“可选”；《一周实验设计》§3.5 说 AF 交“FV 的 RTL+仿真”，但 §14.2/§14.6 又说“AWB/AF 本周不进 RTL，只交 Python/方案”；方案则把 AWB RTL（Stage 2）与 AF RTL（Stage 3）都作为一周必交 xsim。方案没有说明采用哪份文档的口径，也没有把 AF 是否在范围内（《3A 零基础》§4.4/§7.5② 要问老师）作为 Stage 3 的 go/no-go。",
+        "fix": "在 plan 开头加“文档优先级/口径裁决”表：AWB/AF 本周做到 RTL xsim 还是 Python，引用哪一节；若按用户要求升级为 RTL，明确修订《一周实验设计》§14.2/§14.6 并保留 AF 上板最先砍；Stage 3 增加“老师确认 AF 在范围内”的 gate（对应 §7.5②/§4.4），并把《3A 零基础》§7.5③（3A 位置）与《一周实验设计》§11.2④ 纳入确认清单。"
+      },
+      {
+        "area": "文档与仓库一致性（AWB 资产）",
+        "severity": "medium",
+        "problem": "《一周实验设计》§14.2 的“实现状态”写 AWB 有“Python 黄金模型”，§3.5 也把 AWB 的 Bayer 四相统计/ΔE00 写成已有实现口径；但仓库 py/golden 与 py/rtl 中没有 AWB/ΔE00/Bayer/color 代码（C01–C10 全灰度），方案 awb.rtl_notes 也明确“代码中未发现 AWB/ΔE00 实现”。文档声称的 AWB 资产不存在，会误导排期（Stage 1/2 实际要先补彩色黄金与前端）。",
+        "fix": "修订《一周实验设计》§14.2/§3.5：AWB 目前只有方案，无 Python/RTL 实现；把“补彩色 Bayer 黄金模型与 C11+ 场景”写成 Stage 1 的 P0 任务，并在 plan.dependencies 中保留“彩色黄金不通过则 Stage 2 不启动”。"
+      },
+      {
+        "area": "砍功能顺序",
+        "severity": "high",
+        "problem": "af.rtl_notes 说“AF 上板在 cut_order 中仍最先砍”（与《一周实验设计》§8 的砍功能顺序一致：AF 上板→Python+RTL 仿真），但 exp.fallbacks 的“资源/时序超限”砍序是 CCM→tile AWB→GE→直方图→16 路→AF 上板，把 AF 上板放在最后砍；plan.schedule 的硬砍线又说 AWB xsim 未绿时“D6–D7 保 AF 仿真”，等于 AWB 先砍、AF 后砍。三处砍序互相矛盾，且与文档的“AF 最先砍”不一致。",
+        "fix": "统一一张 cut_order 表，按《一周实验设计》§8 的顺序（AF 上板最先，AWB 上板其次，AE 底线保留），或明确说明本次用户要求改变了优先级；删除 exp.fallbacks 中相反的砍序，plan.schedule 与 af/awb 章节引用同一张表。"
+      },
+      {
+        "area": "L1/L2 证据分级",
+        "severity": "medium",
+        "problem": "文档的 L1/L2 只定义“BRAM 回放+数字增益”和“真实传感器 I2C 单路闭环”；方案的评测还大量使用公开数据集离线 Python（Gehler-Shi/Cube+ 等）和 BorealHDR/TFR24“真实数据+模拟曝光”、HDR+ RAW burst，这些既不是 L1 也不是 L2，但 exp 只写“L1/L2 分表”，没有给它们第三个标签；E2E 指标又混入 VO 的 keypoint/RTE/RRE，而本项目系列文档的下游是 CFAR Pd/Pfa/跟踪，不是 VO。",
+        "fix": "增加第三类证据标签（如 L0 离线数据集/仿真、L1 BRAM 回放、L2 真实传感器），所有表按 L0/L1/L2 标注；公开数据集结果标 L0，BorealHDR emulator 标 L0/数据+模拟曝光并注明；E2E 主指标用本项目的 CFAR Pd/Pfa/跟踪连续性，VO 指标只作 BorealHDR 基准补充。"
+      },
+      {
+        "area": "AWB 术语细节",
+        "severity": "low",
+        "problem": "两处 AWB 术语口径不一致：方案 Stage 2 验收写“6 中性块 ΔE00”，而《一周实验设计》§3.5/§7 是“8 区灰卡”；《3A 零基础》§6.1 说 AWB 用“3 个累加器（R/G/B）”，week doc/方案用 R/Gr/Gb/B 四相。",
+        "fix": "统一为 8 区灰卡（或说明测试图只有 6 块并修订文档）；把 3A 教学篇 §6.1 的“3 个累加器”改为四相，或注明 3 累加器是省略 Gr/Gb 的简化实现。"
+      },
+      {
+        "area": "实验配置/数值细节",
+        "severity": "low",
+        "problem": "三处实验配置/数值不一致：①《一周实验设计》§3.5 的 AF 验收写“9 级高斯模糊序列，单峰”，但 design/wf2/exp3a.json 是 σ=0,1,...,10 的单向序列（峰值在 σ0 端点），方案已指出它不能验证单峰/过峰，文档未改；② 方案 M4 写“2 拍/像素，100 MHz、15.7 Mpx/s 余量 6.4×”，2 拍/像素时 100 MHz 只有 50 Mpx/s，余量约 3.2×（6.4× 是 1 拍/像素的数）；③ exp.matrix AE-0 写“12 条筛查序列（7 场景族×2 亮度级）”，7×2=14。",
+        "fix": "把 §3.5 的 AF 序列改为双侧焦栈（或删除“单峰”承诺）；修正 M4 的 6.4×→3.2×，并把全尺寸“4 px/clk”改为约 8.4 px/clk（2 拍/像素）；把 12 条改为 14 条或把场景族改为 6。"
+      }
+    ],
+    "overall": "总体：方案的方法调研、L1/L2 诚实标注、数据集许可、当前 RTL 事实（仅左路统计、clip_cnt 未接、128/365 BRAM、100 MHz WNS +0.009 ns）和多数文献引用是可靠的；主要风险是“口径未收口”。一周交付与《一周实验设计》§0/§7/§14.2 的三条底线冲突，JSON 内有五套互斥排期；TAP1/渐晕/增益作用点在《3A 零基础》§5.4 与 week doc/方案之间冲突，AF 取点又自相矛盾；AE 目标误引“20–35% FS”且未区分线性/伽马域；Gehler-Shi 被当成 Bayer RAW；验收阈值、资源预算、BRAM/帧率基线也各说各话。建议先产出一张“口径裁决表”（每项一个权威文档与数字），再据此改写 plan、week doc 与 3A 教学篇；否则实验跑得再多，报告里的数字仍无法互相对上。"
+  }
+}

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02 · 3A 数据集｜复合阵列相机文档</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/docs.css">
+</head><body>
+<nav class="docnav"><div class="docnav-in"><a class="brand" href="index.html"><i></i>复合阵列相机 · 文档</a><nav><a class="" href="index.html">总览</a><a class="" href="01_system_chain.html">01 链路与预算</a><a class="active" href="02_3a_datasets.html">02 3A 数据集</a><a class="" href="03_3a_results.html">03 3A 结果</a><a class="" href="04_board_chain.html">04 达芬奇 Pro</a><a class="" href="05_correction_stitching.html">05 矫正与拼接</a><a href="06_target_tracking.html">06 微弱目标追踪</a><a href="07_downstream_p1.html">07 下游 P1</a><a class="" href="08_two_lane_chain.html">08 2 路链路</a></nav></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.2 6l1.4-2h4.8L15.8 6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8V5h4M17 16v3h-4"/><circle cx="7" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="17" cy="12" r=".9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M7.5 6.5h.01M7.5 17.5h.01M11 6.5h4M11 17.5h4"/></symbol>
+    <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><path d="M21 10h1M21 14h1M3 10H2M3 14H2"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6.5 9h.01M17.5 15h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9.2v4.2M12 16.6h.01"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 7h10M4 17h10M14 4l4 3-4 3M14 14l4 3-4 3"/><path d="M4 12h6"/></symbol>
+  </defs>
+</svg>
+<div class="doc-hero"><div class="badge"><i></i>02 / 3A DATASETS · 2026-12</div><h1>3A 数据集：<br>公开集与合成压力测试</h1><p class="lede">Gehler-Shi 568、Cube+ 200、NUS-8 64、Real-MFF 30/710、HCI 4D 3/3；再加上项目自有的 Bayer/曝光/焦栈合成集。数据域和限制比“数量”更重要。</p></div>
+<div class="doc-kpis"><div class="doc-kpi"><b class="num">568</b><span>Gehler-Shi</span></div><div class="doc-kpi"><b class="num">200</b><span>Cube+</span></div><div class="doc-kpi"><b class="num">64/1736</b><span>NUS-8</span></div><div class="doc-kpi"><b class="num">30/710</b><span>Real-MFF</span></div><div class="doc-kpi"><b class="num">3/3</b><span>HCI 场景</span></div></div>
+<main>
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>数据集清单</h2></div><p>所有数字都来自这些本机文件；数据集本体在 datasets/raw/，manifest 与 SHA256 在各目录，不提交仓库、不再分发。</p></div><div class="table-wrap"><table style="min-width:900px"><thead><tr><th>数据集</th><th>本机数量</th><th>用途</th><th>关键口径</th><th>状态</th></tr></thead><tbody><tr><td>Gehler-Shi</td><td>568 / 568</td><td>AWB 角误差主榜</td><td>1D 黑 0、5D 黑 129；12-bit 线性相机 RGB PNG（非 Bayer）</td><td>已入库</td></tr><tr><td>Cube+</td><td>200 / 1707</td><td>单色/暖色 AWB</td><td>黑 2048、SpyderCube mask、16-bit</td><td>已入库</td></tr><tr><td>NUS-8</td><td>64 / 1736</td><td>跨相机 AWB</td><td>8 相机 ×8；GCC 预处理；AWB only</td><td>已入库</td></tr><tr><td>Real-MFF</td><td>30 / 710 sets</td><td>AF FV 方向复核</td><td>imageA/B/Fusion；625×433 8-bit；无连续焦位</td><td>已入库</td></tr><tr><td>HCI 4D</td><td>3/3 场景（243 视角）</td><td>AF 重聚焦 sanity</td><td>9×9×512² sRGB；gt_disp；三次重聚焦</td><td>已入库</td></tr><tr><td>合成 C11–C13</td><td>项目自有</td><td>AWB Bayer / AE 阶跃 / AF 9 级焦栈</td><td>固定 seed；Bayer 四相、数字增益、双侧模糊</td><td>本轮生成</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>三个问题，各用哪套数据</h2></div><p>3A 不是一套数据打天下：AWB 要真实光源/色卡，AF 要焦栈/全焦参考，AE 要有曝光阶梯。</p></div><div class="doc-grid"><div class="doc-card"><div class="num">AWB</div><span class="ico ico-orange"><svg><use href="#i-lens"/></svg></span><h3>Gehler + Cube+ + NUS-8</h3><p>真实光源/色卡/跨相机；Gehler 是线性相机 RGB，不是 Bayer RAW。</p><div class="tags"><span class="doc-tag">568</span><span class="doc-tag">200</span><span class="doc-tag">64</span></div></div><div class="doc-card"><div class="num">AF</div><span class="ico ico-blue"><svg><use href="#i-camera"/></svg></span><h3>合成 9 级焦栈 + Real-MFF + HCI</h3><p>合成焦栈做算子/搜索选型；Real-MFF 做全焦参考一致性；HCI 只做重聚焦公式 sanity。</p><div class="tags"><span class="doc-tag">9 级</span><span class="doc-tag">30/710</span><span class="doc-tag">3/3</span></div></div><div class="doc-card"><div class="num">AE</div><span class="ico ico-aqua"><svg><use href="#i-clock"/></svg></span><h3>合成曝光序列（4× 阶跃）</h3><p>数字增益 L1；SICE/Kalantari/HDR+/FiveK 因体量/许可/格式 deferred，不拿文献数字冒充。</p><div class="tags"><span class="doc-tag">4×</span><span class="doc-tag">M1</span><span class="doc-tag">R1</span></div></div></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>数据域：不要混着引用</h2></div><p>同一张图在不同数据域里含义不同；报告里每个表都必须标 L0/L1/L2。</p></div><div class="table-wrap"><table style="min-width:760px"><thead><tr><th>层级</th><th>含义</th><th>本机使用</th><th>边界</th></tr></thead><tbody><tr><td>L0</td><td>离线数据集 / 仿真</td><td>AWB/AE/AF 主表；Gehler 线性相机 RGB</td><td>无传感器、无镜头</td></tr><tr><td>L1</td><td>BRAM 回放 / 数字增益</td><td>A3 top、AE 闭环、UART 遥测</td><td>无真实曝光/镜头</td></tr><tr><td>L2</td><td>真实传感器 / 镜头</td><td>未做；需要相机、马达、I2C</td><td>本轮边界</td></tr></tbody></table></div><div class="callout"><p><strong>Gehler-Shi 的域：</strong>SFU 版是 12-bit、gamma=1 的半分辨率线性相机 RGB PNG（两个绿通道已平均、未去马赛克），<b>不是 Bayer RAW</b>；Bayer 四相/CFA 相位/Gr/Gb 只用合成数据，明确标注“合成 CFA”。</p></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>获取、许可与限制</h2></div><p>这些限制决定了 3A 结论能写到什么程度，不能写成真实相机 AWB/AF。</p></div><div class="doc-grid"><div class="doc-card"><div class="num">限制</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>纯单色无参考 AWB</h3><p>没有白参考/灰世界假设失效时，所有方法约 49°，物理不可解；报告要写失败模式。</p><div class="tags"><span class="doc-tag">49°</span><span class="doc-tag">失败模式</span></div></div><div class="doc-card"><div class="num">限制</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>Real-MFF 没有连续焦位</h3><p>只有 imageA/B/Fusion，能验证 FV 方向，不能做 9 级峰值/搜索。</p><div class="tags"><span class="doc-tag">8-bit</span><span class="doc-tag">FV 方向</span></div></div><div class="doc-card"><div class="num">限制</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>HCI ROI 曲线很平</h3><p>峰值/邻点约 1.00，只能验证重聚焦公式/符号/插值，不能做 AF 算子选型。</p><div class="tags"><span class="doc-tag">sanity</span><span class="doc-tag">非选型</span></div></div></div><div class="callout"><p><strong>Deferred，不是已跑：</strong>SICE（4.16 GB RAR5、8-bit JPEG、许可不明）、Kalantari（603 MB、约 151 KB/s）、HDR+（37 GiB、非天然 AE ladder）、FiveK（50 GiB 单曝光 DNG）。这些不阻塞合成优先的 3A 选型。</p></div></section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>逐数据集详解：文件里到底有什么</h2></div><p>数据集不是“一堆图片”。每个集有明确的位深、黑电平、饱和、mask、GT 行序和许可；这些决定了它只能回答哪类 3A 问题。下面按本机实际文件写。</p></div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>Gehler-Shi 568：AWB 公开主榜</h3>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>本机内容 / 口径</th></tr></thead><tbody>
+    <tr><td>路径</td><td><code>datasets/raw/gehler_shi/png</code>；降采样缓存 <code>cache4/</code>；清单 <code>manifest.json</code>、<code>gehler_manifest.json</code></td></tr>
+    <tr><td>数量</td><td>568 张 = Canon 1D 86 + Canon 5D 482；GT 行 0–85 对应 1D，86–567 对应 5D</td></tr>
+    <tr><td>图像</td><td>2041×1359、12-bit、gamma=1 的<b>线性相机 RGB</b> PNG；两个绿通道已平均、未去马赛克；<b>不是 Bayer RAW</b></td></tr>
+    <tr><td>黑/白电平</td><td>1D 黑 0；5D 黑 129；白 4095。GT 已做黑减/gamma=1，不要对 GT 再减黑或再 gamma</td></tr>
+    <tr><td>GT</td><td><code>real_illum_568..mat</code>，568×3 相机 RGB 光源；按文件名排序与行号绑定，manifest 有过零残差校验</td></tr>
+    <tr><td>许可</td><td>学术引用；不 redistribution；raw data 不提交仓库、不再分发</td></tr>
+    <tr><td>怎么用</td><td><code>load_gehler(limit, step, downsample=2/4, camera=...)</code>：<code>(raw-black)/(4095-black)</code> 线性化；mask 去掉 &lt;0.002 和 ≥0.98 的像素；GT 归一化到 G=1；经典法报全量 median/mean/tri-mean/P95</td></tr>
+    <tr><td>能回答</td><td>AWB 角误差、ΔE00、不同光源/相机下的排序；公开集主榜</td></tr>
+    <tr><td>不能回答</td><td>Bayer 四相/CFA 相位、Gr/Gb；AE 曝光阶梯；AF 焦栈/搜索；真实传感器噪声</td></tr>
+  </tbody></table></div>
+  <p class="note">命令：<code>uv run python -m a3bench awb-gehler --limit 50 --downsample 4</code>；全量约 568 张，建议先用 limit 做 smoke。</p>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>Cube+ 200：单色/暖色 AWB</h3>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>本机内容 / 口径</th></tr></thead><tbody>
+    <tr><td>路径 / 数量</td><td><code>datasets/raw/cube_plus</code>；<code>PNG_1_200.zip</code> 解出 200 张（原集 1,707 张的子集）；GT <code>cube+_gt.txt</code> 1,707 行</td></tr>
+    <tr><td>图像</td><td>2601×1732、16-bit RGB PNG；黑 2048；饱和 = 每图 <code>max(raw)-2</code>（逐图，不是固定白点）</td></tr>
+    <tr><td>GT / mask</td><td>单位 RGB 光源；<code>i.PNG</code> 对应 GT 第 <code>i-1</code> 行；画面右下角的 SpyderCube 区域从 valid 中排除（loader 排除下 40%、右 22% 的区域）</td></tr>
+    <tr><td>许可</td><td>研究用途；FER 页面；不 redistribution</td></tr>
+    <tr><td>怎么用</td><td><code>load_cube_plus(limit, step, downsample=4)</code>：<code>(raw-2048)/(sat-2048)</code>；mask 去掉 &lt;0.002 和 ≥0.995；不要套 Gehler 的黑电平/白点</td></tr>
+    <tr><td>能回答</td><td>单色/暖色/低色温场景的 AWB；色卡/白块区域的影响</td></tr>
+    <tr><td>不能回答</td><td>Bayer RAW；AE/AF；跨相机泛化（它只有一类相机/场景）</td></tr>
+  </tbody></table></div>
+  <p class="note">命令：<code>uv run python -m a3bench awb-cube --limit 50 --downsample 4</code>。</p>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>NUS-8 64：跨相机 AWB</h3>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>本机内容 / 口径</th></tr></thead><tbody>
+    <tr><td>路径 / 数量</td><td><code>datasets/raw/nus8</code>；8 相机 × 8 张 = 64 张；元数据 <code>all_cameras_meta.json</code>，含每张的 <code>illuminant</code> / mask 文件名</td></tr>
+    <tr><td>图像</td><td>GCC 预处理后的 16-bit RGB；已经暗减/按最大值归一化；<b>不要再减 metadata darkness</b></td></tr>
+    <tr><td>GT / mask</td><td>单位 RGB 光源；<code>mask/</code> 下有每张的有效区 mask；loader 会按 downsample 对齐 mask</td></tr>
+    <tr><td>许可</td><td>研究用途；引用 Cheng et al. 2014 + GCC；不 redistribution</td></tr>
+    <tr><td>怎么用</td><td><code>load_nus8(per_camera=8, downsample=4)</code>；按相机分组，做 per-camera 表或 leave-one-camera-out（LOCO）；<b>不要和 Gehler/Cube 的数字混在一张表</b></td></tr>
+    <tr><td>能回答</td><td>跨相机泛化、相机色彩响应差异；AWB only</td></tr>
+    <tr><td>不能回答</td><td>Bayer RAW；AE/AF；不能用它训练再在 Gehler 上报同一张表</td></tr>
+  </tbody></table></div>
+  <p class="note">命令：<code>uv run python -m a3bench awb-nus8</code>。</p>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>Real-MFF 30/710：AF FV 方向复核</h3>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>本机内容 / 口径</th></tr></thead><tbody>
+    <tr><td>路径 / 数量</td><td><code>datasets/raw/real_mff/extract/RealMFF/{imageA,imageB,Fusion}</code>；710 套中按全局排序均匀取 30 套</td></tr>
+    <tr><td>图像</td><td>625×433、8-bit RGB；<code>imageA</code>/<code>imageB</code> 是两个不同焦面的源图，<code>Fusion</code> 是全焦参考</td></tr>
+    <tr><td>GT</td><td>只有“全焦参考”，<b>没有连续焦位/真实对焦距离</b>；不能造 9 级 FV 曲线</td></tr>
+    <tr><td>许可</td><td>MIT repository；研究用途；不 redistribution</td></tr>
+    <tr><td>怎么用</td><td>比较 <code>Fusion</code> vs <code>max(source A,B)</code> 的全局 FV 和 32×32 block 胜率；用来验证“全焦参考的 FV 方向是否更高”，不是 AF 峰值/搜索</td></tr>
+    <tr><td>能回答</td><td>FV 算子方向一致性、全焦参考 sanity；Laplacian 的 block 胜率 0.81 &gt; Tenengrad 0.70（见 03 页）</td></tr>
+    <tr><td>不能回答</td><td>9 级焦栈峰值、3+2/5+2 搜索、真实马达/镜头</td></tr>
+  </tbody></table></div>
+  <p class="note">命令：<code>uv run python -m a3bench af-realmff</code>。</p>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>HCI 4D 3/3：重聚焦公式 sanity</h3>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>本机内容 / 口径</th></tr></thead><tbody>
+    <tr><td>路径 / 场景</td><td><code>datasets/raw/hci4d/{stripes,backgammon,dots}</code>；每场景 81 个视角（9×9，<code>input_Cam000..080.png</code>）</td></tr>
+    <tr><td>图像 / GT</td><td>512×512×3、8-bit sRGB；<code>gt_disp_lowres.pfm</code> 是低分辨率视差 GT</td></tr>
+    <tr><td>许可</td><td>CC BY-NC-SA 4.0；仅非商业研究</td></tr>
+    <tr><td>怎么用</td><td><code>load_hci_views(name, downsample=2)</code>；<code>hci_refocus</code> 用 cubic shift-and-sum（order=3，sign=-1，downsample=2）；每场景取 4 个低色散 64×64 ROI，在 GT 视差 ±0.2 内扫 9 个平面</td></tr>
+    <tr><td>能回答</td><td>重聚焦公式/符号/插值是否正确；曲线是否单峰（三场景单峰率 1.00）</td></tr>
+    <tr><td>不能回答</td><td>峰值/邻点几乎 1.00，曲线很平；<b>不能用于 AF 算子选型</b>，只能 sanity</td></tr>
+  </tbody></table></div>
+  <p class="note">命令：<code>uv run python -m a3bench af-hci</code>；许可 CC BY-NC-SA 4.0，仅非商业研究。</p>
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <h3>合成 C11–C13：方法选型与 RTL 对拍</h3>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>集</th><th>内容</th><th>输入变量</th><th>用途 / 边界</th></tr></thead><tbody>
+    <tr><td>C11 AWB</td><td>合成 Bayer 四相（RGGB）、固定 seed、已知光源</td><td>光源色温/颜色、CFA 相位、噪声、饱和</td><td>AWB Bayer 四相统计、SoG/GW/WP 对拍；不是真实传感器 RAW</td></tr>
+    <tr><td>C12 AE</td><td>场景 radiance + 曝光 profile（step/ramp/flicker/cut）</td><td>场景类型、4× 阶跃、帧数、目标 0.45 FS、增益限幅</td><td>AE 控制器选型、L1 数字增益闭环；不是真实曝光时间/光圈</td></tr>
+    <tr><td>C13 AF</td><td>纹理 + 9 级双侧模糊焦栈（sharp level k=4）</td><td>纹理类型、σmax=3.2、噪声 SNR、ROI、算子、搜索</td><td>AF 算子/搜索选型、RTL FV 对拍；不是真实镜头马达</td></tr>
+  </tbody></table></div>
+  <p class="note">命令：<code>uv run python -m a3bench awb-synth</code>、<code>ae</code>、<code>af</code>；合成集固定 seed，保证可复现。许可：项目自有，不是公开数据集。</p>
+</div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>从数据集到结论：使用链路</h2></div><p>每个数据集都走同一条链：先校验，再线性化/mask，再做任务适配，最后才是方法、指标和选型。</p></div>
+<div class="table-wrap"><table style="min-width:900px"><thead><tr><th>步骤</th><th>做什么</th><th>在哪</th><th>失败会怎样</th></tr></thead><tbody>
+  <tr><td>1 下载/解压</td><td>只进 <code>datasets/raw/&lt;name&gt;/</code>；记录 URL/日期/SHA256/license</td><td><code>manifest.json</code>、<code>SHA256.txt</code></td><td>数据不可追溯/许可风险</td></tr>
+  <tr><td>2 校验</td><td>数量、位深、黑电平、饱和、mask、GT 行序；Gehler 568 行、Cube 1,707 行、NUS 8×8、Real-MFF 710、HCI 81 视角</td><td>loader 的 <code>raise</code> 分支</td><td>行错位/黑电平错 → 所有 3A 数字失真</td></tr>
+  <tr><td>3 线性化/mask</td><td>减黑、除白、clip 到 [0,1]；mask 去掉过暗/过亮/坏区；<b>不要重复 gamma/黑减</b></td><td><code>load_gehler/cube_plus/nus8</code></td><td>对比度/色偏假象，AWB 角误差被系统性拉偏</td></tr>
+  <tr><td>4 任务适配</td><td>AWB：RGB 或合成 Bayer 四相；AE：radiance + 曝光 profile；AF：焦栈/ROI</td><td><code>a3bench.awb/ae/af</code></td><td>拿 RGB 当 Bayer / 拿两焦面当 9 级 → 结论不成立</td></tr>
+  <tr><td>5 方法</td><td>GW/WP/SoG/GE/CCT；M0/M1/R1/R2；Tenengrad/Laplacian/Brenner + 搜索</td><td><code>a3bench</code></td><td>方法不可比/超资源</td></tr>
+  <tr><td>6 指标</td><td>角误差/ΔE00；settle/OS/SSE/clip；peak error/单峰/PSR/peak-neighbor/测量次数</td><td><code>a3bench.metrics</code></td><td>只看均值/单张图 → 过拟合</td></tr>
+  <tr><td>7 选型</td><td>硬门槛 → 最小效应 → Pareto → 可交付性；未达门槛保留基线</td><td><code>design/a3_selection.md</code></td><td>为上新方法而上，结论不可信</td></tr>
+  <tr><td>8 RTL/证据</td><td>定点导出 → xsim 对拍 → 综合/bitstream → UART A5 5B</td><td><code>py/a3bench/rtl_export.py</code>、<code>py/rtl</code></td><td>Python 与 RTL 不一致，上板不可解释</td></tr>
+</tbody></table></div>
+<div class="callout"><p><strong>命令总览：</strong><code>uv run python -m a3bench all</code> 会跑 AWB 合成/Gehler/Cube/NUS、AE、AF 合成/HCI/Real-MFF 并出表；单跑用 <code>awb-gehler</code>、<code>awb-cube</code>、<code>awb-nus8</code>、<code>ae</code>、<code>af</code>、<code>af-hci</code>、<code>af-realmff</code>。</p></div>
+<div class="callout"><p><strong>一致性底线：</strong>同一张表只用一个数据域、一个 split、一个 mask、一个归一化；Gehler/Cube/NUS 的数字不混表；合成训练的方法要在真实集上单独列；每个结论都要能由 manifest + 脚本 + 固定 seed 复现。</p></div>
+</section>
+
+
+<section class="doc-sec" id="a3-chain">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>02/03 合起来是一条链</h2></div>
+    <p>02 是数据集页，03 是实验结果页；左列是 02，中列 + 右列是 03。两页不是两套东西，而是一条“数据 → 方法 → 指标 → 选型 → RTL 证据”的链。</p>
+  </div>
+  <div class="callout">
+    <p><strong>02/03 是什么：</strong><b>02 = 3A 数据集页</b>（<code>docs/02_3a_datasets.html</code>）：每个数据集的文件/位深/黑电平/mask/GT、怎么校验、线性化、任务适配。<b>03 = 3A 实验结果页</b>（<code>docs/03_3a_results.html</code>）：AWB/AE/AF 的方法、指标、选型，以及 Python → 定点 → RTL → UART 的证据链。</p>
+  </div>
+  <figure class="doc-figure">
+    <img src="assets/a3_chain.svg" alt="3A 数据集到 RTL 证据的链路图">
+    <figcaption>左列 02：数据集 → 校验 → 线性化/mask → 任务适配；中列 03：方法 → 指标 → 选型 → 结论/边界；右列：Python 黄金 → 定点 → RTL 对拍 → bitstream/UART。图底部写明 02/03 的分工和一致性要求。 <a href="assets/a3_chain.svg" target="_blank" rel="noopener">打开原图</a></figcaption>
+<p class="note"><b>图源：</b>本图是本地生成的 SVG，不是网图/论文截图；内容来自 02/03 页的表格、<code>design/a3_selection.md</code>、<code>design/a3_results.md</code> 与 <code>py/a3bench</code> 的 loader/方法/指标口径；原图 <code>assets/a3_chain.svg</code>（副本 <code>design/a3_chain.svg</code>）。</p>
+  </figure>
+  <p class="note">读图顺序：先看左列“数据是什么”，再看中列“怎么算/怎么选”，最后看右列“怎么证明”。02 页负责左列；03 页负责中列和右列。</p>
+</section>
+
+</main>
+<footer class="doc-footer"><div class="row"><div>复合阵列相机 · 文档中心　·　2026-12　·　数值为实验记录，不是最终产品指标。<br>数据/脚本：<code>py/</code>；设计记录：<code>design/</code>；bitstream：<code>fpga/</code>。</div><div><a href="index.html">文档中心</a> · <a href="01_system_chain.html">01</a> · <a href="02_3a_datasets.html">02</a> · <a href="03_3a_results.html">03</a> · <a href="04_board_chain.html">04</a> · <a href="05_correction_stitching.html">05</a> · <a href="06_target_tracking.html">06</a> · <a href="07_downstream_p1.html">07</a> · <a href="08_two_lane_chain.html">08</a></div></div></footer>
+</body></html>

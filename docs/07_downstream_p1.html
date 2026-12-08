@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 · 下游 P1 实测：背景抑制 / ROI / 关联｜复合阵列相机文档</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/docs.css">
+</head><body>
+<nav class="docnav"><div class="docnav-in"><a class="brand" href="index.html"><i></i>复合阵列相机 · 文档</a><nav><a class="" href="index.html">总览</a><a class="" href="01_system_chain.html">01 链路与预算</a><a class="" href="02_3a_datasets.html">02 3A 数据集</a><a class="" href="03_3a_results.html">03 3A 结果</a><a class="" href="04_board_chain.html">04 达芬奇 Pro</a><a class="" href="05_correction_stitching.html">05 矫正与拼接</a><a class="" href="06_target_tracking.html">06 微弱目标追踪</a><a class="active" href="07_downstream_p1.html">07 下游 P1</a><a class="" href="08_two_lane_chain.html">08 2 路链路</a></nav></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.2 6l1.4-2h4.8L15.8 6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8V5h4M17 16v3h-4"/><circle cx="7" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="17" cy="12" r=".9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M7.5 6.5h.01M7.5 17.5h.01M11 6.5h4M11 17.5h4"/></symbol>
+    <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><path d="M21 10h1M21 14h1M3 10H2M3 14H2"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6.5 9h.01M17.5 15h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9.2v4.2M12 16.6h.01"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 7h10M4 17h10M14 4l4 3-4 3M14 14l4 3-4 3"/><path d="M4 12h6"/></symbol>
+  </defs>
+</svg>
+<div class="doc-hero"><div class="badge"><i></i>07 / DOWNSTREAM P1 · 2026-12</div><h1>下游 P1 实测<br>把 1–4 留在 FPGA</h1><p class="lede">阶段 3 背景抑制、阶段 4 粗检测/ROI 的实测；阶段 8 关联只作下游参考。主选 <b>IIR α=0.05</b>、<b>Gaussian matched filter</b>、<b>JPDA-Kalman</b>；结论是 FPGA 边缘交付 1–4（含 8 连通 CCL）+ ROI 打包/元数据/反馈（缩略图未做）；GPU 服务器 5–9 是下游，不归本项目。当前 RTL 已实现 1–4，3/4 接在 960×448 输出后。</p></div>
+<div class="doc-kpis"><div class="doc-kpi"><b class="num">7 / 7 / 4</b><span>三阶段对比方法</span></div><div class="doc-kpi"><b class="num">IIR α=.05</b><span>阶段 3 主选</span></div><div class="doc-kpi"><b class="num">Matched</b><span>阶段 4 主选</span></div><div class="doc-kpi"><b class="num">JPDA</b><span>阶段 8 参考</span></div><div class="doc-kpi"><b class="num">100G</b><span>ROI 链路足够</span></div></div>
+<main>
+
+<section class="doc-sec" id="split">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>结论先摆：FPGA 只做到 1–4</h2></div><p>P1 的三个实验回答的是“边缘该做到哪、ROI 该打包多少”。结论不是把 5–12 都搬上 FPGA，而是把逐像素、固定规则、能大幅缩减数据量的 1–4 留在边缘。</p></div>
+  <figure class="doc-figure"><img src="assets/downstream_p1_chain.svg" alt="P1 之后的职责切分：FPGA 1–4 + ROI，GPU 5–9（下游），CPU 9–12"><figcaption>FPGA 边缘：1 标定/预处理、2 配准/稳像、3 背景抑制、4 粗检测/ROI，再加 ROI 打包、元数据与反馈接口（缩略图未做）；GPU 服务器（下游，不归本项目）：5 虚警抑制、6 精检测、7 TBD、8 关联；CPU：9 航迹管理、10 闭环反馈、12 输出。ROI 数据率按 64²、1k–10k ROI/帧、12-bit、25 fps 为 1.2–12.3 Gbit/s，单口 100G 足够。 <a href="assets/downstream_p1_chain.svg" target="_blank" rel="noopener">打开原图</a></figcaption></figure>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>层</th><th>职责</th><th>P1 证据</th><th>交付状态</th></tr></thead><tbody>
+    <tr><td>FPGA 边缘</td><td>1–4（含 CCL）+ ROI 打包 + 元数据 + 反馈接口（缩略图未做）</td><td>阶段 3/4 的方法排序与 ROI 预算曲线</td><td>1–4 RTL 已实现（1–2 拼接前；3–4 在 960×448 后）</td></tr>
+    <tr><td>GPU 服务器（下游）</td><td>5 学习型虚警抑制、6 精检测、7 TBD、8 关联、9 航迹管理</td><td>阶段 8 的 JPDA/GNN/LMB/GM-PHD 对比（仅参考）</td><td>不归本项目；只定义 ROI/元数据接口</td></tr>
+    <tr><td>CPU / PS</td><td>8–10 控制流、12 输出/回流；11 的打包策略</td><td>25 fps 控制流预算</td><td>接口与寄存器</td></tr>
+    <tr><td>中央 FPGA（可选）</td><td>全量帧拼接、全局中值、TBD 预处理</td><td>仅在需要“全帧进 FPGA”时选</td><td>V80 可选，不是当前必需</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>为什么 5–9 不留在 FPGA：</strong>1 GP × 25 fps 是 307 Gbit/s / 38.4 GB/s；5/6 的学习型判别、7 的多帧 TBD、8 的密集关联都需要批量并行与大容量高带宽缓存。单块 FPGA 的 LUT/DSP 与 DDR 带宽放不下全分辨率版本；边缘只做“便宜、确定、能缩减数据量”的操作，贵算法只碰 ROI。5–9 由下游 GPU 团队实现；本项目只做边缘预筛和 ROI/元数据接口，不做 GPU 侧模型选型、训练或部署。</p></div>
+  <div class="callout"><p><strong>与 06 页的关系：</strong>06 页的 12 阶段仍是应用层参考架构；本页把其中 3/4/8 的方法选择和 ROI 预算落成实测。阶段 3 的背景模型、阶段 4 的 ROI 数据率、阶段 8 的关联器参考，分别对应 06 页的“背景抑制”“粗检测/ROI”“跟踪关联”。</p></div>
+</section>
+
+<section class="doc-sec" id="setup">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>实验口径：三套基准，不混在一起</h2></div><p>阶段 3/4 共用 512×512、12-bit 的合成微弱目标序列；阶段 8 是检测级合成场景。三者都用于方法排序，不是 1 GP 端到端指标。</p></div>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>阶段 3 背景抑制</th><th>阶段 4 粗检测/ROI</th><th>阶段 8 关联</th></tr></thead><tbody>
+    <tr><td>输入</td><td>同一批 Gehler-Shi 背景 + 合成目标序列</td><td>统一的配准帧差</td><td>检测级量测（目标 + 杂波）</td></tr>
+    <tr><td>规模</td><td>4 背景 × 24 帧，评估帧 9..end</td><td>4 背景 × 24 帧，ROI=32²</td><td>20 场景 × 50 帧 × 20 目标</td></tr>
+    <tr><td>SNR / 杂波</td><td>SNR 2–10，3 seeds</td><td>SNR 2–10，3 seeds</td><td>检测概率 0.9、量测噪声 1.5 px、Poisson 8 杂波/帧</td></tr>
+    <tr><td>阈值</td><td>Pfa=1e-5/像素，20 帧噪声-only 标定</td><td>Pfa=1e-5；双门限 1e-2/1e-4</td><td>无阈值；关联器自带门限</td></tr>
+    <tr><td>主指标</td><td>ROC AUC、Pd@FA≤1/帧</td><td>Pd@ROI 预算、FA/帧、ROI 数</td><td>GOSPA、基数误差、IDSW、纯度</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>没有 oracle 阈值：</strong>阶段 3/4 的门限只用 20 帧“只有噪声、没有目标”的帧标定，目标真值从不参与阈值选择。ROC 分数按每个方法/背景的 90 分位 floor 与 (threshold−floor) 做正仿射归一化，标定点落在 ROC 网格的 1.0。这样比较的是检测器本身，不是“调阈值的手气”。</p></div>
+  <div class="callout"><p><strong>口径边界：</strong>512² 不是 1 GP；合成高斯 PSF 不是真实红外/可见光目标；阶段 8 不是 MOT17/20 真实视频。Pfa=1e-5 在 512² 上平均本来就有约 2.6 个虚警/帧，所以表里的 FA/帧不是 0；扩到 1 GP 时不能把 1e-5/像素直接当成每帧虚警预算。</p></div>
+</section>
+
+<section class="doc-sec" id="methods">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>方法一览：每个名字在做什么</h2></div><p>表里的方法名不是黑盒；先看一句话定义和代价，再看后面的数字。指标定义放在本节末尾。</p></div>
+  <h3 style="margin-top:6px">阶段 3 · 背景抑制</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>方法</th><th>一句话</th><th>代价 / 边界</th></tr></thead><tbody>
+    <tr><td>frame_diff</td><td>当前帧减配准后的前一帧</td><td>最直接；依赖配准，运动背景/遮挡会留残差</td></tr>
+    <tr><td>IIR α</td><td><code>bg_t = α·bg_(t-1) + (1−α)·frame_t</code>，score = frame_t − bg_(t-1)</td><td>1 帧状态；α 是保留系数：α 小=背景跟当前帧快、适应快；α 大=背景稳、适应慢、易吃进目标</td></tr>
+    <tr><td>temporal_median</td><td>当前帧减前 9 帧中值</td><td>抗短时目标；要 9 帧缓存/延迟，内存和排序代价高</td></tr>
+    <tr><td>top-hat</td><td>9×9 灰度开运算顶帽</td><td>只留比局部背景亮的小结构；低对比目标容易丢</td></tr>
+    <tr><td>ViBe</td><td>每像素 20 个样本、R=20 LSB、匹配数+最近距离，更新 p=1/16</td><td>需要配准；内存 20 帧，弱目标下分数/阈值都难稳</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:20px">阶段 4 · 粗检测 / ROI</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>方法</th><th>一句话</th><th>代价 / 边界</th></tr></thead><tbody>
+    <tr><td>Global Pfa</td><td>固定 Pfa 的全局门限</td><td>最快；杂波/背景不均时虚警多</td></tr>
+    <tr><td>Dual</td><td>低门限出候选 + 高门限确认</td><td>召回高、候选多；适合“多送 GPU 再筛”</td></tr>
+    <tr><td>CA-CFAR</td><td>15×15 训练窗、5×5 保护窗，均值估背景</td><td>均匀杂波好；边缘/多目标/非均匀背景差</td></tr>
+    <tr><td>OS-CFAR</td><td>有序统计 p75 估背景</td><td>抗多目标污染；排序实现代价高（CPU 版 545 s）</td></tr>
+    <tr><td>top-hat</td><td>9×9 形态学顶帽</td><td>便宜；低对比/大目标弱</td></tr>
+    <tr><td>Gaussian matched filter</td><td>用高斯 PSF 做匹配滤波</td><td>目标形状先验最强；PSF 失配时退化</td></tr>
+    <tr><td>local maxima</td><td>3×3 局部极大值</td><td>只做非极大抑制，不单独判别；常和别的分数配合</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:20px">阶段 8 · 关联</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>方法</th><th>一句话</th><th>代价 / 边界</th></tr></thead><tbody>
+    <tr><td>GNN-Kalman</td><td>门限内全局最近邻一对一</td><td>快（0.4 ms/帧）；密集/交叉易错</td></tr>
+    <tr><td>JPDA-Kalman</td><td>对联合关联事件加权</td><td>密集/交叉稳；组合爆炸，需要聚类/门控（3.9 ms/帧 @20 目标）</td></tr>
+    <tr><td>GM-PHD</td><td>高斯混合 PHD，无标签、目标数可变</td><td>需调 birth/extract；默认参数漏检会掉目标</td></tr>
+    <tr><td>LMB-GNN</td><td>标签多伯努利 + GNN 单假设</td><td>带标签、可管理航迹；实现比 GNN 复杂</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>指标：</strong><b>Pd</b>=真目标被检出的比例；<b>Pfa</b>=单像素虚警概率；<b>FA/帧</b>=每帧虚警数；<b>AUC</b>=扫描门限下 ROC 的面积；<b>Pd@FA≤1</b>=每帧最多 1 个虚警时的 Pd；<b>GOSPA</b>=距离+漏检+虚警的组合（越低越好，本页 cutoff 20 px、p=2、α=2）；<b>IDSW</b>=ID 切换次数；<b>纯度</b>=航迹中同一真值目标的占比。</p></div>
+</section>
+
+<section class="doc-sec" id="bg">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>阶段 3：背景抑制，IIR α=0.05 主选</h2></div><p>七种方法吃同一批序列、同一套噪声-only 标定。主选看 AUC，备选看低 SNR 的 Pd 与实现成本。</p></div>
+  <div class="table-wrap"><table style="min-width:1120px"><thead><tr><th>方法</th><th>类别</th><th>Pd@SNR4</th><th>Pd@SNR6</th><th>AUC@SNR4</th><th>AUC@SNR6</th><th>FA/帧@SNR4</th><th>Pd@FA≤1(4/6)</th><th>运行 (s)</th></tr></thead><tbody>
+    <tr><td>frame_diff</td><td>registered temporal</td><td class="num">0.786</td><td class="num">0.887</td><td class="num">0.938</td><td class="num">0.969</td><td class="num">2.41</td><td class="num">0.811</td><td class="num">57.4</td></tr>
+    <tr class="sel"><td><b>IIR α=0.05</b></td><td>causal IIR</td><td class="num">0.861</td><td class="num">0.949</td><td class="num">0.938</td><td class="num">0.976</td><td class="num">2.55</td><td class="num"><b>0.881</b></td><td class="num">27.8</td></tr>
+    <tr><td>IIR α=0.10</td><td>causal IIR</td><td class="num">0.859</td><td class="num">0.946</td><td class="num">0.937</td><td class="num">0.976</td><td class="num">2.57</td><td class="num">0.878</td><td class="num">27.9</td></tr>
+    <tr><td>IIR α=0.20</td><td>causal IIR</td><td class="num">0.850</td><td class="num">0.942</td><td class="num">0.935</td><td class="num">0.974</td><td class="num">2.52</td><td class="num">0.870</td><td class="num">27.8</td></tr>
+    <tr><td>temporal_median</td><td>causal temporal</td><td class="num">0.438</td><td class="num">0.702</td><td class="num">0.743</td><td class="num">0.837</td><td class="num">2.03</td><td class="num">0.504</td><td class="num">48.3</td></tr>
+    <tr><td>top-hat</td><td>morphology</td><td class="num">0.069</td><td class="num">0.123</td><td class="num">0.311</td><td class="num">0.480</td><td class="num">1.56</td><td class="num">0.069</td><td class="num">30.5</td></tr>
+    <tr><td>ViBe</td><td>sample model</td><td class="num">0.056</td><td class="num">0.134</td><td class="num">0.657</td><td class="num">0.697</td><td class="num">2.92</td><td class="num">0.008</td><td class="num">316.2</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>选型：</strong>主 <code>iir_a005</code>（AUC4/6 = 0.938/0.976，Pd@FA≤1 均值 0.881，27.8 s，1 MB 状态）；备 <code>iir_a010</code>（0.937/0.976，0.878）。帧差 AUC@SNR4 与 IIR 持平（0.938），但 Pd@FA≤1 低到 0.811，且需要配准；时域中值 0.504，Top-Hat 0.069，ViBe 0.008——在这个高杂波背景下，轻量形态学/样本模型不够。</p></div>
+  <figure class="doc-figure"><img src="assets/p1_bg_pd_vs_snr.png" alt="阶段 3 各方法的 Pd vs SNR"><figcaption>Pd vs SNR：固定 Pfa=1e-5，3 seeds × 4 背景配对。IIR α=0.05/0.10 在 SNR4–6 最高；帧差在低 SNR 次之；Top-Hat 与 ViBe 基本起不来。图由 <code>py/downstreambench/run_bg.py</code> 生成。</figcaption></figure>
+  <figure class="doc-figure"><img src="assets/p1_bg_auc_vs_snr.png" alt="阶段 3 各方法的 AUC vs SNR"><figcaption>AUC vs SNR：IIR 在 SNR4 之后饱和到 0.94–0.98；帧差接近但略低；时域中值/Top-Hat/ViBe 的排序能力明显弱。</figcaption></figure>
+  <div class="callout"><p><strong>硬件边界：</strong>512² 的 IIR 背景只要 1 MB 状态，但 1 GP 12-bit 全帧背景是 <b>1.5 GB</b>，不可能放在片上 BRAM。1 GP 边缘必须外挂 DDR4/HBM，或按 tile/ROI 维护局部背景；这是阶段 3 的存储边界，不是算法问题。不要把 512² 的 1 MB 直接外推到 1 GP。</p></div>
+</section>
+
+<section class="doc-sec" id="coarse">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>阶段 4：粗检测/ROI，matched filter 主选</h2></div><p>所有检测器吃同一张配准帧差，比较的是粗检测器本身。ROI 按 32×32 计；真正该看的是“同样 ROI/帧预算下的召回”，不是固定 Pfa 的虚警。</p></div>
+  <div class="table-wrap"><table style="min-width:1120px"><thead><tr><th>方法</th><th>类别</th><th>Pd@SNR4</th><th>FA/帧@SNR4</th><th>ROI/帧@SNR4</th><th>ROI 像素占比</th><th>数据缩减</th><th>运行 (s)</th></tr></thead><tbody>
+    <tr><td>Global Pfa=1e-5</td><td>threshold</td><td class="num">0.786</td><td class="num">2.41</td><td class="num">10.1</td><td class="num">0.039</td><td class="num">25.4×</td><td class="num">21.3</td></tr>
+    <tr><td>Dual Pfa 1e-2/1e-4</td><td>threshold</td><td class="num">0.937</td><td class="num">23.83</td><td class="num">33.0</td><td class="num">0.129</td><td class="num">7.8×</td><td class="num">22.8</td></tr>
+    <tr><td>CA-CFAR 15×15/5×5</td><td>cfar</td><td class="num">0.796</td><td class="num">2.61</td><td class="num">10.4</td><td class="num">0.041</td><td class="num">24.7×</td><td class="num">27.0</td></tr>
+    <tr><td>OS-CFAR p75</td><td>cfar</td><td class="num">0.771</td><td class="num">2.58</td><td class="num">10.1</td><td class="num">0.039</td><td class="num">25.4×</td><td class="num">545.5</td></tr>
+    <tr><td>9×9 top-hat</td><td>morphology</td><td class="num">0.704</td><td class="num">2.63</td><td class="num">9.5</td><td class="num">0.037</td><td class="num">27.0×</td><td class="num">29.2</td></tr>
+    <tr class="sel"><td><b>Gaussian matched filter</b></td><td>filter</td><td class="num"><b>0.979</b></td><td class="num">6.74</td><td class="num">16.3</td><td class="num">0.064</td><td class="num">15.7×</td><td class="num">32.7</td></tr>
+    <tr><td>3×3 local maxima</td><td>peak</td><td class="num">0.786</td><td class="num">2.53</td><td class="num">10.2</td><td class="num">0.040</td><td class="num">25.1×</td><td class="num">22.5</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>选型：</strong>主 <code>matched</code>（≤100 ROI/帧 的最高 pooled Pd=0.965，FA 7.50/帧）；备 <code>dual</code>（Pd=0.921，33 ROI/帧）。全局门限/CA-CFAR/local maxima 在固定 Pfa 下只有 0.786–0.796；双门限召回高但虚警 23.8/帧，适合作为备选。OS-CFAR 的 545 s 是 <code>percentile_filter</code> 的 CPU 实现代价，不代表硬件不可做，但排序上不占优。</p></div>
+  <h3 style="margin-top:20px">ROI 预算曲线：同样 ROI/帧下的召回</h3>
+  <div class="table-wrap"><table style="min-width:820px"><thead><tr><th>方法</th><th>10 ROI/帧</th><th>30</th><th>100</th><th>300</th><th>1000</th></tr></thead><tbody>
+    <tr><td>Global Pfa=1e-5</td><td class="num">0.773</td><td class="num">0.905</td><td class="num">0.941</td><td class="num">0.962</td><td class="num">0.966</td></tr>
+    <tr><td>Dual Pfa 1e-2/1e-4</td><td class="num">0.793</td><td class="num">0.917</td><td class="num">0.956</td><td class="num">0.975</td><td class="num">0.980</td></tr>
+    <tr><td>CA-CFAR 15×15/5×5</td><td class="num">0.743</td><td class="num">0.873</td><td class="num">0.929</td><td class="num">0.961</td><td class="num">0.966</td></tr>
+    <tr><td>OS-CFAR p75</td><td class="num">0.749</td><td class="num">0.882</td><td class="num">0.931</td><td class="num">0.959</td><td class="num">0.965</td></tr>
+    <tr><td>9×9 top-hat</td><td class="num">0.704</td><td class="num">0.887</td><td class="num">0.942</td><td class="num">0.962</td><td class="num">0.969</td></tr>
+    <tr class="sel"><td><b>Gaussian matched filter</b></td><td class="num"><b>0.941</b></td><td class="num"><b>0.959</b></td><td class="num"><b>0.962</b></td><td class="num">0.965</td><td class="num">0.966</td></tr>
+    <tr><td>3×3 local maxima</td><td class="num">0.773</td><td class="num">0.905</td><td class="num">0.941</td><td class="num">0.962</td><td class="num">0.966</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>读法：</strong>matched filter 在 10 ROI/帧就有 0.941，30 ROI 0.959，100 ROI 0.962；双门限在 100 ROI 才 0.956，但在 300–1000 ROI 反超到 0.975–0.980。前者适合“少而准”的边缘预算，后者适合“多送候选、GPU 侧再筛”的服务器预算。按 1–3 ROI/目标、≤3k ROI/帧定预算，边缘只需送 10–100 ROI/帧。</p></div>
+  <figure class="doc-figure"><img src="assets/p1_coarse_recall_vs_roi.png" alt="阶段 4 各方法的召回 vs ROI/帧"><figcaption>Recall vs ROI/帧：matched filter 在 10–100 ROI/帧段最高；双门限在高预算段反超；CFAR/全局门限在低预算段明显落后。图由 <code>py/downstreambench/run_coarse.py</code> 生成。</figcaption></figure>
+  <h3 style="margin-top:20px">主选方法的 ROI 数据率（12-bit、25 fps、不重叠）</h3>
+  <div class="table-wrap"><table style="min-width:760px"><thead><tr><th>目标 ROI/帧</th><th>实际 ROI/帧</th><th>Pd</th><th>32² Mbit/s</th><th>64² Mbit/s</th></tr></thead><tbody>
+    <tr><td class="num">10</td><td class="num">10.0</td><td class="num">0.941</td><td class="num">3.1</td><td class="num">12.3</td></tr>
+    <tr><td class="num">30</td><td class="num">30.0</td><td class="num">0.959</td><td class="num">9.2</td><td class="num">36.9</td></tr>
+    <tr><td class="num">100</td><td class="num">100.0</td><td class="num">0.962</td><td class="num">30.7</td><td class="num">122.9</td></tr>
+    <tr><td class="num">300</td><td class="num">300.0</td><td class="num">0.965</td><td class="num">92.2</td><td class="num">368.6</td></tr>
+    <tr><td class="num">1000</td><td class="num">1000.0</td><td class="num">0.966</td><td class="num">307.2</td><td class="num">1228.8</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>1 GP 外推：</strong>ROI 预算按目标数/密度定，不按像素总数定。1 GP 场景若有 1k/3k/10k 个目标，按 1–3 ROI/目标，64² 12-bit 25 fps 下约 <b>1.2/3.7/12.3 Gbit/s</b>；100G 链路（有效约 96 Gbit/s）都够。32² 再把数据率降 4×。真正的瓶颈是 GPU 的 ROI 推理吞吐，不是网络。换算口径：Mbit/s = ROI/帧 × ROI 像素 × 12 bit × 25 fps，不含包头/对齐/重传；实际链路留 20–30% 余量。</p></div>
+  <div class="callout"><p><strong>Pfa 尺度提醒：</strong>本页的 1e-5/像素是 512² 口径。扩到 1 GP 时，同样 Pfa 会变成约 10,240 个虚警/帧；必须改成每帧候选数预算、分块 CFAR，或把 Pfa 降到 1e-8–1e-9。ROI 占比按不重叠 32² 计，实际打包有重叠/对齐开销。</p></div>
+</section>
+
+<section class="doc-sec" id="assoc">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>阶段 8（下游参考）：关联，JPDA 主选、GNN 备选</h2></div><p>四个跟踪器共用 CV Kalman 运动模型；场景含 3 组交叉、进入/离开、检测概率 0.9、Poisson 8 杂波/帧。GOSPA 是主指标，越低越好。</p></div>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>方法</th><th>GOSPA (px)</th><th>基数误差</th><th>IDSW</th><th>纯度</th><th>虚假航迹</th><th>运行 (s)</th></tr></thead><tbody>
+    <tr><td>GNN-Kalman</td><td class="num">11.953</td><td class="num">1.08</td><td class="num">78</td><td class="num">0.985</td><td class="num">21</td><td class="num">0.403</td></tr>
+    <tr class="sel"><td><b>JPDA-Kalman</b></td><td class="num"><b>11.404</b></td><td class="num">1.06</td><td class="num">62</td><td class="num">0.997</td><td class="num">15</td><td class="num">3.944</td></tr>
+    <tr><td>GM-PHD</td><td class="num">21.958</td><td class="num">2.34</td><td class="num">1609</td><td class="num">0.994</td><td class="num">151</td><td class="num">1.974</td></tr>
+    <tr><td>LMB-GNN</td><td class="num">11.977</td><td class="num">0.82</td><td class="num">78</td><td class="num">0.986</td><td class="num">62</td><td class="num">0.500</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>选型：</strong>主 <code>jpda</code>（GOSPA 11.404，纯度 0.997，虚假航迹 15）；备 <code>gnn</code>（11.953，0.985，21，但 0.403 s，比 JPDA 快约 10×）。LMB 的 GOSPA 11.977 接近 GNN，但虚假航迹 62；GM-PHD 21.958 是未调参基线（birth w=0.1、extract w>0.5），漏检会掉目标，不能拿它当“PHD 不行”的结论。</p></div>
+  <figure class="doc-figure"><img src="assets/p1_assoc_gospa.png" alt="阶段 8 各跟踪器的 GOSPA"><figcaption>GOSPA（cutoff 20 px、p=2、α=2）：JPDA 最低，GNN/LMB 次之，GM-PHD 默认参数明显偏高。图由 <code>py/downstreambench/run_assoc.py</code> 生成。</figcaption></figure>
+  <div class="callout"><p><strong>读法边界：</strong>IDSW/纯度只对带标签的 GNN/JPDA/LMB 严格成立；GM-PHD 是无标签滤波器，它的 IDSW 是把提取结果按 5 px 最近邻回贴标签后的启发式值，不能与 JPDA 的 IDSW 直接等价。运行时间是 20 场景 × 50 帧的总时间；折算每帧 JPDA 约 3.9 ms、GNN 约 0.4 ms，25 fps 的控制流预算都够，但密集目标/大杂波下要重新算门控与关联的复杂度。</p></div><div class="callout"><p><strong>交付边界：</strong>阶段 8 的 JPDA/GNN/LMB/GM-PHD 对比只用于说明下游关联器的输入/延迟量级，不进入本项目交付；GPU 侧的模型、数据集、训练/部署不归本项目。</p></div>
+</section>
+
+<section class="doc-sec" id="impact">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>对板卡与链路的影响</h2></div><p>P1 的结论直接改了三笔账：阶段 3 的存储、阶段 4 的 ROI 带宽、阶段 8 的算力落点。</p></div>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>项</th><th>P1 数字</th><th>对硬件的含义</th></tr></thead><tbody>
+    <tr><td>阶段 3 背景状态</td><td>512²：1 MB；1 GP 12-bit：1.5 GB/帧</td><td>边缘必须外挂 DDR4/HBM 或 tile/ROI 局部背景；片上 BRAM 不够</td></tr>
+    <tr><td>阶段 4 ROI 流</td><td>10–100 ROI/帧：64² 下 12.3–122.9 Mbit/s；1k–10k ROI：1.2–12.3 Gbit/s</td><td>单口 100G 足够；400G 只在原始 307 Gbit/s 或极密 ROI 时需要</td></tr>
+    <tr><td>阶段 8 关联</td><td>JPDA 3.9 ms/帧、GNN 0.4 ms/帧（20 目标/8 杂波）</td><td>放下游 GPU/CPU；密集场景需 GPU 并行与门控，不在边缘 PL</td></tr>
+    <tr><td>中央板</td><td>V80：$10,643.90、24 周、Gen4 x16 或 2×Gen5 x8；U55C：$5,546.87、30 周</td><td>V80 可选，不是当前必需；U55C 只做压缩流/ROI 流</td></tr>
+    <tr><td>相机接口</td><td>16 台 × 4 lane = 64 条 CXP-12</td><td>市面没有 16×CXP-12 单板；最大 8 link，需 8 块 8-link 板或定制 64-lane 板</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>边缘板的选择：</strong>达芬奇 Pro XC7A200T 只能证明小尺寸 1–4（4 路 960×448 已出 bitstream），没有 100G、DDR3 只有 512 MB，不能承载 1 GP/25 fps。1 GP 边缘需要 KU15P/KU5P 级、16–32 个 GTY、DDR4 8–16 GB 或 HBM、100G 口；相机侧用 8-link CXP-12 采集卡或定制载板。GPU 服务器侧由下游按 5–9 的 ROI 推理吞吐自行选型，本项目不参与。</p></div>
+  <div class="callout"><p><strong>400G 的边界：</strong>P1 的 ROI 流在 64²、1k–10k ROI/帧下只有 1.2–12.3 Gbit/s，100G 足够；400G 的用武之地是“原始 307 Gbit/s 全量进中央”或“极密 ROI + 全帧缩略图”。如果采用 FPGA 1–4 + ROI 的架构，不需要为了 400G 换中央板；只有坚持全量原始流进中央 FPGA 时，才需要 VPK180/400G NIC 或双 U55C。</p></div>
+</section>
+
+<section class="doc-sec" id="rtl34">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>阶段 3/4 的 RTL：接在 960×448 大图输出后面</h2></div><p>1–2 在拼接前，3–4 在拼接后。RTL 直接吃 <code>quad_top</code> 的 <code>out_valid/out_data/out_x/out_y/frame_end</code> 流，不经过 DDR3；背景模型放在半分辨率，才能塞进 A7 的片上 BRAM。</p></div>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>模块</th><th>作用</th><th>存储 / 实现</th></tr></thead><tbody>
+    <tr><td><code>ds_downsample2</code></td><td>2×2 块平均，960×448 → 480×224；17 位求和，亮像素不溢出</td><td>480×16 行和，分布式 RAM</td></tr>
+    <tr><td><code>ds_bg_iir</code></td><td><code>bg_t = (1−13/256)·bg_(t−1) + (13/256)·frame_t</code>（α=13/256=0.05078，对齐 P1 的 α=0.05），前 8 帧 warm-up</td><td>107,520×16 bit = 210 KB，块 RAM</td></tr>
+    <tr><td><code>ds_matched5</code></td><td>5×5 零均值 Q6 核，逼近半分辨率 σ≈0.5 的 Gaussian：<code>−4·Σ25 + 60·centre + 9·plus4 + diag4</code>，系数和 0、L2 范数 59.4，输出 <code>&gt;&gt;&gt;6</code>；输出坐标有 2 像素群延迟，由 <code>downstream_top</code> 补偿</td><td>5×480×18 bit 行缓存，分布式 RAM</td></tr>
+    <tr><td><code>ds_ccl</code></td><td>阈值 <code>score &gt; THRESH</code> 后的 8 连通组件标记；run-based + 并查集，输出 bbox/面积/峰值/加权质心；帧末取峰值前 8 个组件（部署；top-4 仍可构建）</td><td>512×207 bit run FIFO（占用计数 + 同步读 head，LUTRAM）+ 双 bank 标号/231-bit 统计表（256 项，LUTRAM）+ 13 步二进制除法（Q4，移位分母，无乘法）</td></tr>
+    <tr><td><code>ds_roi_pack</code></td><td>锁存第 N 帧组件中心，等下一个帧首抓 8 个 16×16 半分辨率 ROI（视场等效全分辨率 32×32）；8 字头 + 像素 + 每 ROI 校验和 + 整包 32-bit 校验和</td><td>4×2×1024×16 bit 乒乓，分布式 RAM（Vivado 未映射到 BRAM）</td></tr>
+    <tr><td><code>downstream_top</code></td><td>CCL 组件输出、ROI 打包、bbox/面积/峰值/质心元数据；用加权质心 <code>cx/cy</code> 减 2 补偿匹配滤波群延迟后输出 ROI 中心，ROI 宽高由 bbox 重算</td><td>寄存器 + 组合</td></tr>
+    <tr><td><code>board_downstream_top</code></td><td><code>quad_top</code> + 3/4 + CCL + ROI 打包 + UART 包（<code>A5 5D</code>，138 B，8 记录）</td><td>板级 wrapper</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:20px">CCL 是什么，为什么放在阶段 4 和 ROI 打包之间</h3>
+  <p>CCL（Connected Component Labeling，连通域标记）把二值图里相邻的“亮像素”归成同一个目标。阶段 4 的匹配滤波输出 score，阈值后得到 480×224 的二值图；NMS 只保留孤立的局部极大点，同一只扩展目标可能在多个像素上出多个候选，产生重复 ROI。CCL 把 8 连通的像素合成一个组件，输出外接框、面积、组件内峰值和加权质心，一个目标只出一个 ROI。</p>
+  <p>硬件实现是<strong>逐行 run + 并查集</strong>：像素流里先找横向连续段（run），每个 run 与上一行的 run 按 8 连通规则比较（<code>prev.end+1 ≥ cur.start</code> 且 <code>prev.start ≤ cur.end+1</code>），重叠就合并标号；标号用并查集维护，组件统计（bbox/面积/峰值/加权和）直接累到根节点。帧末只扫根节点，按峰值取前 8 个（top-8 部署；top-4 仍可构建）。这样不需要全帧标号缓存：A7 的 BRAM 只剩约 12.5 块，CCL 的 run 队列/并查集/统计表全部用 LUTRAM；run 队列用占用计数和同步读 head（读指针只做 RAM 地址，不参与空满比较），避免综合把读指针折成常量。</p>
+  <p>限制：标号表 256 个、每行 run 表 256 个、run FIFO 512 项；密集噪声超过 255 个组件、或合并引擎来不及消费导致 FIFO 满时置 overflow，并丢弃溢出后的 run（UART 的 <code>roi_count</code> 最高位置 1），结果是已处理部分的“最佳努力”。组件大于 16×16 时 ROI 只能覆盖中心 16×16；ROI 以组件内 <code>(score−THRESH)</code> 加权质心开窗，对 U 形/非对称组件比 bbox 中心稳，但统计表仍只保留 bbox/面积/峰值/质心，不保留峰值坐标。</p>
+  <div class="callout"><p><strong>ROI 打包格式：</strong>每个 ROI 先发 8 个 16-bit 头字（<code>A55A</code>、x、y、score[15:0]、score[26:16]、frame_id、ROI index、<code>5AA5</code>），再发 16×16=256 个 16-bit 像素（行优先，原值）；8 个 ROI 共 8×264 个 16-bit 字。ROI 是<strong>半分辨率</strong>的 16×16（视场等效全分辨率 32×32），x/y 是<strong>裁剪窗口左上角</strong>（已裁到画面内），目标中心约为 x+8/y+8（半分辨率），所以靠边目标的中心会偏移。候选在第 N 帧末锁存，打包器等下一帧首才开始抓，保证 16×16 完整；若候选脉冲晚于下一帧首，则顺延一帧，最坏 2 帧延迟。每 ROI 有 32-bit 像素和校验和，整包另有 32-bit 累加和（RTL 里叫 <code>pack_crc</code>，不是多项式 CRC）；这些校验和走 UART，像素流留在片上给后续 100G/DDR。8 个 ROI 共 4 KB/帧（16×16），25 fps 约 1.64 Mbit/s，100G 链路绰绰有余。ROI 以 CCL 组件的加权质心开窗（权重 <code>score−THRESH</code>）；同一目标的多个像素只会产生一个 ROI。UART 包额外上报组件的 bbox 宽高和面积。组件大于 16×16 时只覆盖中心 16×16。目标在 1–2 帧内的位移要小于 ROI 半宽（16 个半分辨率像素），否则会出窗；快速目标需要预测补偿或改成同帧缓存方案。</p></div>
+  <h3 style="margin-top:20px">和选型逐项对照：哪些一致，哪些是 demo 简化</h3>
+  <div class="table-wrap"><table style="min-width:1080px"><thead><tr><th>阶段</th><th>P1 / 3A 选型</th><th>这块板子的 RTL 实际</th><th>一致性</th></tr></thead><tbody>
+    <tr><td>1 标定/预处理</td><td>BPC 中值、列 NUC、渐晕 64²、AWB WP99、AE M1、AF Tenengrad+3+2</td><td>BPC / 列 NUC / 渐晕 / 光度 / AWB WP99 已实现；AE 用 <code>ae_ctrl_m1</code>（M1）；AF 只做 FV，无 3+2 搜索/马达</td><td>校正、AWB、AE 一致；AF 是 demo 简化</td></tr>
+    <tr><td>2 配准/拼接</td><td>相位相关 + ECC + 64² mesh + 单次双三次</td><td><code>quad_top</code> 用已知 overlap 的 rowbuf / feather stitch；相位/ECC/mesh/bicubic 模块存在，但没进这块板子的 bitstream</td><td>只有 stitch，不是完整阶段 2</td></tr>
+    <tr><td>3 背景抑制</td><td>全分辨率 IIR α=0.05（P1 代码：<code>bg=0.05·bg+0.95·frame</code>）</td><td>先 2×2 块平均到 480×224，再定点 <code>bg=frame−13·(frame−bg)/256</code>（α=13/256=0.05078），score=frame−bg</td><td>α 已对齐；半分辨率是 BRAM 折中，84 序列 pooled AUC@FA≤100 −0.0098，1 px 目标幅度损失已量化</td></tr>
+    <tr><td>4 粗检测/ROI</td><td>9×9 零均值 Gaussian matched filter（σ=1）；CCL + 32×32 ROI；组件位置用 <code>(score−thresh)</code> 加权质心</td><td>5×5 零均值 Q6 核（半分辨率 σ≈0.5，支撑 10 个全分辨率像素）；阈值后 <code>ds_ccl</code> 做 8 连通组件（run-based + 并查集），累加 <code>sw/sx/sy</code> 并输出加权质心，取峰值前 8 个组件（部署；top-4 仍可构建）的 bbox/面积/峰值/质心；<code>ds_roi_pack</code> 以质心在下一个帧首抓 16×16 半分辨率窗口（边界裁剪，必要时顺延一帧）</td><td>核结构/σ 和质心已按半分辨率对齐；Q6 与精确 float 5×5 的 uncapped ΔPd +0.0026；阈值已按半分辨率 IIR-score 重标为 450（12-bit 域，见下）；组件大于 16×16 时只覆盖中心</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:20px">THRESH 重标：300 → 450（12-bit Q6 域）</h3>
+  <p>旧默认 300 没有按 Q6 半分辨率 IIR-score 噪声标定。用逐位 RTL 模型（2×2 → IIR α=13/256 → 5×5 Q6）在 4 张 Gehler-Shi 背景的 20/100 帧噪声-only 序列上重标，目标仍是 Pfa=1e-5/半分辨率像素（板级 480×224 约 1.08 个超阈像素/帧）。</p>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>背景</th><th>20 帧协议 q(1e-5)</th><th>100 帧稳态 q(1e-5)</th><th>THRESH=300 超阈/帧@480×224</th><th>THRESH=450 超阈/帧@480×224</th></tr></thead><tbody>
+    <tr><td>8D5U5524</td><td class="num">399</td><td class="num">397</td><td class="num">42.4</td><td class="num">0.02</td></tr>
+    <tr><td>IMG_0408</td><td class="num">431</td><td class="num">435</td><td class="num">66.6</td><td class="num">0.36</td></tr>
+    <tr><td>IMG_0615</td><td class="num">324</td><td class="num">368</td><td class="num">5.9</td><td class="num">0.02</td></tr>
+    <tr><td>IMG_0903</td><td class="num">142</td><td class="num">148</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td><b>pooled</b></td><td class="num">412</td><td class="num">413</td><td class="num">28.7</td><td class="num">0.10</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>选择与验证：</strong>取四背景稳态 q(1e-5) 的最大值 435 向上取整到 450，给场景差异和 20→100 帧尾部漂移留余量；450 下最坏背景 Pfa≈3.4e-6、板级约 0.36 个虚警像素/帧。60 条合成目标序列（4 背景×3 seeds×SNR 2/4/6/8/10，6,431 个真值）验证：THRESH 300→450 时 top-4 Pd@2 0.4026→0.3906，而未命中真值的连通域从 9.3/帧降到 0.03/帧（430 为 0.17/帧（当时 top-4 口径 Pd 0.3951））。候选上限把 top-8 Pd 压在约 0.72–0.78，继续降阈值只会增加虚警；若验收口径是 ROI 预算而非严格逐背景 Pfa，412–419 是更激进的选择；435–437 是稳态窗口严格满足 1e-5 的临界值（430 在最坏背景约 1.3e-5）。阈值单位是 12-bit 像素域（0..4095、0.2 px/帧运动、Gehler-Shi 拉伸）；当前 C05 16-bit 演示路径若动起来，同链噪声分位在 623–732，需另行标定。复现：<code>uv run python tools/calibrate_rtl_thresh.py</code>，数据在 <code>py/data/downstreambench/rtl_thresh_cal.json</code> 与 <code>rtl_thresh_pdfa.json</code>（60 序列 Pd/FA 表）。</p></div>
+  <div class="callout"><p><strong>检查结论：</strong>1–4 的<strong>方法族</strong>都在；RTL 与定点 Python 参考已逐位对齐（阶段 3/4 整链 87,173 项、0 错），并且阶段 3/4 的关键算法结构已按半分辨率对齐：α=13/256、5×5 零均值 Q6 核（σ≈0.5）、Q4 加权质心；剩余差异是半分辨率折中、Q6 量化，以及单一阈值仍随场景/域变化（已在 12-bit 域重标为 450，见上）。84 序列半分辨率基线：阶段 3 pooled AUC@FA≤100 0.920 vs 全分辨率 0.930（−0.0098）；阶段 4 pooled Pd 0.828 vs 0.907（−0.0796），FA 1.82 vs 3.00/帧，ROI 9.85 vs 11.80/帧。Q4 质心 + top-8 的同预算 gate：ΔAUC@FA≤100 −0.0001、ΔPd +0.0341（单向 PASS，固定点更优）、ΔFA −0.35/帧；无候选上限 ΔPd +0.0026。旧 5×5 正核的 pooled Pd 只有 0.183；改用 Q6 零均值核后，60 序列子集上 Q6 与精确 float 5×5 的 uncapped ΔPd +0.0026、FA 差 0.11。阶段 2 的 phase/ECC/mesh/bicubic、AF 3+2 还没进这块板子的 bitstream；AE M1 已进；阶段 4 的 CCL 已进（阈值 + 8 连通组件，帧末取峰值前 8），ROI crop 打包也已进（组件中心、下一帧首抓取，1–2 帧延迟）；NMS 点候选路径由 CCL 取代，<code>ds_nms3</code> 只保留作对照、不在本 bitstream。像素流留在片上，UART 只传元数据/校验和。上板前不能宣称“和选型完全一致”。另外 P1 阶段 4 的 0.979 是在配准帧差上测的，板上匹配滤波吃的是 IIR score；输入分布不同，板上 <code>THRESH</code> 已用逐位 RTL 链在 4 张噪声背景上重标为 450（12-bit 域），真实相机或 16-bit 路径仍需用回放序列复核。</p></div>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>自检项</th><th>设置</th><th>结果</th></tr></thead><tbody>
+    <tr><td>序列</td><td>192×96、12 帧；3×3 目标（中心 4000、十字 2000、角 1000）叠在 2000+梯度背景上，每帧移动 2 px</td><td>warm-up 8 帧后开始检测</td></tr>
+    <tr><td>输出 ROI</td><td>THRESH=150（玩具阈值；板上默认 450，可编译期改）</td><td>第 8–11 帧均检出：目标 ROI 中心 (48,24)、(49,24)、(50,24)、(51,24)；另有 (45..48,22)/(45..48,25) 两个旁瓣组件，每帧 3 个 ROI；匹配滤波 2 像素群延迟已在 top 内补偿；TB 允许 ±3</td></tr>
+    <tr><td>内部幅度</td><td>半分辨率背景差、匹配滤波后峰值</td><td><code>max_bg=2250</code>；<code>max_mf=1996/2009/2009/2009</code>（Q6 核输出尺度），说明 CCL 阈值在玩具序列上留有余量，但旁瓣也超过 150</td></tr>
+    <tr><td>CCL 独立 TB</td><td>24×12、7 个组件：3×3 块、对角链、U 形、宽 run 跨多个当前 run、单像素、边界、空行；另有 20 个孤立点测标号溢出</td><td><code>QPASS: CCL 8-connectivity, union-find, bbox/area/peak/centroid, top-8, overflow</code></td></tr>
+    <tr><td>CCL 随机差分 TB</td><td>32×16、8 帧：随机密度 8/15/30/45%、横条纹、竖条纹、棋盘、全图；Python 8 连通参考生成期望 bbox/面积/峰值，每帧逐 104-bit 记录比对</td><td><code>QPASS: CCL random differential (8 frames, 32x16)</code>；棋盘格整帧合为 1 个组件</td></tr>
+    <tr><td>CCL 综合后网表 TB</td><td>用 <code>synth_design</code> 生成 <code>ds_ccl</code> 的 funcsim 网表，跑定向用例（读地址、空满、head 预取）</td><td><code>QPASS: CCL 8-connectivity, union-find, bbox/area/peak/centroid, top-8, overflow</code>；综合日志 0 条 8-6859/8-4767</td></tr>
+    <tr><td>CCL 512 深 FIFO 回绕 TB</td><td>64×64 棋盘格 = 1 个 8 连通组件、2048 个单像素 run；放慢像素率让 FIFO 保持浅占用，读写地址各回绕 4 次，同时检查 bbox/面积/峰值/Q4 加权质心</td><td>RTL 与综合后网表均 <code>QPASS: CCL 512-deep FIFO wrap, 64x64 checkerboard</code>；overflow=0，area=2048，bbox=(0,0)-(63,63)，Q4 质心=(504,504)（31.5,31.5 px）</td></tr>
+    <tr><td>ROI 打包独立 TB</td><td>192×96、2 个候选（左上 + 右/下边界），ROI=8×8；验证 8 字头、像素、边界裁剪、每 ROI 校验和、整包校验和</td><td><code>QPASS: ROI pack headers, pixels, clamping, checksums</code></td></tr>
+    <tr><td>RTL↔Python 全链路逐位</td><td><code>tb_ds_chain_rtl</code>：192×96、12 帧；同一批帧同时比 downsample/bg/matched5 三路像素（各 55,296 点）、3 帧 CCL 记录、2 次 ROI 打包元数据、4,224 个打包字</td><td><code>DS DONE checks=87173 errors=0</code></td></tr>
+    <tr><td>Stage-2 回归入口</td><td><code>py/stage2_regress.py</code>：ds_chain + 旧 downstream / CCL / CCL random / ROI pack</td><td><code>STAGE2_REGRESS_PASS 5/5</code></td></tr>
+    <tr><td>THRESH 标定</td><td>4 背景 20/100 帧噪声-only，Pfa=1e-5，帧 9..19；逐位 RTL 链</td><td>稳态 q=397/435/368/148；默认 450；60 序列（当时 top-4 口径）Pd@2 0.3906、误检连通域 0.03/帧</td></tr>
+    <tr><td>ROI 打包集成</td><td><code>tb_downstream</code> 12 帧；CCL 组件取自第 N 帧，下一帧首抓取并读出（必要时顺延一帧）</td><td>第 9/10/11 帧完成打包：<code>frame_id=9/10/11, n=3, crc=0x0062669E/0x006266A9/0x006266AE</code></td></tr>
+    <tr><td>结论</td><td>xsim 自检</td><td><code>QPASS: 4 frames with an ROI near the target</code>；<code>QPASS: ROI packager finished 11 times</code></td></tr>
+  </tbody></table></div>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>XC7A200T-2FBG484</th><th>LUT</th><th>FF</th><th>BRAM36</th><th>DSP</th><th>50 MHz WNS / WHS</th></tr></thead><tbody>
+    <tr><td><code>board_downstream_top</code></td><td id="rtl-util-lut">34,498（25.78%）</td><td id="rtl-util-ff">10,769（4.02%）</td><td id="rtl-util-bram">352（96.44%）</td><td id="rtl-util-dsp">31（4.19%）</td><td id="rtl-util-wns">+1.067 ns / +0.043 ns</td></tr>
+    <tr><td>3/4 + CCL + ROI 打包增量（相对 <code>quad_top</code>）</td><td>+25,814</td><td>+7,573</td><td>+64（背景模型）</td><td>+4</td><td>—</td></tr>
+    <tr><td>其中 ROI 打包（约，未改）</td><td>+4,024（LUTRAM 约 2,560）</td><td>+634</td><td>+0</td><td>+0</td><td>—</td></tr>
+    <tr><td>本轮算法对齐改造增量（α/Q6/Q4 质心/THRESH，相对算法对齐前的下游 bitstream 23,466 LUT）</td><td>+11,032（LUTRAM +6,464）</td><td>+4,784</td><td>+0</td><td>+4</td><td>—</td></tr>
+    <tr><td>4 路 2×2 基线 <code>quad_top</code></td><td>8,684（6.49%）</td><td>3,196</td><td>288（78.9%）</td><td>27</td><td>+2.430 ns / +0.065 ns</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>存储边界：</strong>全分辨率 960×448×16 bit 背景要 860 KB，片上放不下；半分辨率 480×224×16 bit 是 210 KB。Vivado 把它映射成 105K×16 的块 RAM，占 64 个 BRAM36；整板 352/365（96.44%），只剩约 13 个 BRAM36，余量很薄。ROI 打包的 4×2×1024×16 bit 乒乓缓冲和 CCL 的 run FIFO/并查集/统计表都没有再吃 BRAM：Vivado 映射成 LUTRAM（LUT as Memory 18,761，40.61%，主要是 CCL 的 run FIFO/并查集/Q4 加权统计表），代价是 LUT 增加，但 BRAM 余量保持约 13。1 GP（如 4096×3072 级）必须外挂 DDR4/HBM 或做 tile/ROI 局部背景，不能照搬 A7 的片上方案。</p></div>
+  <div class="callout"><p><strong>UART 包：</strong><code>A5 5D</code> + frame_id(2 B) + roi_count(2 B，最高位为 CCL overflow) + 8×(x 2 B, y 2 B, score 4 B, w 1 B, h 1 B, area 2 B) + 8×ROI 校验和(4 B) + 整包校验和(4 B)，共 138 B；115200 约 12 ms/帧（138×10/115200），40 ms（25 fps）帧周期内够用。包在 ROI 打包读出完成后发（比检测晚 1–2 帧）；<code>frame_id</code> 是打包所用的半分辨率帧计数，<code>roi_count</code> 是总组件数（最高位 1 表示 CCL 标号/run 溢出），x/y/score/bbox/校验和只上报前 8 个。x/y 是 <strong>ROI 左上角</strong>（已按边界裁剪），中心约为 x+8/y+8 半分辨率像素（全分辨率再 ×2）；w/h 是组件 bbox 宽高（半分辨率，超过 255 饱和），area 是组件像素数（超过 65535 饱和）。16×16 像素流没有走 UART：8 个 ROI × 0.5 KB = 4 KB/帧，115200 下要约 0.36 s，远超帧周期；像素流留在片上，留给后续 100G/DDR 后端。板上 LED：心跳、ROI 有/无、UART busy、frame_end。</p></div>
+  <div class="callout"><p><strong>这次验证到哪：</strong>综合/实现/bitstream 在达芬奇 Pro 上跑通即证明 3/4 + CCL + ROI 打包能放进 A7；bitstream 在 <code>fpga/downstream/proj_downstream/downstream_board.runs/impl_1/board_downstream_top.bit</code>（9,730,785 bytes，SHA256 <code>4ed529ba…</code>，2026-12-07 21:58 用 Q4 质心 RTL 重建），板级 wrapper 是 <code>fpga/downstream/board_downstream_top.v</code>，构建脚本是 <code>fpga/downstream/build_downstream.tcl</code>。RTL 与定点 Python 参考已逐位对齐：<code>tb_ds_chain_rtl</code> 3 帧 87,173 项检查 0 错；下游 bitstream 已随 α=13/256、5×5 零均值 Q6 核、Q4 加权质心、THRESH 300→450、top-8/16×16 ROI 改造重建（LUT 34,498 / FF 10,769 / BRAM 352 / DSP 31，WNS +1.067 ns；旧 20:49 版缺 Q4、14:28 版 AE 控制器源列表过期，均作废）。整板综合/实现日志里没有 8-6859/8-4767/8-13159 告警；<code>ds_ccl</code> 另外用 funcsim 网表跑了定向用例和 64×64 棋盘格的 512 深 FIFO 回绕用例（<code>py/sim/run_ccl_netlist.ps1</code>、<code>py/sim/run_ccl_wrap_netlist.ps1</code>），确认综合后的 FIFO 读地址/空满逻辑与地址回绕仍正确。ROI 像素流在 xsim 中按 8 字头 + 1024 像素读出并校验，但未走 UART/100G；尚未上板实测（板未借到，本轮未烧录），也还没有把 <code>THRESH</code>、<code>ALPHA_SHIFT</code>、<code>WARMUP_FRAMES</code> 做成运行时寄存器。板上默认 <code>THRESH=450</code>（12-bit Q6 域，4 背景噪声-only 重标）；真实相机、16-bit 或不同运动速度仍需用回放序列重标。</p></div>
+</section>
+
+<section class="doc-sec" id="sources">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>来源核对：代理开启后的重试结果</h2></div><p>74 个 arXiv 编号全部能解析，没有 404/撤稿；需要修正的是标签、年份和几个工业指标，不是“引用不存在”。板卡价格/交期按 2026-12 的公开渠道价更新。</p></div>
+  <div class="table-wrap"><table style="min-width:1020px"><thead><tr><th>ID</th><th>原说法</th><th>核对结果</th><th>处理</th></tr></thead><tbody>
+    <tr><td>2606.19813</td><td>TIDY：RAW 域去噪</td><td>论文是热红外图像去噪（小波域熵 + 方向条纹指数，约 34 Hz），标题/摘要没有 “RAW”</td><td>保留论文，改“热红外去噪”</td></tr>
+    <tr><td>2609.00666</td><td>DGNet/ADGNet 双文本引导</td><td>只有 DGNet，没有 ADGNet</td><td>删掉 ADGNet</td></tr>
+    <tr><td>2612.01224</td><td>CCSDS 123 的 2026 论文</td><td>该编号对应 2024 年论文/实现</td><td>引用年份改为 2024</td></tr>
+    <tr><td>2604.21435</td><td>UHR-DETR 自适应 slicing</td><td>论文存在，但不是 slicing 方法</td><td>改“超高分辨率检测”，不写 slicing</td></tr>
+    <tr><td>2611.04623</td><td>PnP-PDA 用于红外</td><td>论文是 RGB/高光谱 RPCA，没有红外实验</td><td>红外用途只能写“可类比”，不写“已验证”</td></tr>
+    <tr><td>2611.18671</td><td>STI 背景减除方法</td><td>是时空切片表示论文，BS 只是两个试点之一</td><td>不写成“专用 BS 方法”</td></tr>
+    <tr><td>2605.24831</td><td>YOLO26 小目标专用</td><td>是 YOLO26 vs YOLOv8 的通用架构基准（VOC+VisDrone）</td><td>不写“小目标专用”</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>可直接引用的代表：</strong>LCMamNet 2607.24184、CNSF 2609.16054、LiAM-SAM 2609.28078、JPEG XS raw 2607.12636、UniISP 2605.07359、Two-Stage 2512.05171、Radon PSF 2609.06929、HGSQ 2609.13306、FoveaDet 2611.15579、DP-TBD 2512.11170、PMBM+Gibbs 2604.24010、BindAdapt 2611.38995、VQ-LIC 2609.29727、检测驱动缩减 2610.12182。</p></div>
+  <h3 style="margin-top:20px">标准与已部署系统</h3>
+  <div class="table-wrap"><table style="min-width:1020px"><thead><tr><th>项</th><th>核对结果</th></tr></thead><tbody>
+    <tr><td>CCSDS 123.0-B-2</td><td>标准本身不规定 285 MSamples/s；该数字来自 KCU105 实现论文。6 引擎是 1590 MSamples/s（25.44 Gb/s），不是 6×285=1710。另有 CCSDS 121.0-B-3（2020-08，无损）和 122.0-B-2（含 3D 扩展）。</td></tr>
+    <tr><td>JPEG XS</td><td>官方典型压缩比可到 10:1，intoPIX 说 2:1–15:1；原写“2–6:1”偏窄。亚毫秒延迟成立（intoPIX 0.1 ms @4K）。<b>“Vanguard FPGA IP”查不到来源，删掉</b>；确认的 FPGA IP 是 intoPIX。</td></tr>
+    <tr><td>ZTF</td><td>读出 10 s，16 颗 e2v 6k×6k CCD（不是 wafer-scale）；47 平方度、600 MP 正确。</td></tr>
+    <tr><td>LSST/Rubin</td><td>2 s 是并行读出设计值；当前优化读出约 3 s（arXiv:2606.31806）。</td></tr>
+    <tr><td>WAMI/ARGUS-IS</td><td>1.8 GP、368×5 MP 相机、约 39 km² 视场可核实；“15 cm GSD、&gt;12 Hz、&gt;40 km²”查不到来源，不写成实测。</td></tr>
+    <tr><td>KBMOD / SMR-JPDA</td><td>2021 论文没有“11 帧/300 s、Jetson Xavier NX、43 s”；Crossref/arXiv 没找到 SMR-JPDA 匹配论文；“0.051 s/帧、SpotGEO/NEOSSat”标为未核实。</td></tr>
+  </tbody></table></div>
+  <h3 style="margin-top:20px">板卡、价格、交期（2026-12）</h3>
+  <div class="table-wrap"><table style="min-width:1020px"><thead><tr><th>项</th><th>核对结果</th></tr></thead><tbody>
+    <tr><td>Alveo V80</td><td>XCV80，32 GB HBM2e / 820 GB/s，10,848 DSP，4×QSFP56 200G，Gen4 x16 或 2×Gen5 x8（不是 Gen5 x16），190 W。MSRP $9,495 是首发价；Digi-Key 现价 <b>$10,643.90，0 库存，24 周</b>。</td></tr>
+    <tr><td>Alveo U55C</td><td>XCU55，16 GB HBM2 / 460 GB/s，9,024 DSP，2×QSFP28 共 200G，115 W。$4,747 已过时；现价 <b>$5,546.87，30 周</b>。</td></tr>
+    <tr><td>VPK180</td><td>XCVP1802，14,352 DSP，12 GB LPDDR4，6×QSFP-DD 400G；AMD 价 $17,995，Digi-Key <b>$20,362.65</b>。</td></tr>
+    <tr><td>VEK280</td><td>XCVE2802，304 AIE-ML，1,312 DSP，12 GB LPDDR4，228 TOPS INT8；AMD 价 $6,995，Digi-Key <b>$7,722</b>。</td></tr>
+    <tr><td>VHK158 / U280</td><td>VHK158 评估套件已停产（不代表 VH1582 硅片停产）；Alveo U280 EOL/404，Digi-Key 三个料号都标 Obsolete、0 库存。</td></tr>
+    <tr><td>16×CXP-12 单板</td><td><b>没有。</b>市面最大 8 link；16 台 4-lane 相机 = 64 link，需要 8 块 8-link 板或定制 64-lane 板。</td></tr>
+    <tr><td>Kaya Komodo III Octo / Euresys Coaxlink Octo</td><td>8×CXP-12；Kaya 100 Gbit/s 聚合、4 GB DDR4、PCIe 3.0 x16、33 W，价格 $4k–8k <b>无公开来源，需询价</b>；Euresys 8 GB、PCIe 4.0 x8、24.3 W，价格需询价。</td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>补充漏掉的选项：</strong>CoaXPress-over-Fiber（CoF，长距离/远程相机头，Kaya Predator II CoF、Euresys Coaxlink QSFP28）；Kaya FMC II CoaXPress 12G（4×CXP-12 FMC，带 CXP FPGA IP，适合直接插边缘 FPGA，但只有 4 link）；Teledyne DALSA Xtium2-CXP PX8（4×CXP-12、PCIe Gen3 x8、2 GB 缓冲）；BitFlow Cyton CXP4 / Claxon CXP4；Euresys Coaxlink Quad CXP-12 Value。</p></div>
+  <div class="callout"><p><strong>交换机：</strong>MikroTik CRS504-4XQ-IN（4×100G，&lt;45 W，$699–800）、CRS804-4DDQ（4×400G，$1,295 目录/约 $1,100 街价）比企业级交换机便宜很多；如果只做 ROI 流，100G 交换机就够。</p></div>
+  <div class="callout"><p><strong>仍待询价/复现：</strong>Kaya Octo、Euresys Octo、45–50 MP CXP-12 相机、16×CXP-12 定制板、VHK158 供货；WAMI/KBMOD/SMR-JPDA 的具体指标；CXP-12 8b/10b 与 JPEG XS 的 Vanguard IP（大概率不存在）。1 GP 外推仍需真实数据复核。</p></div>
+</section>
+
+<section class="doc-sec" id="boundary">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>边界：只做到 4，GPU 不归本项目</h2></div><p>P1 覆盖 3/4/8；其中 8 只作为下游接口参考。GPU 侧的 5–9 由下游团队负责，本项目不选 GPU、不训练/部署 5/6、不做 GPU 实验。</p></div>
+  <div class="doc-grid"><div class="doc-card"><div class="num">边界</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>合成基准，不是真实相机</h3><p>Gehler-Shi 背景 + 合成高斯 PSF 目标；没有真实镜头、平台振动、温漂和 CFA。512² 不是 1 GP。</p><div class="tags"><span class="doc-tag">合成</span><span class="doc-tag">512²</span></div></div><div class="doc-card"><div class="num">边界</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>阶段 8 只是参考</h3><p>JPDA/GNN 对比用于说明下游关联器的输入/延迟量级，不进入本项目交付；不是 MOT17/20 真实视频。</p><div class="tags"><span class="doc-tag">参考</span><span class="doc-tag">非交付</span></div></div><div class="doc-card"><div class="num">边界</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>GPU 侧不归本项目</h3><p>5–9 的模型、数据集、训练/部署由下游负责；本项目只保证 ROI/元数据/反馈接口与带宽预算。</p><div class="tags"><span class="doc-tag">GPU 下游</span><span class="doc-tag">不参与</span></div></div></div>
+  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>范围</th><th>本项目</th><th>下游</th></tr></thead><tbody><tr><td>FPGA 边缘</td><td>1–4 + ROI 打包/元数据/反馈；3/4 检测 RTL 已实现并过 A7 综合，CCL + ROI 16×16 crop 打包已做，缩略图尚未做</td><td>—</td></tr><tr><td>GPU 服务器</td><td>只定义 ROI/元数据/反馈接口与带宽预算</td><td>5 虚警抑制、6 精检测、7 TBD、8 关联、9 航迹管理</td></tr><tr><td>CPU / 系统</td><td>接口与寄存器</td><td>9–10 控制、12 输出/回流；11 打包策略</td></tr></tbody></table></div>
+  <div class="callout"><p><strong>P2：</strong>不做。1–4 的 RTL 已经实现并在达芬奇 Pro 上过综合/实现；下一步只做上板/真实序列标定、ROI 打包的 100G/DDR 传输与压缩，以及把 <code>THRESH</code> 等参数做成运行时寄存器。GPU 侧模型/数据集/实验不在本项目范围。</p></div>
+  <div class="callout"><p><strong>与 01/06 的关系：</strong>01 页保留 16/10 路预想链路与预算；06 页的 12 阶段是应用层参考。2026-12 的交付边界以本页为准：FPGA 1–4 + ROI，GPU 5–9 属下游，中央 V80 可选。</p></div>
+</section>
+
+<section class="doc-sec" id="repro">
+  <div class="doc-sec-head"><div><div class="mark"></div><h2>复现</h2></div><p>全部在本机 CPU 上跑；结果 JSON 与图在 <code>py/data/downstreambench/</code>，报告在 <code>design/downstream_results.md</code>。</p></div>
+  <div class="table-wrap"><table style="min-width:760px"><thead><tr><th>命令</th><th>产出</th></tr></thead><tbody>
+    <tr><td><code>uv run python -m downstreambench.run_bg</code></td><td><code>bg_results.json</code> + Pd/AUC/runtime 图</td></tr>
+    <tr><td><code>uv run python -m downstreambench.run_coarse</code></td><td><code>coarse_results.json</code> + recall-vs-ROI 图</td></tr>
+    <tr><td><code>uv run python -m downstreambench.run_assoc</code></td><td><code>assoc_results.json</code> + GOSPA/IDSW/runtime 图</td></tr>
+    <tr><td><code>uv run python -m downstreambench.report</code></td><td><code>design/downstream_results.md</code></td></tr>
+  </tbody></table></div>
+  <div class="callout"><p><strong>环境：</strong>在 <code>G:\python-G\phd\photo\py</code> 下用 <code>uv run</code>；本页实验只用 numpy/scipy，不涉及 torch。完整跑是 4 背景 × 7 SNR × 3 seeds；快速验证用 <code>--quick</code>，但选型以 full 为准（本页数字全部是 full）。</p></div>
+</section>
+
+</main>
+<footer class="doc-footer"><div class="row"><div>复合阵列相机 · 文档中心　·　2026-12　·　数值为实验记录，不是最终产品指标。<br>数据/脚本：<code>py/downstreambench</code>；设计记录：<code>design/downstream_results.md</code>；来源核对：<code>design/source_verification.md</code>。</div><div><a href="index.html">文档中心</a> · <a href="01_system_chain.html">01</a> · <a href="02_3a_datasets.html">02</a> · <a href="03_3a_results.html">03</a> · <a href="04_board_chain.html">04</a> · <a href="05_correction_stitching.html">05</a> · <a href="06_target_tracking.html">06</a> · <a href="07_downstream_p1.html">07</a> · <a href="08_two_lane_chain.html">08</a></div></div></footer>
+</body></html>

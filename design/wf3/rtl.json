@@ -1,0 +1,413 @@
+{
+  "modules": [
+    {
+      "name": "isp_top",
+      "function": "系统集成顶层（新）：board_top → isp_top，实例化 chain_top 数据面、a3_top 控制面、csr_file 与 telemetry；保留现有 UART/ILA/按键接口。",
+      "key_ops": [
+        "集成 chain_top/a3_top/csr/telemetry",
+        "统一时钟复位",
+        "TAP/增益/状态互联",
+        "保留 key0 AE 切换与 UART 遥测"
+      ],
+      "resources": "≈200 LUT / 0 DSP / 0 BRAM36",
+      "latency": "0（组合顶层，内部全寄存）"
+    },
+    {
+      "name": "a3_top",
+      "function": "3A 控制子系统：把 TAP0/1/2 像素流分发给 AE/AWB/AF 统计，收集帧末快照，运行三个控制器与仲裁器，在帧边界把 g_ae/g_awb 提交回 chain_top。",
+      "key_ops": [
+        "TAP fan-out",
+        "frame snapshot/commit",
+        "AE/AWB/AF 控制",
+        "arbiter handshake",
+        "status 汇总"
+      ],
+      "resources": "≈300 LUT / 0 DSP / 0 BRAM36",
+      "latency": "0 pixel；控制 commit 1 帧"
+    },
+    {
+      "name": "csr_file",
+      "function": "32-bit CSR 寄存器堆（0x0000–0x07FF）：保留 exp3a 映射并追加 3A 扩展；写影子、frame_end 提交、RO 回读；可选 UART 命令桥（A5 5A CMD ADDR DATA CRC）。",
+      "key_ops": [
+        "addr decode",
+        "shadow/pending 双缓冲",
+        "frame_end commit",
+        "RO mux",
+        "soft_rst",
+        "UART 命令桥"
+      ],
+      "resources": "≈900 LUT（+UART 桥 300 LUT）/ 0 DSP / 0 BRAM36",
+      "latency": "读 1–2 clk；写生效于 frame_end"
+    },
+    {
+      "name": "frame_ctrl",
+      "function": "帧/行边界与帧号：frame_start/frame_end/eol、16-bit frame_id、snapshot strobe、可编程 FRAME_GAP（默认 256 clk）；TAP/源切换只在帧边界。",
+      "key_ops": [
+        "frame_id counter",
+        "sof/eol/frame_end",
+        "snapshot pulse",
+        "FRAME_GAP counter",
+        "tap switch lock"
+      ],
+      "resources": "≈250 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1 clk"
+    },
+    {
+      "name": "tap_mux",
+      "function": "TAP0（sim_exposure 后、BPC 前）/TAP1（BPC+列NUC 后、渐晕/几何/拼接前）/TAP2（feather 后）三选一；默认 TAP1 主环，TAP0 只做源饱和/诊断，TAP2 只做接缝健康。",
+      "key_ops": [
+        "3:1 pixel mux",
+        "frame-boundary switch",
+        "frame_id tag",
+        "valid/x/y 对齐"
+      ],
+      "resources": "≈200 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1 clk"
+    },
+    {
+      "name": "stats_frontend",
+      "function": "统计前端：可编程 ROI 窗口（x/y/w/h）、Bayer 相位解码（CFA_PHASE 2 bit）、子采样 1/2/4/8、亮度代理（G 或 2×2 四相平均）、clip/under 比较器；把同一像素扇出给 AE/AWB/AF。",
+      "key_ops": [
+        "ROI compare",
+        "Bayer phase decode",
+        "subsample",
+        "luma proxy select",
+        "clip/under flags",
+        "3-way fan-out"
+      ],
+      "resources": "≈400 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1–2 clk"
+    },
+    {
+      "name": "math_shared",
+      "function": "共享定点数学：log2_u48（前导零归一 + 256 项尾数 LUT + 线性插值）、exp2_q12、可选 32-bit 迭代除法；AE 误差、AWB 比值、AF 归一化在消隐期分时复用。",
+      "key_ops": [
+        "log2(40/48-bit)",
+        "exp2(Q4.12)",
+        "optional divide",
+        "round/sat",
+        "fixed-priority arbiter"
+      ],
+      "resources": "≈600 LUT / 2 DSP / 0 BRAM36",
+      "latency": "8–32 clk/值（消隐期）"
+    },
+    {
+      "name": "ae_stats",
+      "function": "现有 ae_stats.v 原样保留：sum(40b)/count(18b)/clip_cnt(18b)/done；作为 legacy 均值/clip 通道与回归基准。",
+      "key_ops": [
+        "sum",
+        "count",
+        "clip count",
+        "frame_end latch",
+        "端口与 tb_ae 完全兼容"
+      ],
+      "resources": "≈150 LUT / 0 DSP / 0 BRAM36",
+      "latency": "0 流式；frame_end 后 1 clk"
+    },
+    {
+      "name": "ae_hist",
+      "function": "256-bin 亮度直方图：1 块 BRAM36 放两组双 bank（2 lane × 2 bank × 256 × 20b）；2 拍读改写；帧末 bank 交换；ROI/子采样使能；彩色模式用 G 相或四相平均亮度代理。",
+      "key_ops": [
+        "bin addr",
+        "read-modify-write",
+        "bank swap",
+        "clear other bank",
+        "2-lane TDM",
+        "ready throttle"
+      ],
+      "resources": "≈350 LUT / 0 DSP / 1 BRAM36",
+      "latency": "2 clk/px；扫描 256 clk"
+    },
+    {
+      "name": "ae_percentile",
+      "function": "直方图累计扫描 FSM：p50/p95/p99、clip_ratio、under_ratio、直方图总和校验；输出 16-bit 码值与 Q0.16 比例。",
+      "key_ops": [
+        "cumulative sum",
+        "percentile search",
+        "ratio",
+        "consistency check"
+      ],
+      "resources": "≈250 LUT / 0 DSP / 0 BRAM36",
+      "latency": "256–260 clk（消隐期）"
+    },
+    {
+      "name": "ae_ctrl_v2",
+      "function": "AE 控制器：meter 选择（均值/中心加权/p50/混合 p50+p99+clip）；模式 0 步进（内嵌现有 ae_ctrl）、1 对数 P、2 PI、3 PID、4 前馈+P；死区、斜率、限幅、抗 windup、高光覆盖；输出 g_ae Q4.12、EV、状态。",
+      "key_ops": [
+        "meter select",
+        "e=log2(target)-log2(sum)+log2(count)",
+        "P/PI/PID",
+        "scene-change feedforward",
+        "deadband/slew/limit",
+        "highlight override",
+        "converged/state"
+      ],
+      "resources": "≈700 LUT / 3 DSP / 0 BRAM36（legacy 实例另 ≈200 LUT/1 DSP）",
+      "latency": "16–64 clk/帧（消隐期）"
+    },
+    {
+      "name": "ae_alloc",
+      "function": "曝光/增益分配：EV 先给曝光时间（帧周期−读出、运动模糊上限、10 ms/8.33 ms 防闪烁量化），再模拟增益，最后数字增益；L1 全落数字增益并置 AE_ALLOC_L1；到限置 AE_SAT。",
+      "key_ops": [
+        "EV split",
+        "flicker quantize",
+        "limit detect",
+        "L1/L2 mode",
+        "AE_SAT",
+        "I2C 写请求"
+      ],
+      "resources": "≈300 LUT / 1 DSP / 0 BRAM36",
+      "latency": "8–16 clk/帧"
+    },
+    {
+      "name": "ae_gain_apply",
+      "function": "现有 sim_exposure 双路实例：pix_out=clamp(round(pix×g_ae Q4.12))；位于 TAP0 之前，让统计看到增益造成的饱和；BYPASS[7]。",
+      "key_ops": [
+        "16×16 multiply",
+        "round-half-up",
+        "saturate",
+        "dual lane",
+        "bypass"
+      ],
+      "resources": "≈200 LUT / 2 DSP / 0 BRAM36",
+      "latency": "1 clk"
+    },
+    {
+      "name": "lane_ae_merge",
+      "function": "阵列 AE 聚合（stretch）：16 路 sum/count/clip 汇总，参考路/中位数/一致性约束产生全局 g 与逐路 trim；本周只验证 2 路。",
+      "key_ops": [
+        "lane sum",
+        "median/reference",
+        "trim clamp",
+        "broadcast"
+      ],
+      "resources": "≈1.5k LUT / 1 DSP / 0 BRAM36",
+      "latency": "消隐期"
+    },
+    {
+      "name": "awb_stats",
+      "function": "Bayer 四相统计：R/Gr/Gb/B 各 40-bit sum、18-bit count、clip/dark 计数；TAP1、AWB 增益之前；子采样 1/2/4/8；可选 8×8/16×16 tile（stretch）。",
+      "key_ops": [
+        "4-phase accum",
+        "clip/dark exclude",
+        "subsample",
+        "tile optional"
+      ],
+      "resources": "≈400 LUT / 0 DSP / 0 BRAM36（tile +1 BRAM36）",
+      "latency": "1 clk"
+    },
+    {
+      "name": "awb_wp",
+      "function": "白点/Max-RGB：四相最大值寄存器（剔除 ≥clip 与 ≤dark）；可选 4×64/4×256-bin 直方图求 99% 分位（+1 BRAM36）；作为高光置信分支。",
+      "key_ops": [
+        "max track",
+        "valid gate",
+        "percentile optional",
+        "log output"
+      ],
+      "resources": "≈200 LUT / 0 DSP / 0 BRAM36（pct 版 +300 LUT/1 BRAM36）",
+      "latency": "流式；扫描消隐期"
+    },
+    {
+      "name": "awb_sog",
+      "function": "Shades-of-Gray：p=1/2/4/6 可配；p>1 用逐像素 exp2(p·log2(x)) 得 Q0.16 幂值，四相 48-bit 累加；帧末 log2(mean_c) 后按 1/p 求 g_R/g_B；p=1 退化为 GW。",
+      "key_ops": [
+        "pow via log/exp",
+        "4-phase accum",
+        "frame-end ratio",
+        "p select",
+        "Q0.16 dynamic-range check"
+      ],
+      "resources": "≈500 LUT / 0 DSP（复用 math_shared）/ 0 BRAM36",
+      "latency": "2 clk/px；帧末 32 clk"
+    },
+    {
+      "name": "awb_ge",
+      "function": "Gray-Edge 一阶（可选）：Bayer 同色 5×5 邻域水平/垂直差分，p=1 累加 |dx|+|dy|；4 行缓存 1 BRAM36；先 Python 对照，RTL 视时间。",
+      "key_ops": [
+        "5×5 window",
+        "abs diff",
+        "4-phase accum",
+        "p=1"
+      ],
+      "resources": "≈1.2k LUT / 0–1 DSP / 1 BRAM36",
+      "latency": "4–6 clk"
+    },
+    {
+      "name": "awb_ctrl",
+      "function": "AWB 决策：GW/WP/SoG/GE 候选在 log 域加权融合（置信度=clip 比例、估计一致性、色彩丰富度），CCT 曲线限幅，斜率 10%/帧、死区 1%、IIR 1/8–1/16；输出 g_R/g_B Q4.12（g_G=1）与收敛状态；彩色/IR 开关。",
+      "key_ops": [
+        "method mux",
+        "confidence fusion",
+        "CCT clamp",
+        "slew/deadband/IIR",
+        "IR bypass",
+        "converged"
+      ],
+      "resources": "≈800 LUT / 1 DSP / 0 BRAM36（CCT 33×16×2 LUTRAM）",
+      "latency": "32–64 clk/帧"
+    },
+    {
+      "name": "awb_gain_apply",
+      "function": "按 Bayer 相位选 g_R/g_G/g_B，Q4.12 乘、round-half-up、饱和；TAP1 后、渐晕前；BYPASS[8]，IR 模式强制 1.0。",
+      "key_ops": [
+        "phase mux",
+        "16×16 multiply",
+        "round/sat",
+        "bypass"
+      ],
+      "resources": "≈150 LUT / 2 DSP / 0 BRAM36",
+      "latency": "1–2 clk"
+    },
+    {
+      "name": "ccm_3x3",
+      "function": "AWB 后、gamma 前 3×3 颜色校正矩阵（可选）；本周无 demosaic，默认旁路，仅保留接口；全链彩色下一阶段。",
+      "key_ops": [
+        "9 MAC",
+        "Q3.12 coeff",
+        "saturate",
+        "bypass"
+      ],
+      "resources": "≈500 LUT / 9 DSP / 0 BRAM36",
+      "latency": "2–3 clk"
+    },
+    {
+      "name": "af_roi",
+      "function": "AF ROI 窗口：x/y/w/h 可编程，默认中心 256×256，最小 64×64；产生统计使能与 ROI count；中心加权为 stretch。",
+      "key_ops": [
+        "window compare",
+        "ROI count",
+        "weight optional"
+      ],
+      "resources": "≈150 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1 clk"
+    },
+    {
+      "name": "af_fv",
+      "function": "对焦评价：2–3 行缓存 + 3×3 窗口；Tenengrad（Sobel Gx/Gy，ΣGx²+Gy²）、Laplacian 方差（ΣL、ΣL²）、Brenner（Σ(I(x+2)-I(x))²）可切换；并行累加 ROI 亮度 sum/count 供归一化；L1 绝对值模式省 DSP。",
+      "key_ops": [
+        "3×3 window",
+        "Sobel/Laplacian/Brenner",
+        "square/abs",
+        "40-bit accum",
+        "mean sum",
+        "metric mux"
+      ],
+      "resources": "≈900 LUT / 2 DSP / 1 BRAM36",
+      "latency": "3–5 clk"
+    },
+    {
+      "name": "af_norm",
+      "function": "FV 归一化：log 域 log2(FV)−log2(count)−2log2(mean)（二阶）或 −log2(mean)（一阶），输出 fv_log Q4.12 与 fv_norm Q16.16；最小均值门限防暗区放大噪声。",
+      "key_ops": [
+        "log normalize",
+        "min mean gate",
+        "linear optional",
+        "low-texture flag"
+      ],
+      "resources": "≈250 LUT / 1 DSP / 0 BRAM36",
+      "latency": "16–32 clk/帧"
+    },
+    {
+      "name": "af_search",
+      "function": "搜索 FSM：IDLE→AE_SETTLE→COARSE→FINE→LOCK/FAIL；模式 0 全扫 9 点、1 爬山、2 粗到精 5+2、3 黄金分割（仅连续马达）；输出 focus_pos/best_pos/steps/peak_found/fail_reason；扫描时 lock_ae/lock_awb。",
+      "key_ops": [
+        "scan sequencing",
+        "FV compare",
+        "peak/neighbor ≥1.2",
+        "lock handshake",
+        "fail detect"
+      ],
+      "resources": "≈300 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1 step/帧"
+    },
+    {
+      "name": "focus_stack_src",
+      "function": "无马达焦面执行器：focus_pos 映射到预存 BRAM 焦栈的 ROI/象限（复用现有 512×256 帧区可放 8×128×128 级），或 PC 流式回放；不新增整帧 BRAM。",
+      "key_ops": [
+        "pos→base addr",
+        "ROI crop",
+        "frame select",
+        "reuse bram_source"
+      ],
+      "resources": "≈250 LUT / 0 DSP / 0 新增 BRAM36",
+      "latency": "1–2 clk"
+    },
+    {
+      "name": "a3_arbiter",
+      "function": "3A 仲裁：IDLE/AE_SETTLE/AWB_UPDATE/AF_SCAN；优先级 高光保护 > AE > AWB；AE 大步进或 clip>1% 时暂缓 AWB；AF 扫描冻结 AE/AWB；输出 lock/step 脉冲。",
+      "key_ops": [
+        "state machine",
+        "priority",
+        "lock",
+        "update period"
+      ],
+      "resources": "≈300 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1 clk"
+    },
+    {
+      "name": "telemetry",
+      "function": "UART 遥测扩展：兼容 A5 5A 14 字节包；新增 0xA5 0x5B 扩展包（frame_id、tap、flags、mean/p50/p99、clip/under、g_ae/EV/state、g_R/g_B/state、fv_log、af_pos/state、bypass、CRC16）；CSV 一行一帧。",
+      "key_ops": [
+        "packet build",
+        "CRC16",
+        "CSV format",
+        "period divider",
+        "RO readback"
+      ],
+      "resources": "≈400 LUT / 0 DSP / 0 BRAM36",
+      "latency": "每帧 1 包"
+    },
+    {
+      "name": "mode_bypass",
+      "function": "模式/旁路译码：CTRL/BYPASS/MODE_PRESET 0–9；所有旁路只改 mux、不关时钟；预设只写默认值，单寄存器可覆盖。",
+      "key_ops": [
+        "preset decode",
+        "bypass mux",
+        "default load",
+        "no clock gating"
+      ],
+      "resources": "≈200 LUT / 0 DSP / 0 BRAM36",
+      "latency": "1 clk"
+    }
+  ],
+  "modes": [
+    "MODE_PRESET 0 PASS：全旁路（BYPASS=0x07FF），原始回放对照。",
+    "MODE_PRESET 1 FULL_CHAIN：坏点/列NUC/整像素平移/羽化全开，3A 关。",
+    "MODE_PRESET 2 AE_STEP：6× 亮度阶跃（0.33→2.0→0.33），AE 闭环 + UART 收敛曲线。",
+    "MODE_PRESET 3 AE_HIGHLIGHT：5% 像素 0.90 FS，clip guard 优先。",
+    "MODE_PRESET 4 AE_NOISE：2% FS 噪声，稳态/振荡测试。",
+    "MODE_PRESET 5 AWB_COLOR：Bayer 色偏图，GW/SoG/WP 对比 + ΔE00。",
+    "MODE_PRESET 6 IR_AE：灰度/红外，AWB/CCM 强制旁路，只跑 AE。",
+    "MODE_PRESET 7 CAMERA：DVP + I2C L2 真实曝光/增益（时间盒）。",
+    "MODE_PRESET 8 AF_FV：焦栈回放 + FV 曲线 + 搜索 FSM（无马达）。",
+    "MODE_PRESET 9 A3_FULL：彩色 3A 全开 + 仲裁（AE+AWB+AF），bake-off 推荐组合。",
+    "AE_CTRL_MODE：0 步进（legacy ae_ctrl）、1 对数 P、2 PI、3 PID、4 前馈+P。",
+    "AE_METER：0 全画面均值、1 中心加权、2 p50 百分位、3 混合（p50+p99+clip）。",
+    "AWB_METHOD：0 灰度世界、1 白点 max/99%、2 SoG p=6、3 Gray-Edge（可选）、4 置信度混合、5 手动。",
+    "AF_METRIC：0 Tenengrad、1 Laplacian 方差、2 Brenner、3 L1 Tenengrad（|Gx|+|Gy|）。",
+    "AF_SEARCH：0 全扫 9 点、1 爬山、2 粗到精 5+2、3 黄金分割（仅连续马达）。",
+    "COLOR_MODE：0 IR/灰度（AWB/CCM 旁路）、1 彩色 Bayer（AWB+CCM 使能）。",
+    "TAP_SEL：0 TAP0 诊断、1 TAP1 主环、2 TAP2 接缝监测。",
+    "ALLOC_MODE：L1 数字增益（无相机）、L2 时间→模拟→数字（I2C/group hold）。",
+    "BYPASS：逐级 mux（坏点/列NUC/渐晕/几何/合并/光度/羽化/AE增益/AWB增益/拼接/统计冻结 + A3_BYPASS 扩展位）。"
+  ],
+  "integration": "【层次与数据面】board_top → isp_top（新）→ {chain_top（数据面，改造）, a3_top（3A 控制面）, csr_file, telemetry}。数据面固定为：BRAM 回放/DVP → source_mux → sim_exposure(g_ae) → bad_pixel → column_nuc →【TAP1】→ awb_gain_apply → vignetting → geometry/merge → photometric → feather → 输出。TAP0 取 sim_exposure 后、bad_pixel 前（源饱和/增益饱和诊断）；TAP1 取 column_nuc 后、渐晕/几何/拼接前（AE/AWB/AF 主统计，冻结为唯一定义，不再沿用其它文档的 TAP1 口径）；TAP2 取 feather 后（只做接缝健康/验收）。AE 数字增益仍在 TAP0 之前，保证统计能看到自己造成的饱和；AWB R/B 增益在 TAP1 之后，g_G=1（亮度中性），公共亮度只由 AE 与光度对齐管；光度对齐在拼接后只按 G/亮度标定 (g,o)，再等比例作用于三通道，避免吃掉 AWB 的颜色校正。\n【接口契约】像素流统一为 pix_valid/pix_data[15:0]/pix_x[11:0]/pix_y[11:0]/pix_sof/pix_eol/pix_frame_id[15:0]，可选 pix_ready（仅直方图节流）；模块边界全部寄存，1 px/clk。统计快照：st_sum[39:0]/st_count[17:0]/st_clip[17:0]/st_under[17:0]/hist_bank/fv_sum[47:0]，frame_end 后 1–2 拍有效。控制：cfg_* 准静态来自 CSR；g_ae_q12、g_awb_r_q12/g_awb_b_q12、ev_q12、ae_state[3:0]、awb_state[3:0]、fv_log_q12、af_pos[3:0]、af_state[3:0]、lock_ae/lock_awb。CSR：csr_addr[11:0]/csr_wdata[31:0]/csr_we/csr_re/csr_rdata[31:0]/csr_ack，同步 1–2 拍。遥测：tm_valid/tm_data[7:0]/tm_last。AF：af_start/af_done/af_best_pos/af_steps/af_fail[3:0]。\n【帧边界】帧 n 最后像素后 frame_end=1，1–2 拍锁存 sum/count/clip/hist bank/FV；控制器在 FRAME_GAP（默认 256 clk，30 fps 下 2.56 µs）内完成 log/PI/分配；下一个 frame_start 把 shadow 的 g_next 搬进 active。统计帧 n、执行帧 n+1：commit 延迟 1 帧（33.3 ms），闭环响应 2 帧（66.7 ms）；AF 每步再等 1–2 帧稳定。所有阈值/增益寄存器双缓冲，写 CSR 随时可写、frame_end 提交；TAP/源切换也只在帧边界。\n【寄存器】保留 exp3a 的 0x0000–0x063F 映射。新增：0x0024 A3_BYPASS（bit0 AE hist、bit1 AWB stats、bit2 AF FV、bit3 CCM、bit4 flicker、bit5 lane merge）；0x0150 AE_HIST_CTRL、0x0154/0x0158/0x015C P50/P95/P99、0x0160 UNDER、0x0164 AE_CTRL_MODE、0x0168/0x016C KI/KD、0x0170 FF_GAIN、0x0174 ALLOC_MODE、0x0178 FLICKER_HZ、0x017C EV、0x0180–0x018C AE_ROI；0x023C AWB_METHOD、0x0240 SOG_P、0x0244 WP_PCT、0x0248/0x024C CCT_MIN/MAX、0x0250 IIR、0x0254 CONF、0x0258/0x025C TRIM_R/B；0x0324 AF_SEARCH_MODE、0x0328/0x032C/0x0330 SCAN_MIN/MAX/STEP、0x0334 FV_HI、0x0338 STEPS/FAIL、0x033C STACK_BASE，0x0314 AF_METRIC 扩为 3 bit（0 Tenengrad、1 Laplacian、2 Brenner、3 L1）。默认值保持上电行为：AE_CTRL_MODE=0（legacy step）、AE_METER=0（mean）、AWB_METHOD=0（GW）、AF_METRIC=0（Tenengrad）；MODE_PRESET=9 切到 bake-off 推荐组合（AE hybrid p50+PI+FF、AWB hybrid SoG+GW+WP+CCT、AF Tenengrad 5+2），只有量化对比胜出后才改默认值。\n【与现有 ae_stats/ae_ctrl 的关系】不重写、不删文件：ae_stats.v 原样例化，作为 legacy 均值/clip 通道与回归基准；ae_ctrl.v 原样例化，作为 AE_CTRL_MODE=0 的步进模式；ae_ctrl_v2 在模式 1–4 接管，输出经同一 g_ae 影子寄存器 mux。tb_ae.v、key0 切 AE、UART A5 5A 包、0x0100–0x014C 语义全部保持；新功能只用追加地址与扩展包。chain_top 只改三处：暴露 TAP0/1/2 与 frame_start/frame_id，插入 awb_gain_apply 级，增加 FRAME_GAP 与 AF 焦栈复用。\n【仲裁与分工】a3_arbiter 状态 IDLE/AE_SETTLE/AWB_UPDATE/AF_SCAN；优先级 高光保护 > AE > AWB；AE 大步进或 clip>1% 时暂缓 AWB；AF 扫描时 lock_ae/lock_awb=1。AWB 只输出相对通道增益（g_G=1），不承担亮度；光度对齐只做路间 G/亮度 (g,o)，不做通道间；NUC 的暗场偏置在 L2 用 B_eff=B×g_ae 或按增益换表。\n【遥测】兼容 A5 5A 14 字节包；新增 0xA5 0x5B 扩展包：ver、frame_id、tap、flags、mean_L/R、p50_L/R、p99、clip_q16、under_q16、g_ae、ev_q12、ae_state、g_R、g_B、awb_state、fv_log、af_pos、af_state、bypass、CRC16。115200 下 30 fps 约 2.4–3 KB/s，余量足够；CSV 一行一帧直接画收敛曲线。ILA 探针：frame_start/end、tap、g_ae、g_R/g_B、mean/p50/p99、clip、hist_bank、FV、af_state、arb_state。\n【时钟/时序】本周单 100 MHz 系统/像素时钟（板级 50 MHz 经 MMCM），DVP PCLK 走异步 FIFO，UART 留 50 MHz 域；复位同步释放。现有 100 MHz WNS +0.009 ns，新增逻辑必须模块边界寄存；AWB 增益乘法 2–3 级 DSP 流水，AF Sobel/直方图 RMW 全部寄存器化，log/exp 只在消隐期多周期执行；每个新模块先 OOC 综合，fmax≥125 MHz 才进整链，否则降 75 MHz 并记录。\n【验证】Python 浮点+定点黄金（新增 Bayer/光源/色卡、AF 焦栈、直方图/百分位）→ xsim 逐位/逐帧 → 上板 UART CSV/ILA。RTL 与定点黄金逐位一致或给出误差界：AE 增益 <1%、AWB 角误差 <0.5°、FV 相对误差 <2%。所有对比方法共用同一 TAP1、同一限幅/斜率/死区，保证公平。",
+  "resource_totals": "3A 增量（首版，不含可选 GE/CCM/16 路聚合）：≈9.6k LUT（7.1% of 134.6k）、14 DSP（1.9% of 740）、2 BRAM36（0.55% of 365）；加 10–15% 综合余量约 10.5–11k LUT（7.8–8.2%）。分项：AE ≈1.95k LUT/6 DSP/1 BRAM36（legacy 150L + hist 350L + pct 250L + ctrl 700L + alloc 300L + gain 200L）；AWB ≈2.05k LUT/3 DSP/0 BRAM36（stats 400L + WP 200L + SoG 500L + ctrl 800L + gain 150L）；AF ≈1.85k LUT/3 DSP/1 BRAM36（ROI 150L + FV 900L + norm 250L + search 300L + stack 250L）；公共/集成 ≈3.75k LUT/2 DSP（CSR 900L + math 600L + frame 250L + tap 200L + front 400L + arb 300L + telemetry 400L + mode 200L + top glue 500L）。可选：Gray-Edge +1.2k LUT/0–1 DSP/1 BRAM36；CCM +0.5k LUT/9 DSP；AWB 99% 分位 +0.3k LUT/1 BRAM36；tile AWB +0.6k LUT/1 BRAM36；16 路 AE 聚合 +1.5k LUT/1 DSP。全可选时 ≈13.7k LUT（10.2%）、26 DSP（3.5%）、5 BRAM36。与现有链合计（现有 3.6k LUT/6 DSP/128 BRAM36，512×256 回放 35.1%）：基线 ≈13–14.5k LUT（9.7–10.8%）、20 DSP（2.7%）、130 BRAM36（35.6%）；全可选 ≈17–18k LUT（12.6–13.4%）、32 DSP（4.3%）、133 BRAM36（36.4%）。BRAM 按 checks 实测口径冻结，不沿用旧 228/62.5%：512×512×16 单帧 128 BRAM36（35.07%）、双帧 256（70.1%）；512×256×16 单帧 64、双帧 128（35.1%，与当前上板报告一致）；960×512×16 整帧约 240（65.8%，不做输出帧缓存）。512² 双帧 + 3A 2–5 块 + ILA 3–5 块约 262–266（71.8–72.9%），低于 80% 验收线但接近；若再加 AWB 分位/GE/tile 直方图会逼近 80%，必须走 8-bit 存图或单帧+移位预案。所有数字为综合前估算，以 OOC 综合报告冻结。",
+  "risks": [
+    "100 MHz 时序：现有链 WNS 仅 +0.009 ns，新增 AWB 增益乘法、AF Sobel 3×3、直方图 RMW 都落在像素路径。硬门槛是每个新模块 OOC 综合 fmax≥125 MHz、整链 WNS≥0；不过就把 AWB 乘法 2–3 级流水、AF 独立并行支路、log/exp 放帧消隐多周期，仍不过则降 75 MHz 并如实记录，不改约束凑时序。",
+    "BRAM 按 checks 实测口径：512²×16 单帧 128、双帧 256=70.1%（不是旧 228/62.5%）；加 3A 2–5 块与 ILA 3–5 块到 71.8–72.9%，逼近 80% 验收线，再上 AWB 分位/GE/tile 直方图会逼近或超过 80%。降级顺序：8-bit 存图+读出左移扩展（双帧 128）→ 程序化场景生成（阶跃/饱和/LFSR 噪声不占帧存）→ 单帧+第二路移位 → ILA 深度 512、探针 ≤64 bit → AF 焦栈用 8×128×128 ROI 复用一帧；不要做 960×512 整帧输出缓存（约 240 BRAM36）。",
+    "彩色前端缺失是 AWB 全 RTL 的前置条件：py/golden 与 py/rtl 目前都是单通道灰度（C01–C10 无 color 字段），必须先补 Bayer 彩色黄金模型、CFA/光源/色卡场景与 .mem 生成；否则 AWB 统计/增益/ΔE 只能空跑，无法验收，也不能把灰度指标当彩色指标。",
+    "无相机/无马达：AWB/AF 只有 L1 证据（合成/彩色测试图、BRAM 焦栈），不能承诺真实传感器 AWB 或自动对焦；报告必须逐项标注 L1/L2，AF 只能写 FV 已验证、自动对焦未验证；相机分支只作加分项并设 18:00 冻结线。",
+    "SoG 定点陷阱：p=6 的幂运算动态范围大，逐像素 log2/exp2 在 Q0.16 下暗端会下溢（对 p=6 贡献可忽略但要量化）；不能把 log 均值当 SoG（那是几何平均，p→0），必须累加 x^p 幂值再取 1/p 次幂。p 与裁剪阈值先 Python 对比再冻 RTL 参数。",
+    "直方图吞吐：256-bin 读改写 2 拍/像素；100 MHz、15.7 Mpx/s 有余量，但全尺寸 419 Mpx/s 需多 bank/4 px/clk/抽样；2-lane TDM 在 50 MHz 下占用约 63%，必须加 FIFO 与 ready 节流，否则丢统计。16 路不能把 2 路资源直接乘 8 而不改架构。",
+    "AE/AWB 互调：AWB 改 R/B 会改变 AE 亮度代理（若用四相平均）；必须 g_G=1、AE 用 G 或亮度、AWB 时间常数慢于 AE（IIR 1/8–1/16 vs AE 每帧），并由 arbiter 保证同一帧不出现 AE 与 AWB 同时大幅改增益。",
+    "帧边界与消隐：BRAM 回放没有真实消隐，frame_end 后立即重启会让控制器算不完；必须加 FRAME_GAP（≥256 clk）或把更新分散到多帧，否则 g_ae 更新会丢帧/撕裂；DVP 分支的 frame_end 要跨时钟同步后再提交。",
+    "log/exp 量化极限环：LUT+线性插值误差约 0.5–1%，配合 2% 死区安全；若死区小于 1% 可能在小误差下抖动，首轮实测后冻结死区（建议 ≥1.5%），并把 log/exp 误差纳入定点黄金对比。",
+    "AF 归一化/低纹理：mean² 归一化在暗 ROI 放大噪声，必须设最小均值门限并报 AF_FAIL；Laplacian 方差在噪声下可能有假峰，默认 Tenengrad，Laplacian 仅作可选模式；搜索峰值在边界时扩大范围或换 ROI，不能静默锁定错误位置。",
+    "焦栈存储：9 级全帧 512²×16 约 37.7 Mb（约 1048 BRAM36）远超 365；本周只能复用 512×256 帧区的 8×128×128 ROI 焦栈或 PC 流式，不能承诺 9 级全帧；如需 9 级全帧必须 DDR3，且 128×128×9×16 约 2.36 Mb（66–72 BRAM36）也要单独做预算。",
+    "寄存器/回归兼容：现有 tb_ae、UART A5 5A 包、key0 行为不能破坏；所有新功能用追加地址与扩展包，legacy ae_stats/ae_ctrl 原样例化，MODE_PRESET 默认不改变上电行为；TAP1 定义必须唯一（本设计冻结为 BPC+列NUC 后、渐晕/几何/拼接前）。",
+    "数学共享争用：AE/AWB/AF 都在 frame_end 后请求 log/exp/div，若不分时会产生长尾；用固定优先级（AE→AWB→AF）与 256 clk FRAME_GAP 预算，AF 可延到下一帧，但 AF 扫描步进要相应计入帧数。",
+    "多路扩展：16 路逐路统计+全局决策需要 16× 累加器与中位数网络；当前只设计 2 路 TDM，16 路要么复制统计引擎要么降采样/分帧轮询，不能把 2 路资源直接乘 8 而不改架构；逐路 trim 与 group hold 也要在 L2 才真正生效。"
+  ]
+}

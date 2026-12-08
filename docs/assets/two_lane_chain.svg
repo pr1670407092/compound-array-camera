@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1000" viewBox="0 0 1800 1000" font-family="Microsoft YaHei, Noto Sans SC, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    </marker>
+    <marker id="arrowDashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .box { fill:#ffffff; stroke:#334155; stroke-width:1.6; rx:10; filter:url(#shadow); }
+      .boxData { fill:#eff6ff; stroke:#2563eb; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .boxStats { fill:#f0fdf4; stroke:#16a34a; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .boxCtrl { fill:#fff7ed; stroke:#ea580c; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .boxOut { fill:#f8fafc; stroke:#64748b; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .t { font-size:15px; fill:#0f172a; font-weight:600; }
+      .ts { font-size:12.5px; fill:#475569; }
+      .tk { font-size:11.5px; fill:#64748b; }
+      .ttl { font-size:30px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:15px; fill:#475569; }
+      .lane { font-size:15px; font-weight:700; fill:#1e293b; }
+      .flow { stroke:#334155; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .flowBlue { stroke:#2563eb; stroke-width:2.2; fill:none; marker-end:url(#arrowBlue); }
+      .flowGreen { stroke:#16a34a; stroke-width:1.9; fill:none; marker-end:url(#arrowGreen); }
+      .ctrl { stroke:#b45309; stroke-width:1.8; fill:none; stroke-dasharray:7 6; marker-end:url(#arrowDashed); }
+      .note { fill:#f8fafc; stroke:#cbd5e1; stroke-width:1.2; rx:10; }
+      .legend { font-size:13px; fill:#475569; }
+      .tag { font-size:11px; fill:#2563eb; font-weight:700; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1800" height="1000" fill="#f8fafc"/>
+  <text class="ttl" x="40" y="52">2 路链路 · 双路 TAP1（2026-12-07）</text>
+  <text class="sub" x="40" y="82">2×512×256 U16 · 960×255 · 50 MHz · CAL bitstream：18,197 LUT / 2,778 FF / 128 BRAM / 14 DSP / WNS +1.185 ns</text>
+
+  <!-- ================= L lane ================= -->
+  <text class="lane" x="40" y="138">Lane L</text>
+  <rect class="boxData" x="40" y="150" width="150" height="66"/>
+  <text class="t" x="54" y="176">bayer_source L</text>
+  <text class="ts" x="54" y="197">512×256 U16</text>
+  <rect class="boxData" x="220" y="150" width="130" height="66"/>
+  <text class="t" x="234" y="176">AE 增益</text>
+  <text class="ts" x="234" y="197">Q4.12</text>
+  <rect class="boxData" x="380" y="150" width="130" height="66"/>
+  <text class="t" x="394" y="176">BPC</text>
+  <text class="ts" x="394" y="197">3×3 中值</text>
+  <rect class="boxData" x="540" y="150" width="130" height="66"/>
+  <text class="t" x="554" y="176">列 NUC</text>
+  <text class="ts" x="554" y="197">b/G，Q16</text>
+  <path class="flowBlue" d="M190 183 H220"/>
+  <path class="flowBlue" d="M350 183 H380"/>
+  <path class="flowBlue" d="M510 183 H540"/>
+
+  <!-- ================= R lane ================= -->
+  <text class="lane" x="40" y="258">Lane R</text>
+  <rect class="boxData" x="40" y="270" width="150" height="66"/>
+  <text class="t" x="54" y="296">bayer_source R</text>
+  <text class="ts" x="54" y="317">512×256 U16</text>
+  <rect class="boxData" x="220" y="270" width="130" height="66"/>
+  <text class="t" x="234" y="296">AE 增益</text>
+  <text class="ts" x="234" y="317">Q4.12</text>
+  <rect class="boxData" x="380" y="270" width="130" height="66"/>
+  <text class="t" x="394" y="296">BPC</text>
+  <text class="ts" x="394" y="317">3×3 中值</text>
+  <rect class="boxData" x="540" y="270" width="130" height="66"/>
+  <text class="t" x="554" y="296">列 NUC</text>
+  <text class="ts" x="554" y="317">b/G，Q16</text>
+  <path class="flowBlue" d="M190 303 H220"/>
+  <path class="flowBlue" d="M350 303 H380"/>
+  <path class="flowBlue" d="M510 303 H540"/>
+
+  <!-- ================= main path L ================= -->
+  <rect class="boxData" x="720" y="150" width="120" height="66"/>
+  <text class="t" x="734" y="176">AWB 增益</text>
+  <text class="ts" x="734" y="197">Q4.12，G=1</text>
+  <rect class="boxData" x="870" y="150" width="120" height="66"/>
+  <text class="t" x="884" y="176">渐晕</text>
+  <text class="ts" x="884" y="197">64×64 Q1.16</text>
+  <rect class="boxData" x="1020" y="150" width="120" height="66"/>
+  <text class="t" x="1034" y="176">光度</text>
+  <text class="ts" x="1034" y="197">Q4.12 + offset</text>
+  <path class="flowBlue" d="M670 183 H720"/>
+  <path class="flowBlue" d="M840 183 H870"/>
+  <path class="flowBlue" d="M990 183 H1020"/>
+
+  <!-- ================= main path R ================= -->
+  <rect class="boxData" x="720" y="270" width="120" height="66"/>
+  <text class="t" x="734" y="296">AWB 增益</text>
+  <text class="ts" x="734" y="317">Q4.12，G=1</text>
+  <rect class="boxData" x="870" y="270" width="120" height="66"/>
+  <text class="t" x="884" y="296">渐晕</text>
+  <text class="ts" x="884" y="317">64×64 Q1.16</text>
+  <rect class="boxData" x="1020" y="270" width="120" height="66"/>
+  <text class="t" x="1034" y="296">光度</text>
+  <text class="ts" x="1034" y="317">Q4.12 + offset</text>
+  <path class="flowBlue" d="M670 303 H720"/>
+  <path class="flowBlue" d="M840 303 H870"/>
+  <path class="flowBlue" d="M990 303 H1020"/>
+  <text class="tk" x="722" y="240">L/R 各一套实例</text>
+
+  <!-- ================= stitch / output ================= -->
+  <rect class="boxData" x="1170" y="190" width="170" height="100"/>
+  <text class="t" x="1186" y="226">水平 stitch</text>
+  <text class="ts" x="1186" y="248">overlap 64 / 双 bank</text>
+  <text class="ts" x="1186" y="269">demo 硬缝 · CAL 羽化</text>
+  <path class="flowBlue" d="M1140 183 H1155 V240 H1170"/>
+  <path class="flowBlue" d="M1140 303 H1155 V270 H1170"/>
+  <rect class="boxOut" x="1380" y="190" width="160" height="100"/>
+  <text class="t" x="1396" y="226">大图输出</text>
+  <text class="ts" x="1396" y="248">960×255 U16</text>
+  <text class="ts" x="1396" y="269">frame_end</text>
+  <path class="flow" d="M1340 240 H1380"/>
+
+  <!-- ================= TAP1 sampler ================= -->
+  <path class="flowBlue" d="M680 183 V410 H720"/>
+  <path class="flowBlue" d="M690 303 V440 H720"/>
+  <rect class="boxStats" x="720" y="380" width="200" height="90"/>
+  <text class="t" x="734" y="406">TAP1 sampler（双路）</text>
+  <text class="ts" x="734" y="428">L/R 每 2 px 交替</text>
+  <text class="ts" x="734" y="449">每路先过 PG/PO 光度预校正</text>
+  <text class="tag" x="734" y="466">2-pixel group：四相平衡</text>
+
+  <!-- stats fifo -->
+  <rect class="boxStats" x="950" y="380" width="150" height="90"/>
+  <text class="t" x="964" y="408">stats_fifo</text>
+  <text class="ts" x="964" y="430">64 深 × 37 bit</text>
+  <text class="ts" x="964" y="451">写 1 px / 2 clk</text>
+  <path class="flowGreen" d="M920 425 H950"/>
+
+  <!-- AWB / AE stats -->
+  <rect class="boxStats" x="1130" y="350" width="170" height="76"/>
+  <text class="t" x="1144" y="376">AWB stats</text>
+  <text class="ts" x="1144" y="397">四相 sum / hist</text>
+  <text class="ts" x="1144" y="416">SoG / WP-P99</text>
+  <rect class="boxStats" x="1130" y="440" width="170" height="76"/>
+  <text class="t" x="1144" y="466">AE hist</text>
+  <text class="ts" x="1144" y="487">256 bin / sum</text>
+  <text class="ts" x="1144" y="506">p50 / p99 / clip</text>
+  <path class="flowGreen" d="M1100 425 H1115 V388 H1130"/>
+  <path class="flowGreen" d="M1100 425 H1115 V478 H1130"/>
+
+  <!-- AWB / AE ctrl -->
+  <rect class="boxCtrl" x="1330" y="350" width="170" height="76"/>
+  <text class="t" x="1344" y="376">AWB 控制</text>
+  <text class="ts" x="1344" y="397">WP-P99 默认</text>
+  <text class="ts" x="1344" y="416">gR/gB Q4.12</text>
+  <rect class="boxCtrl" x="1330" y="440" width="170" height="76"/>
+  <text class="t" x="1344" y="466">AE 控制 M1</text>
+  <text class="ts" x="1344" y="487">target 0x7333</text>
+  <text class="ts" x="1344" y="506">clamp 0.25–8.0</text>
+  <path class="flowGreen" d="M1300 388 H1330"/>
+  <path class="flowGreen" d="M1300 478 H1330"/>
+
+  <!-- ================= gain latch / feedback ================= -->
+  <rect class="boxCtrl" x="1540" y="390" width="160" height="86"/>
+  <text class="t" x="1554" y="416">增益锁存</text>
+  <text class="ts" x="1554" y="437">下一帧生效</text>
+  <text class="ts" x="1554" y="458">gR/gB/ae Q4.12</text>
+  <path class="ctrl" d="M1500 388 H1520 V420 H1540"/>
+  <path class="ctrl" d="M1500 478 H1520 V446 H1540"/>
+  <!-- AWB feedback: bus above, down left of AWB boxes -->
+  <path class="ctrl" d="M1700 420 H1730 V110 H700 V303"/>
+  <path class="ctrl" d="M700 183 H720"/>
+  <path class="ctrl" d="M700 303 H720"/>
+  <!-- AE feedback: bus above, down left of AE boxes -->
+  <path class="ctrl" d="M1700 446 H1750 V90 H210 V303"/>
+  <path class="ctrl" d="M210 183 H220"/>
+  <path class="ctrl" d="M210 303 H220"/>
+  <text class="tk" x="1560" y="370">gR/gB 回灌</text>
+  <text class="tk" x="1560" y="540" fill="#b45309">ae 回灌两路</text>
+
+  <!-- ================= AF branch (L only) ================= -->
+  <path class="flowGreen" d="M670 183 H690 V600 H720"/>
+  <rect class="boxStats" x="720" y="570" width="170" height="70"/>
+  <text class="t" x="734" y="596">AF（仅 L）</text>
+  <text class="ts" x="734" y="617">af_luma2x2 255×127</text>
+  <rect class="boxStats" x="920" y="570" width="180" height="70"/>
+  <text class="t" x="934" y="596">win3x3 + Tenengrad</text>
+  <text class="ts" x="934" y="617">Sobel 1/2/1</text>
+  <rect class="boxStats" x="1130" y="570" width="170" height="70"/>
+  <text class="t" x="1144" y="596">FV / ROI</text>
+  <text class="ts" x="1144" y="617">126×126@(64,0)</text>
+  <path class="flowGreen" d="M890 605 H920"/>
+  <path class="flowGreen" d="M1100 605 H1130"/>
+  <text class="tk" x="724" y="660">等效输入 252×252@(128,0)；不做逐镜头马达闭环</text>
+
+  <!-- ================= UART ================= -->
+  <path class="flow" d="M1255 290 V340 H1315 V540 H1480 V610 H1500"/>
+  <rect class="boxOut" x="1500" y="570" width="250" height="80"/>
+  <text class="t" x="1514" y="596">UART A5 5C</text>
+  <text class="ts" x="1514" y="617">14 B：frame + gR + gB + ae + chk32</text>
+  <text class="ts" x="1514" y="638">115200 8N1，每帧一包</text>
+  <text class="tk" x="1268" y="360">frame_end</text>
+
+  <!-- ================= legend / notes ================= -->
+  <rect class="note" x="40" y="700" width="1120" height="130"/>
+  <text class="t" x="58" y="728">读图</text>
+  <line x1="58" y1="750" x2="120" y2="750" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+  <text class="legend" x="132" y="755">像素主路（U16 行流）</text>
+  <line x1="330" y1="750" x2="392" y2="750" stroke="#16a34a" stroke-width="1.9" marker-end="url(#arrowGreen)"/>
+  <text class="legend" x="404" y="755">统计 / AF 支路</text>
+  <line x1="560" y1="750" x2="622" y2="750" stroke="#b45309" stroke-width="1.8" stroke-dasharray="7 6" marker-end="url(#arrowDashed)"/>
+  <text class="legend" x="634" y="755">每帧增益回灌（下一帧生效）</text>
+  <text class="legend" x="58" y="782">TAP1 = BPC + 列 NUC 之后，AWB/渐晕/光度/stitch 之前；双路统计在 TAP1 做，主路吞吐不变。</text>
+  <text class="legend" x="58" y="804">CAL bitstream：SHA256 bf3731bb…；2 路 demo bitstream 未重建，旧 5c27ad03… 早于双路 TAP1。</text>
+  <text class="legend" x="58" y="826">无板：只有 xsim / 综合 / 实现；未烧录、未抓 UART、未接真实相机。</text>
+
+  <rect class="note" x="1190" y="700" width="560" height="130"/>
+  <text class="t" x="1208" y="728">关键边界</text>
+  <text class="legend" x="1208" y="753">AF 仍是 lane L 单路；3/4 级是拼后单流，不是每路一条。</text>
+  <text class="legend" x="1208" y="775">mesh/bicubic 配准是独立 hires 链，不在 unified_top 内。</text>
+  <text class="legend" x="1208" y="797">TAP1 光度预校正与主路“渐晕后光度”不是逐位同一级；</text>
+  <text class="legend" x="1208" y="819">CAL 上两者统计均值差 &lt;0.08%。</text>
+</svg>

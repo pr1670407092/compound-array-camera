@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>十亿像素实时链路：1 GP / 25 fps 方案汇总</title>
+<meta name="description" content="10 亿像素、25 fps 工业相机阵列的配置、资源、链路、带宽、预算与检测算力估算。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#ffffff;
+    --ink:#0d1526;
+    --body:#334155;
+    --muted:#667085;
+    --line:#e6eaf1;
+    --soft:#f7f9fc;
+    --blue:#2a78d6;
+    --blue-ink:#1d5fa8;
+    --orange:#eb6834;
+    --aqua:#1baf7a;
+    --violet:#6250d6;
+    --red:#e34948;
+    --yellow:#eda100;
+    --grad:linear-gradient(100deg,#2a78d6 0%,#6250d6 52%,#eb6834 100%);
+    --radius:14px;
+    --shadow:0 1px 2px rgba(13,21,38,.04),0 16px 40px rgba(13,21,38,.05);
+    --max:1180px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--body);
+    font-family:"Noto Sans SC","Microsoft YaHei UI","Segoe UI Variable Text",system-ui,sans-serif;
+    font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4,.num,.display{font-family:"Space Grotesk","Noto Sans SC","Microsoft YaHei UI",sans-serif}
+  h1,h2,h3,h4{margin:0;color:var(--ink);letter-spacing:-.02em}
+  p{margin:0}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:4px}
+  .num{font-variant-numeric:tabular-nums}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 32px}
+
+  /* ---------- hero ---------- */
+  .hero{max-width:var(--max);margin:0 auto;padding:64px 32px 34px;display:grid;grid-template-columns:1.08fr .92fr;gap:54px;align-items:center;position:relative}
+  .hero::before{content:"";position:absolute;right:-120px;top:-80px;width:520px;height:420px;pointer-events:none;
+    background:radial-gradient(closest-side,rgba(42,120,214,.08),transparent 70%);}
+  .kicker{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);letter-spacing:.01em}
+  .kicker i{display:block;width:9px;height:9px;border-radius:50%;background:var(--grad);box-shadow:0 0 0 4px rgba(42,120,214,.08)}
+  h1{font-size:clamp(42px,5.2vw,72px);line-height:1.03;font-weight:700;letter-spacing:-.045em;margin:18px 0 0;
+    background:linear-gradient(100deg,#1d5fa8 0%,#4c3bb0 52%,#b84217 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .h1-rule{width:112px;height:6px;border-radius:3px;background:var(--grad);margin:22px 0 22px}
+  .lede{max-width:540px;font-size:15.5px;color:var(--body)}
+  .lede b{color:var(--ink);font-weight:500}
+  .hero-stats{display:flex;width:fit-content;margin-top:28px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .hero-stat{padding:12px 20px;border-right:1px solid var(--line)}
+  .hero-stat:last-child{border-right:0}
+  .hero-stat b{display:block;font-family:"Space Grotesk";font-size:23px;line-height:1.15;color:var(--ink);font-weight:600;white-space:nowrap}
+  .hero-stat span{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap}
+  .hero-stat:nth-child(1) b{color:var(--blue)}
+  .hero-stat:nth-child(2) b{color:var(--orange)}
+  .hero-stat:nth-child(3) b{color:var(--violet)}
+
+  .rail-card{border:1px solid var(--line);border-radius:18px;padding:18px 18px 20px;background:
+    linear-gradient(#fff,#fff) padding-box,
+    radial-gradient(circle at 1px 1px,#e8edf4 1px,transparent 1px) border-box;
+    background-size:auto,18px 18px;box-shadow:var(--shadow)}
+  .rail-title{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:12px}
+  .rail-title .num{color:var(--ink);font-weight:500}
+  .rail{display:grid}
+  .rail-row{display:grid;grid-template-columns:42px 1fr auto;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .rail-row h3{font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+  .rail-row p{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:1px}
+  .rail-tag{font-family:"Space Grotesk";font-size:10.5px;color:var(--muted);white-space:nowrap;text-align:right}
+  .rail-link{height:26px;margin-left:32px;border-left:2px dashed #dbe3ee;position:relative}
+  .rail-link span{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-family:"Space Grotesk";font-size:10px;color:var(--muted);white-space:nowrap}
+  .ico{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;flex:none}
+  .ico svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .ico-blue{color:var(--blue);background:#edf4fe}
+  .ico-orange{color:var(--orange);background:#fff1ea}
+  .ico-aqua{color:var(--aqua);background:#e9f8f2}
+  .ico-violet{color:var(--violet);background:#f0edfd}
+  .ico-red{color:var(--red);background:#fdeeee}
+  .ico-yellow{color:#a46a00;background:#fff6e5}
+
+  /* ---------- kpis ---------- */
+  .kpis{max-width:var(--max);margin:10px auto 0;padding:0 32px;display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .kpi{padding:20px 18px 20px 0;border-right:1px solid var(--line)}
+  .kpi:last-child{border-right:0}
+  .kpi .tick{width:20px;height:3px;border-radius:2px;margin-bottom:10px}
+  .kpi b{display:block;font-family:"Space Grotesk";font-size:22px;line-height:1.2;color:var(--ink);font-weight:600;letter-spacing:-.02em}
+  .kpi span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+  .kpi:nth-child(1) .tick{background:var(--blue)} .kpi:nth-child(1) b{color:var(--blue)}
+  .kpi:nth-child(2) .tick{background:var(--orange)} .kpi:nth-child(2) b{color:var(--orange)}
+  .kpi:nth-child(3) .tick{background:var(--aqua)} .kpi:nth-child(3) b{color:var(--aqua)}
+  .kpi:nth-child(4) .tick{background:var(--violet)} .kpi:nth-child(4) b{color:var(--violet)}
+  .kpi:nth-child(5) .tick{background:var(--red)} .kpi:nth-child(5) b{color:var(--red)}
+  .kpi:nth-child(6) .tick{background:var(--yellow)} .kpi:nth-child(6) b{color:#8a5a00}
+
+  /* ---------- sections ---------- */
+  .sec{max-width:var(--max);margin:0 auto;padding:74px 32px 0}
+  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin-bottom:26px}
+  .sec-head .mark{width:42px;height:4px;border-radius:2px;background:var(--grad);margin-bottom:12px}
+  .sec-head h2{font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.03em}
+  .sec-head p{max-width:520px;font-size:13.5px;color:var(--muted);line-height:1.7}
+  .subhead{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 22px}
+  .subhead .mark{width:42px;height:4px;border-radius:2px;background:var(--grad);margin-bottom:12px}
+  .subhead h3{font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.03em}
+  .subhead p{max-width:560px;font-size:13px;color:var(--muted);line-height:1.7}
+  .note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}
+  .note b{color:var(--ink);font-weight:500}
+
+  .table-wrap{width:100%;max-width:100%;overflow-x:auto;border-top:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+  th{text-align:left;font-weight:500;color:var(--muted);font-size:11px;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap;letter-spacing:.01em}
+  td{padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:middle;color:var(--body)}
+  td.num{color:var(--ink);font-weight:500}
+  tr.sel td{background:#f4f8ff}
+  tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:500;line-height:1.5;white-space:nowrap}
+  .pill-blue{background:#eaf2fe;color:var(--blue-ink)}
+  .pill-orange{background:#fff0e8;color:#a84217}
+  .pill-aqua{background:#e8f8f1;color:#0b6e4c}
+  .pill-violet{background:#efedfd;color:#4c3bb0}
+  .pill-red{background:#fdecec;color:#a82e2d}
+  .pill-gray{background:#f2f4f8;color:#546174}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+  .dot-blue{background:var(--blue)} .dot-orange{background:var(--orange)} .dot-aqua{background:var(--aqua)}
+  .dot-violet{background:var(--violet)} .dot-red{background:var(--red)} .dot-yellow{background:var(--yellow)}
+
+  .callout{border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:0 12px 12px 0;padding:15px 18px;background:#fff}
+  .callout p{font-size:13px;color:var(--body);line-height:1.7}
+  .callout strong{color:var(--ink);font-weight:600}
+
+  /* ---------- chain ---------- */
+  .chain{display:grid;gap:0}
+  .stage{display:grid;grid-template-columns:74px minmax(0,1fr);gap:18px;align-items:start}
+  .stage-no{padding-top:17px;text-align:right;font-family:"Space Grotesk";color:#9aa4b5;font-size:10.5px;line-height:1.3}
+  .stage-no b{display:block;font-size:19px;color:#c3cad6;font-weight:500;letter-spacing:-.02em}
+  .stage-body{min-width:0}
+  .node{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff}
+  .node-wide{width:100%}
+  .node-head{display:flex;align-items:center;gap:12px;min-width:0}
+  .node h3{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+  .node h4{font-size:13px;font-weight:600;margin-bottom:2px}
+  .node p{font-size:11px;color:var(--muted);line-height:1.55}
+  .node .foot{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-family:"Space Grotesk";font-size:10.5px;color:var(--muted)}
+  .switch-ports{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+  .port{font-family:"Space Grotesk";font-size:10px;line-height:1.4;padding:4px 8px;border-radius:6px;border:1px solid #cfe6db;background:#eaf8f1;color:#0b6e4c;white-space:nowrap}
+  .port-out{background:#eaf2fe;border-color:#c9ddfa;color:#1d5fa8}
+  .switch-arrow{font-size:13px;color:#98a2b3;line-height:1}
+  .cam-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:12px}
+  .cam-grid.ten{grid-template-columns:repeat(5,1fr)}
+  .cam-grid .cam{display:flex;align-items:center;justify-content:center;height:30px;border:1px solid #dbe7fb;border-radius:7px;color:var(--blue);background:#f7fbff}
+  .cam-grid svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .group4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .group2{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+  .connector{display:flex;align-items:center;gap:12px;margin:0 0 0 92px;height:34px}
+  .connector .line{flex:1;height:2px;background:linear-gradient(90deg,#d6e2f2,#e9edf4);position:relative}
+  .connector .line::after{content:"";position:absolute;right:0;top:-3px;width:8px;height:8px;border-right:2px solid #c3cfdf;border-top:2px solid #c3cfdf;transform:rotate(45deg)}
+  .connector .bw{font-family:"Space Grotesk";font-size:10px;color:var(--muted);white-space:nowrap}
+  .connector .bw b{color:var(--ink);font-weight:500}
+  .options{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  .option{border:1px solid var(--line);border-radius:14px;padding:15px 16px;background:#fff}
+  .option h4{font-size:13px;margin:9px 0 4px}
+  .option p{font-size:11.5px;color:var(--muted);line-height:1.65}
+  .option .math{font-family:"Space Grotesk";font-size:10.5px;color:var(--body);margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+
+  /* ---------- budget range chart ---------- */
+  .range-chart{display:grid;gap:12px;margin-top:6px}
+  .range-row{display:grid;grid-template-columns:170px minmax(0,1fr) 116px;gap:16px;align-items:center}
+  .range-label{font-size:12.5px;color:var(--ink);display:flex;align-items:center}
+  .range-track{height:12px;background:#f1f4f9;border-radius:6px;position:relative;overflow:hidden}
+  .range-span{position:absolute;top:0;height:12px;border-radius:6px;background:var(--blue)}
+  .range-val{font-family:"Space Grotesk";font-size:11px;color:var(--body);text-align:right;white-space:nowrap}
+  .range-axis{display:grid;grid-template-columns:170px minmax(0,1fr) 116px;gap:16px;margin-top:2px}
+  .axis{position:relative;height:20px;border-top:1px solid var(--line);font-family:"Space Grotesk";font-size:9.5px;color:var(--muted)}
+  .axis span{position:absolute;top:5px;transform:translateX(-50%)}
+  .axis span:first-child{transform:none}
+  .axis span:last-child{transform:translateX(-100%)}
+  .axis-note{font-size:10px;color:var(--muted);text-align:right;margin-top:2px}
+
+  /* ---------- bandwidth chart ---------- */
+  .bw-chart{display:grid;gap:14px;margin-top:8px}
+  .bw-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .legend{display:flex;gap:16px;font-size:11px;color:var(--muted)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:0}
+  .bw-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+  .bw-label{font-size:12px;color:var(--ink);line-height:1.4}
+  .bw-bars{display:grid;gap:5px}
+  .bar-line{display:grid;grid-template-columns:34px minmax(0,1fr) 74px;gap:8px;align-items:center}
+  .bar-name{font-size:10px;color:var(--muted);text-align:right}
+  .bar-track{height:9px;background:#f1f4f9;border-radius:5px;position:relative}
+  .bar-fill{height:9px;border-radius:5px}
+  .fill-blue{background:var(--blue)} .fill-orange{background:var(--orange)}
+  .bar-val{font-family:"Space Grotesk";font-size:10.5px;color:var(--body);white-space:nowrap}
+  .bar-val em{font-style:normal;color:var(--red);font-weight:600}
+  .bw-axis{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px}
+  .bw-axis .axis{border-top:1px solid var(--line)}
+
+  /* ---------- misc ---------- */
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+  .split>*,.concl>*,.options>*{min-width:0}
+  .panel{border:1px solid var(--line);border-radius:16px;padding:20px 22px;background:#fff}
+  .panel h3{font-size:16px;margin-bottom:8px}
+  .panel p{font-size:12.5px;color:var(--muted);line-height:1.7}
+  .panel .big{font-family:"Space Grotesk";font-size:26px;color:var(--ink);font-weight:600;letter-spacing:-.03em}
+  .bullet{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+  .bullet li{position:relative;padding-left:16px;font-size:12.5px;color:var(--body);line-height:1.65}
+  .bullet li::before{content:"";position:absolute;left:0;top:8px;width:6px;height:6px;border-radius:50%;background:var(--aqua)}
+  .concl{display:grid;grid-template-columns:1.05fr .95fr .95fr;gap:12px}
+  .concl .panel{height:100%}
+  .concl h3{display:flex;align-items:center;gap:9px}
+  .footer{max-width:var(--max);margin:84px auto 0;padding:26px 32px 46px;border-top:1px solid var(--line)}
+  .footer h4{font-size:12px;color:var(--ink);margin-bottom:8px}
+  .footer p,.footer li{font-size:11px;color:var(--muted);line-height:1.75}
+  .footer ul{margin:0;padding-left:16px}
+  .footer .row{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+
+  @media (max-width:1024px){
+    .hero{grid-template-columns:1fr;gap:36px;padding-top:44px}
+    .hero::before{display:none}
+    .kpis{grid-template-columns:repeat(3,1fr)}
+    .kpi:nth-child(3){border-right:0}
+    .kpi:nth-child(4),.kpi:nth-child(5),.kpi:nth-child(6){border-top:1px solid var(--line)}
+    .sec-head,.subhead{display:block}
+    .sec-head p,.subhead p{margin-top:10px}
+    .split,.concl,.options{grid-template-columns:1fr}
+    .group4{grid-template-columns:repeat(2,1fr)}
+    .group2{grid-template-columns:1fr}
+  }
+  @media (max-width:720px){
+    .wrap,.hero,.sec,.kpis,.footer{padding-left:20px;padding-right:20px}
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .kpi:nth-child(2n){border-right:0}
+    .kpi:nth-child(3){border-right:1px solid var(--line)}
+    .hero-stats{width:100%;overflow-x:auto}
+    .hero-stat{padding:10px 14px}
+    .hero-stat b{font-size:20px}
+    .cam-grid{grid-template-columns:repeat(4,1fr)}
+    .stage{grid-template-columns:1fr;gap:6px}
+    .stage-no{text-align:left;padding:0 0 0 2px}
+    .stage-no b{display:inline;font-size:12px;margin-right:6px}
+    .connector{margin-left:0}
+    .range-row,.bw-row,.range-axis,.bw-axis{grid-template-columns:1fr;gap:6px}
+    .range-val{text-align:left}
+    .bw-label{margin-top:4px}
+    .bw-axis .axis{grid-column:1}
+    table{min-width:760px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.2 6l1.4-2h4.8L15.8 6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8V5h4M17 16v3h-4"/><circle cx="7" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="17" cy="12" r=".9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M7.5 6.5h.01M7.5 17.5h.01M11 6.5h4M11 17.5h4"/></symbol>
+    <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><path d="M21 10h1M21 14h1M3 10H2M3 14H2"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6.5 9h.01M17.5 15h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9.2v4.2M12 16.6h.01"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 7h10M4 17h10M14 4l4 3-4 3M14 14l4 3-4 3"/><path d="M4 12h6"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div>
+    <div class="kicker"><i></i><span>1 GP / 25 fps 系统研究&nbsp;&nbsp;·&nbsp;&nbsp;2026-12</span></div>
+    <h1>十亿像素的<br>实时链路</h1>
+    <div class="h1-rule"></div>
+    <p class="lede">16 路 <b>6400 万像素</b>（GMAX3265 级）全局快门相机，4 片边缘 FPGA 做矫正与本地拼接，<b>100G</b> 汇聚到 Alveo U55C 完成 1 GP 帧拼接与检测调度。若不受 4×4 约束，10 路 1.055 亿像素（IMX927，72 fps）是更少相机的备选；下面把像素、资源、带宽、预算和算力一次算清。</p>
+    <div class="hero-stats">
+      <div class="hero-stat"><b class="num">1.024 GP</b><span>每帧</span></div>
+      <div class="hero-stat"><b class="num">25 fps</b><span>系统帧率</span></div>
+      <div class="hero-stat"><b class="num">307 Gbit/s</b><span>12-bit 原始码率</span></div>
+    </div>
+  </div>
+
+  <div class="rail-card">
+    <div class="rail-title"><span>信号链</span><span class="num">16 → 4 → 1 → GPU</span></div>
+    <div class="rail">
+      <div class="rail-row">
+        <span class="ico ico-blue"><svg><use href="#i-camera"/></svg></span>
+        <div><h3>16 × 64 MP 相机</h3><p>4×4 阵列 · 全局快门 · 每路 19.2 Gbit/s</p></div>
+        <span class="rail-tag">4×CXP-12</span>
+      </div>
+      <div class="rail-link"><span>16 路，每路 4 lane</span></div>
+      <div class="rail-row">
+        <span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span>
+        <div><h3>4 × 边缘 FPGA</h3><p>每片接 4 路 · BPC / NUC / 3A / 本地 2×2 拼接</p></div>
+        <span class="rail-tag">76.8 Gbit/s</span>
+      </div>
+      <div class="rail-link"><span>4 × 100G 进，1 × 100G 或 400G 出</span></div>
+      <div class="rail-row">
+        <span class="ico ico-aqua"><svg><use href="#i-net"/></svg></span>
+        <div><h3>100G 汇聚</h3><p>4:1 压缩时 76.8 Gbit/s；原始 307 Gbit/s</p></div>
+        <span class="rail-tag">switch</span>
+      </div>
+      <div class="rail-link"><span>压缩流 / ROI 流 / 400G 原始流</span></div>
+      <div class="rail-row">
+        <span class="ico ico-violet"><svg><use href="#i-server"/></svg></span>
+        <div><h3>Alveo U55C</h3><p>全局 2×2 拼接 · 3A 合并 · ROI 调度</p></div>
+        <span class="rail-tag">16 GB HBM</span>
+      </div>
+      <div class="rail-link"><span>降采样总览 + 候选区</span></div>
+      <div class="rail-row">
+        <span class="ico ico-red"><svg><use href="#i-gpu"/></svg></span>
+        <div><h3>GPU 检测</h3><p>8K 总览 + 全分辨率复核</p></div>
+        <span class="rail-tag">multi-GPU</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="kpis" aria-label="关键指标">
+  <div class="kpi"><div class="tick"></div><b class="num">1.024 GP</b><span>单帧像素</span></div>
+  <div class="kpi"><div class="tick"></div><b class="num">25 fps</b><span>系统帧率</span></div>
+  <div class="kpi"><div class="tick"></div><b class="num">25.6 Gp/s</b><span>总像素率</span></div>
+  <div class="kpi"><div class="tick"></div><b class="num">307 Gbit/s</b><span>12-bit 原始</span></div>
+  <div class="kpi"><div class="tick"></div><b class="num">38.4 GB/s</b><span>原始数据</span></div>
+  <div class="kpi"><div class="tick"></div><b class="num">16 × 64 MP</b><span>相机配置</span></div>
+</div>
+
+<main>
+
+  <!-- 1. 像素 × 路数 -->
+  <section class="sec" id="pixels">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>像素 × 路数：先把 10 亿拆开</h2>
+      </div>
+      <p>同样是 1 GP，帧率不同，路数和接口差一倍。25 fps 的硬约束是传感器满幅读出速度，不是拼接算法。</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>配置</th><th>单路</th><th>路数</th><th>毛像素</th><th>净像素 @5% 双边</th><th>满幅帧率</th><th>12-bit 码率</th><th>CXP-12</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="dot dot-blue"></span>25 fps+ / 少相机 <span class="pill pill-aqua">备选</span></td>
+            <td class="num">105.5 MP</td><td class="num">10</td><td class="num">1.055 GP</td><td class="num">0.95 GP</td><td class="num">72 fps（12-bit）</td><td class="num">316 @25fps</td><td class="num">40（4/路）</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-blue"></span>少相机 / 19 fps</td>
+            <td class="num">128.9 MP</td><td class="num">8</td><td class="num">1.031 GP</td><td class="num">0.93 GP</td><td class="num">19 fps（12-bit）</td><td class="num">235 @19fps</td><td class="num">32（4/路）</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-aqua"></span>高分辨率 / 16 fps</td>
+            <td class="num">152.3 MP</td><td class="num">7</td><td class="num">1.066 GP</td><td class="num">0.96 GP</td><td class="num">16 fps（12-bit）</td><td class="num">205 @16fps</td><td class="num">28（4/路）</td>
+          </tr>
+          <tr class="sel">
+            <td><span class="dot dot-orange"></span>4×4 对称 / 本页链路 <span class="pill pill-blue">本页</span></td>
+            <td class="num">65.4 MP</td><td class="num">16</td><td class="num">1.046 GP</td><td class="num">0.94 GP</td><td class="num">31 fps（12-bit）</td><td class="num">314 @25fps</td><td class="num">32–64（2–4/路）</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-violet"></span>全画幅 / 30 fps</td>
+            <td class="num">50.8 MP</td><td class="num">20</td><td class="num">1.016 GP</td><td class="num">0.92 GP</td><td class="num">30 fps（12-bit）</td><td class="num">305 @25fps</td><td class="num">40（2/路）</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-gray"></span>复用现有 4096²</td>
+            <td class="num">16.8 MP</td><td class="num">64</td><td class="num">1.07 GP</td><td class="num">0.97 GP</td><td class="num">~25 fps</td><td class="num">322 @25fps</td><td class="num">64（1/路）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">净像素按 5% 双边 overlap 估算（面积损失约 10%）。你们现在 64/4096 ≈ 1.6% 的 overlap，净像素率可以做到约 0.97；上表是保守口径。<b>25 fps 的硬约束：8×128.9 MP（IMX661）满幅约 19 fps，不够；16×65.4 MP（GMAX3265）31 fps 是 4×4 对称/4 片边缘的主线；若不受 4×4 约束，10×105.5 MP（IMX927）72 fps 能用更少相机做到 1.055 GP。</b></p>
+
+    <div class="callout" style="margin-top:16px">
+      <p><strong>2026-12 传感器口径：</strong>IMX927 105.5 MP 全局快门、12-bit 72 fps；IMX661 128.9 MP、19 fps；GMAX32152 152.3 MP、16 fps；GMAX3265 65.4 MP、31 fps；GMAX4651 50.8 MP、30 fps。表中 12-bit 码率按系统目标帧率计算（25 fps；128.9 MP 按 19 fps、152.3 MP 按 16 fps），不是传感器满幅上限。选 10×105.5 MP 时，4 片边缘按 3/3/2/2 分，或改 3 片 × 4 路（12 台，1.27 GP 毛）。</p>
+    </div>
+
+    <p class="note">表内 16×65.4 MP 是 GMAX3265 的实际分辨率；本页标题、链路和预算按 16×64 MP（1.024 GP）口径计算，差约 2%，不影响带宽/资源量级。</p>
+  </section>
+
+  <!-- 2. 链路 -->
+  <section class="sec" id="chain">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>链路：4 片边缘 FPGA + 100G 汇聚</h2>
+      </div>
+      <p>每片边缘 FPGA 接 4 路相机，先做单路矫正、3A 和本地 2×2 拼接；4 片再经 100G 汇聚到中央做全局拼接与检测。</p>
+    </div>
+
+    <div class="chain">
+      <div class="stage">
+        <div class="stage-no">01<b>采集</b></div>
+        <div class="stage-body">
+          <div class="node node-wide">
+            <div class="node-head">
+              <span class="ico ico-blue"><svg><use href="#i-camera"/></svg></span>
+              <div><h3>16 × 64 MP 全局快门相机</h3><p>4×4 阵列；每台 4 条 CXP-12 lane（不是 4 台相机），每条 12.5 Gbit/s 线速、约 10 Gbit/s 有效；4 lane = 50 Gbit/s 线速 / 40 Gbit/s 有效，单路数据 19.2 Gbit/s（64 MP 口径）</p></div>
+            </div>
+            <div class="cam-grid" aria-hidden="true">
+              <span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span>
+              <span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span>
+              <span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span>
+              <span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="connector"><span class="bw"><b>每相机 4×CXP-12</b>：50 Gbit/s 线速 / 40 Gbit/s 有效，数据 19.2 Gbit/s<br><b>16 路合计</b>：800 Gbit/s 线速 / 640 Gbit/s 有效，数据 307.2 Gbit/s</span><span class="line"></span></div>
+
+      <div class="stage">
+        <div class="stage-no">02<b>边缘</b></div>
+        <div class="stage-body">
+          <div class="group4">
+            <div class="node">
+              <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 1</h4><p>4 路输入</p></div></div>
+              <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2×2 拼接</p>
+              <div class="foot">数据 76.8 Gbit/s → 1×100G（100 线速 / 96 有效）</div>
+            </div>
+            <div class="node">
+              <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 2</h4><p>4 路输入</p></div></div>
+              <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2×2 拼接</p>
+              <div class="foot">数据 76.8 Gbit/s → 1×100G（100 线速 / 96 有效）</div>
+            </div>
+            <div class="node">
+              <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 3</h4><p>4 路输入</p></div></div>
+              <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2×2 拼接</p>
+              <div class="foot">数据 76.8 Gbit/s → 1×100G（100 线速 / 96 有效）</div>
+            </div>
+            <div class="node">
+              <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 4</h4><p>4 路输入</p></div></div>
+              <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2×2 拼接</p>
+              <div class="foot">数据 76.8 Gbit/s → 1×100G（100 线速 / 96 有效）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="connector"><span class="bw">每片 1×100G：100 Gbit/s 线速 / 96 Gbit/s 有效，数据 76.8 Gbit/s（80%）<br><b>4 片合计</b>：400 Gbit/s 线速 / 384 Gbit/s 有效，数据 307.2 Gbit/s</span><span class="line"></span></div>
+
+      <div class="stage">
+        <div class="stage-no">03<b>汇聚</b></div>
+        <div class="stage-body">
+          <div class="node node-wide">
+            <div class="node-head">
+              <span class="ico ico-aqua"><svg><use href="#i-net"/></svg></span>
+              <div><h3>100G / 400G 汇聚交换机</h3><p>4 × 100G 下联（每片边缘 1 个），1 × 100G 或 1 × 400G 上联</p></div>
+            </div>
+            <div class="switch-ports">
+              <span class="port">4 × 100G 下联</span>
+              <span class="switch-arrow">→</span>
+              <span class="port port-out">1 × 100G 压缩 / 2 × 100G 混合 / 1 × 400G 原始</span>
+            </div>
+            <div class="options">
+              <div class="option">
+                <span class="pill pill-orange">A 原始</span>
+                <h4>4×100G → 400G</h4>
+                <p>不压缩，307 Gbit/s 全量上行；需要 400G 交换机（4×100G 下联 + 1×400G 上联）+ 400G NIC 或 Versal，不能直接插 U55C。交换机只转发以太网帧、不改像素；风险是拥塞/误码丢包，不是量化损失。</p>
+                <div class="math">307 / 384 Gbit/s（400G）= 80%</div>
+              </div>
+              <div class="option">
+                <span class="pill pill-blue">B 推荐</span>
+                <h4>4:1 压缩 → 1×100G</h4>
+                <p>JPEG XS 级别 4:1，4 路各 19.2 Gbit/s，合计 76.8 Gbit/s，进 U55C 的一个 100G 口。</p>
+                <div class="math">76.8 / 96 Gbit/s（100G）= 80%</div>
+              </div>
+              <div class="option">
+                <span class="pill pill-aqua">C 检测优先</span>
+                <h4>边缘 ROI / 特征</h4>
+                <p>边缘先做变化检测/ROI，只回传候选区和 8K 总览；带宽远低于 10G。</p>
+                <div class="math">通常 &lt; 10 Gbit/s</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="connector"><span class="bw">A 原始：1×400G（400 线速 / 384 有效，数据 307.2，80%）<br>B 4:1：1×100G（100 线速 / 96 有效，数据 76.8，80%）<br>C 混合：2×100G（200 线速 / 192 有效，数据按策略 ≤192）</span><span class="line"></span></div>
+
+      <div class="stage">
+        <div class="stage-no">04<b>中央</b></div>
+        <div class="stage-body">
+          <div class="group2">
+            <div class="node">
+              <div class="node-head"><span class="ico ico-violet"><svg><use href="#i-server"/></svg></span><div><h3>Alveo U55C / 400G 中央</h3><p>压缩/混合流进 U55C；原始 307 Gbit/s 进 400G NIC/Versal</p></div></div>
+              <div class="foot">全局 2×2 拼接 · 3A 合并 · ROI 调度</div>
+            </div>
+            <div class="node">
+              <div class="node-head"><span class="ico ico-red"><svg><use href="#i-gpu"/></svg></span><div><h3>GPU / 服务器</h3><p>8K 总览检测 + 候选区全分辨率复核</p></div></div>
+              <div class="foot">多卡并行，按候选区数量扩展</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="connector"><span class="bw">U55C→GPU：PCIe 4.0 x16 ≈252 Gbit/s 理论（实际约 200）<br>ROI 1k–10k ×64²×12bit×25fps ≈1.2–12.3 Gbit/s；检测结果 &lt;&lt;1 Gbit/s</span><span class="line"></span></div>
+
+      <div class="stage">
+        <div class="stage-no">05<b>检测</b></div>
+        <div class="stage-body">
+          <div class="node node-wide">
+            <div class="node-head">
+              <span class="ico ico-red"><svg><use href="#i-tile"/></svg></span>
+              <div><h3>检测不在 1 GP 全图上直接跑 CNN</h3><p>FPGA 全分辨率预筛 → 8K 总览 → 候选区高分辨率复核，才是 25 fps 下可落地的形态。</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:18px">
+      <p><strong>关键瓶颈：</strong>4×100G 原始是 307 Gbit/s，而 Alveo U55C 只有 2×100G（有效约 192 Gbit/s）。所以“4 片边缘 FPGA 各出 100G，直接插 U55C”走不通；必须选一条：4:1 压缩后进 1×100G、升级 400G 中央（400G 交换机 + 400G NIC/Versal），或让边缘只回传 ROI。注意 400G NIC 进服务器也不等于 U55C 能吃 400G：PCIe Gen4 x16 约 256 Gbit/s，仍要双 U55C、Versal 直连 400G，或边缘压缩。</p>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <p><strong>图上速率口径：</strong>“线速”是物理编码速率；“有效”是编码/协议后的可用载荷；“数据”是 12-bit 原始或压缩后的实际像素码率。CXP-12：12.5 Gbit/s/lane 线速 → 约 10 Gbit/s 有效；100G：100 → 约 96；400G：400 → 约 384。4:1 压缩只改“数据”，不改线速/有效容量。</p>
+    </div>
+
+    <div style="margin-top:44px;padding-top:34px;border-top:1px solid var(--line)">
+      <div class="subhead">
+        <div>
+          <div class="mark"></div>
+          <h3>备选链路：10 路 105.5 MP IMX927</h3>
+        </div>
+        <p>10 路毛 1.055 GP，按 4 片边缘 3/3/2/2 分。3 路/片 94.8 Gbit/s 已经贴近 100G 上限，必须压缩或 400G；2 路/片 63.2 Gbit/s 可直接走 100G。</p>
+      </div>
+
+      <div class="chain">
+        <div class="stage">
+          <div class="stage-no">01<b>采集</b></div>
+          <div class="stage-body">
+            <div class="node node-wide">
+              <div class="node-head">
+                <span class="ico ico-blue"><svg><use href="#i-camera"/></svg></span>
+                <div><h3>10 × 105.5 MP IMX927</h3><p>2.5″ 全局快门 · 12-bit 72 fps 传感器 · 系统 25 fps · 每台 4 条 CXP-12（50 线速 / 40 有效），单路数据 31.6 Gbit/s</p></div>
+              </div>
+              <div class="cam-grid ten" aria-hidden="true">
+                <span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span>
+                <span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span><span class="cam"><svg><use href="#i-camera"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="connector"><span class="bw"><b>每相机 4×CXP-12</b>：50 Gbit/s 线速 / 40 Gbit/s 有效，数据 31.6 Gbit/s<br><b>10 路合计</b>：40 条 lane，500 Gbit/s 线速 / 400 Gbit/s 有效，数据 316 Gbit/s</span><span class="line"></span></div>
+
+        <div class="stage">
+          <div class="stage-no">02<b>边缘</b></div>
+          <div class="stage-body">
+            <div class="group4">
+              <div class="node">
+                <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 1</h4><p>3 路输入</p></div></div>
+                <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2–3 路拼接</p>
+                <div class="foot">数据 94.8 Gbit/s → 1×100G（100 线速 / 96 有效，98.7%）</div>
+              </div>
+              <div class="node">
+                <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 2</h4><p>3 路输入</p></div></div>
+                <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2–3 路拼接</p>
+                <div class="foot">数据 94.8 Gbit/s → 1×100G（100 线速 / 96 有效，98.7%）</div>
+              </div>
+              <div class="node">
+                <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 3</h4><p>2 路输入</p></div></div>
+                <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2–3 路拼接</p>
+                <div class="foot">数据 63.2 Gbit/s → 1×100G（100 线速 / 96 有效）</div>
+              </div>
+              <div class="node">
+                <div class="node-head"><span class="ico ico-orange"><svg><use href="#i-chip"/></svg></span><div><h4>Edge FPGA 4</h4><p>2 路输入</p></div></div>
+                <p style="margin-top:9px">BPC / 列 NUC / 3A<br>本地 2–3 路拼接</p>
+                <div class="foot">数据 63.2 Gbit/s → 1×100G（100 线速 / 96 有效）</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="connector"><span class="bw">4×100G 下联：400 Gbit/s 线速 / 384 Gbit/s 有效<br>数据 2×94.8 + 2×63.2 = 316 Gbit/s（82%）</span><span class="line"></span></div>
+
+        <div class="stage">
+          <div class="stage-no">03<b>汇聚</b></div>
+          <div class="stage-body">
+            <div class="node node-wide">
+              <div class="node-head">
+                <span class="ico ico-aqua"><svg><use href="#i-net"/></svg></span>
+                <div><h3>100G / 400G 汇聚交换机</h3><p>4 × 100G 下联（3/3/2/2 边缘各 1 个），1 × 100G / 2 × 100G / 1 × 400G 上联</p></div>
+              </div>
+              <div class="switch-ports">
+                <span class="port">4 × 100G 下联</span>
+                <span class="switch-arrow">→</span>
+                <span class="port port-out">1 × 100G 压缩 / 2 × 100G 混合 / 1 × 400G 原始</span>
+              </div>
+              <div class="options">
+                <div class="option">
+                  <span class="pill pill-orange">A 原始</span>
+                  <h4>4×100G → 400G</h4>
+                  <p>不压缩，316 Gbit/s 全量上行；3 路/片 94.8 Gbit/s 已接近 100G 上限，需要 400G 交换机 + 400G NIC/Versal。交换机只转发以太网帧、不改像素；风险是拥塞/误码丢包，不是量化损失。</p>
+                  <div class="math">316 / 384 Gbit/s（400G）= 82%</div>
+                </div>
+                <div class="option">
+                  <span class="pill pill-blue">B 压缩</span>
+                  <h4>4:1 压缩 → 1×100G</h4>
+                  <p>3 路/片降到 23.7、2 路/片降到 15.8，合计 79 Gbit/s，进 U55C 一个 100G 口。</p>
+                  <div class="math">79 / 96 Gbit/s（100G）= 82%</div>
+                </div>
+                <div class="option">
+                  <span class="pill pill-aqua">C 混合</span>
+                  <h4>2 路直出 + 3 路压缩</h4>
+                  <p>2 路/片的 2×63.2 直出，3 路/片 2×23.7 压缩，合计 174 Gbit/s，进 U55C 两个 100G 口。</p>
+                  <div class="math">174 / 192 Gbit/s（2×100G）= 91%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="connector"><span class="bw">A 原始：1×400G（400 线速 / 384 有效，数据 316，82%）<br>B 4:1：1×100G（100 线速 / 96 有效，数据 79，82%）<br>C 混合：2×100G（200 线速 / 192 有效，数据 174，91%）</span><span class="line"></span></div>
+
+        <div class="stage">
+          <div class="stage-no">04<b>中央</b></div>
+          <div class="stage-body">
+            <div class="group2">
+              <div class="node">
+                <div class="node-head"><span class="ico ico-violet"><svg><use href="#i-server"/></svg></span><div><h3>Alveo U55C / 400G 中央</h3><p>压缩/混合流用 U55C；原始 316 Gbit/s 用 400G 中央</p></div></div>
+                <div class="foot">全局 4 组拼接 · 3A 合并 · ROI 调度</div>
+              </div>
+              <div class="node">
+                <div class="node-head"><span class="ico ico-red"><svg><use href="#i-gpu"/></svg></span><div><h3>GPU / 服务器</h3><p>8K 总览 + 候选区全分辨率复核</p></div></div>
+                <div class="foot">多卡并行，按候选区数量扩展</div>
+              </div>
+            </div>
+            <p class="note">U55C→GPU：PCIe 4.0 x16 ≈252 Gbit/s 理论（实际约 200）；ROI 1k–10k ×64²×12bit×25fps ≈1.2–12.3 Gbit/s；检测结果 &lt;&lt;1 Gbit/s。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top:16px">
+        <p><strong>* 为什么 3 路/片必须压缩：</strong>4:1 压缩指把 94.8 Gbit/s 压到 23.7 Gbit/s（JPEG XS 量级，视觉无损/低延迟）；400G 汇聚指不压缩，用 400G 交换机与上行把 4 条 100G 合成 1 条 400G（316/384 = 82%）。94.8 Gbit/s 是 100G 有效载荷 96 Gbit/s 的 98.7%，没有协议开销和突发余量。实际工程里要么 4:1 压缩，要么把 3 路/片改成 2 路/片（例如 5 片边缘、每片 2 路），要么直接上 400G。代价是：10 路少 6 台相机、镜头/标定通道少，传感器 72 fps 有约 3× 帧率余量；但单机与 2.5″ 镜头更贵，且 3/3/2/2 不是对称的 4×4。</p>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h3>4:1 压缩到底损失什么</h3>
+        <p style="margin-bottom:12px">先定口径：压缩比是<b>比特</b>之比，不是分辨率之比——1 GP 还是 1 GP。12-bit raw/Bayer 的 4:1 = <b>3 bpp</b>；12-bit RGB 4:4:4 的 4:1 = 9 bpp。Bayer 阵列应在去马赛克前压 raw，否则同样的 4:1 实际多 3 倍码率。JPEG XS 是帧内小波+量化，只有量化一步有损，没有帧间累积。</p>
+        <div class="table-wrap">
+          <table style="min-width:760px">
+            <thead><tr><th>12-bit 压缩比</th><th>等效 bpp</th><th>JPEG 委员会 raw Bayer PSNR*</th><th>约合 RMSE</th><th>1 GP 码率</th></tr></thead>
+            <tbody>
+              <tr><td class="num">2:1</td><td class="num">6</td><td class="num">&gt;63 dB（超出公开曲线）</td><td class="num">≤3 LSB（外推）</td><td class="num">153.6 Gbit/s</td></tr>
+              <tr><td class="num">3:1</td><td class="num">4</td><td class="num">60.5–63 dB</td><td class="num">3–4 LSB</td><td class="num">102.4 Gbit/s</td></tr>
+              <tr class="sel"><td class="num">4:1</td><td class="num">3</td><td class="num">54.5–58 dB</td><td class="num">5–8 LSB</td><td class="num">76.8 Gbit/s → 1×100G</td></tr>
+              <tr><td class="num">6:1</td><td class="num">2</td><td class="num">49.5–52.8 dB</td><td class="num">9–14 LSB</td><td class="num">51.2 Gbit/s</td></tr>
+              <tr><td class="num">8:1</td><td class="num">1.5</td><td class="num">46.5–50 dB</td><td class="num">13–19 LSB</td><td class="num">38.4 Gbit/s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">* 委员会 raw-Bayer 测试：20 张 8288×5520、14-bit 传感器数据，Light/Main/HighBayer 三档；把同一 bpp 用到 12-bit 是外推，图读值 ±0.5–1 dB。8-bit 4:4:4 的公开曲线在同比例下为 35–54 dB，内容差异远大于档位差异。</p>
+        <p class="note" style="color:var(--ink)"><b>本地 1 GP 12-bit 等效实测</b>（JPEG 2000 代理，非 JPEG XS）：2:1 落到无损上限 <b>2.33:1</b>，逐像素误差 0；3:1 平均 <b>0.71 LSB</b>、最大 <b>8 LSB</b>、PSNR12 <b>72.27 dB</b>；4:1 平均 <b>1.31 LSB</b>、最大 <b>11 LSB</b>、PSNR12 <b>67.68 dB</b>、目标对比度保持 <b>99.96%</b>。画布是 uint16 容器，16-bit 目标 2/3/4 只相当于 12-bit 的 1.5/2.25/3.0；上表的 3:1/4:1 是另跑 16-bit 目标 4.0/5.333 得到的。</p>
+        <p class="note"><b>“视觉无损”不等于“测量无损”。</b>JPEG XS 的透明性用 ISO/IEC 29170-2 闪烁测试定义，委员会结果大致 2:1–6:1；硬内容要 9–13 bpp（约 1.5–2.2:1）才过关，标准不约束最大误差。机器视觉里先坏的是低对比小目标、亚像素边缘/质心和辐射度：工业 CT 中 SNR&lt;5 的目标压缩后不可识别；JPEG 质心位移可到 0.2 px；乳腺 1 mm 低对比盘在 J2K 30:1 已显著退化。所以 4:1 适合全景传输/预筛，计量 ROI 与最终判定保留 raw 或数学无损，并用你的缺陷集做 raw-vs-compressed ROC/召回复核。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 资源 -->
+  <section class="sec" id="resources">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>资源：边缘 FPGA 与中央板</h2>
+      </div>
+      <p>按 4 路 64 MP、25 fps、16 px/clk、400 MHz 的并行度估算；边缘 FPGA 的硬约束是 GTY 收发器和 CXP IP，不是 LUT。</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>位置</th><th>器件档</th><th>LUT</th><th>FF</th><th>DSP</th><th>BRAM36</th><th>HBM / DDR</th><th>GTY / 100G</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="dot dot-orange"></span>单块边缘 FPGA</td>
+            <td>KU15P / VU9P 级</td>
+            <td class="num">80k–150k</td><td class="num">60k–120k</td><td class="num">300–800</td><td class="num">150–350</td><td>DDR4 8–16 GB</td><td>16–32 GTY / 1×100G</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-orange"></span>4 块边缘合计</td>
+            <td>—</td>
+            <td class="num">320k–600k</td><td class="num">240k–480k</td><td class="num">1.2k–3.2k</td><td class="num">600–1,400</td><td>32–64 GB</td><td>64–128 GTY</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-violet"></span>中央 Alveo U55C</td>
+            <td>VU13P + HBM</td>
+            <td class="num">50k–120k（占用）</td><td class="num">40k–100k</td><td class="num">200–600</td><td class="num">100–250</td><td>16 GB HBM</td><td>2×100G / PCIe Gen4</td>
+          </tr>
+          <tr class="sel">
+            <td><span class="dot dot-blue"></span>系统合计</td>
+            <td>4 边缘 + 1 中央</td>
+            <td class="num">370k–720k</td><td class="num">280k–580k</td><td class="num">1.4k–3.8k</td><td class="num">700–1,650</td><td>HBM + DDR4</td><td>64–128 GTY</td>
+          </tr>
+          <tr>
+            <td><span class="dot dot-gray"></span>现有 XC7A200T</td>
+            <td>Artix-7</td>
+            <td class="num">134.6k</td><td class="num">269.2k</td><td class="num">740</td><td class="num">365</td><td>外挂 DDR3</td><td>无 100G</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">估算是“占用”，不是器件容量。单块边缘 FPGA 要接 16 条 CXP-12，必须选 GTY 数量和 FMC/背板能引出 16 lane 的板卡；很多现成 KU15P 板卡并没有 16 路 CXP 前端，需要定制载板或 4 块采集卡。中央 U55C 的 LUT 占用只算全局拼接/3A/ROI，不算检测 CNN。边缘的 LUT 数字和 XC7A200T 接近，但 A7 只有 2×6.5 Gbps SFP（约 13 Gbit/s）、PCIe 2.0×2、512 MB DDR3：1 GP 8-bit 一帧 1 GB 装不下，传输下限约 0.62 s（≤1.6 fps），单路 105 MP@10fps 12-bit 的 12.7 Gbit/s 就接近打满。A7 不能直接替代边缘 FPGA。</p>
+
+    <div class="split" style="margin-top:18px">
+      <div class="panel">
+        <h3>边缘板卡档位</h3>
+        <p>KU15P / KU5P 级，16–32 个 GTY、DDR4 8–16 GB，用 FMC+ 或背板引出 16 条 CXP-12。现成开发板很少自带 16 路 CXP 前端，通常要定制载板，或用 4 块 16-lane 采集卡加 FPGA 加速卡。</p>
+      </div>
+      <div class="panel">
+        <h3>中央板卡档位</h3>
+        <p>Alveo U55C（VU13P、16 GB HBM、2×100G、PCIe Gen4 x16）适合压缩流/ROI 流；如果要原始 307 Gbit/s 全量进中央，选 Versal VHK158（400G）或 400G NIC + 双 U55C，别指望单块 U55C 吃完 4×100G。</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <p><strong>端口带宽账：</strong>单相机 4×CXP-12 = 50 Gbit/s 线速（40 Gbit/s 有效）；单片边缘 16 条 lane = 200/160，4 路实际 76.8 Gbit/s，出 1×100G（100/96）；Alveo U55C = 2×100G（200/192）；400G 上联 = 400/384。U55C 没有 400G 口，走原始 307 Gbit/s 必须换 400G NIC/Versal，或双 U55C 用 4×100G。</p>
+    </div>
+  </section>
+
+  <!-- 4. 预算 -->
+  <section class="sec" id="budget">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>预算：相机和镜头是最大头</h2>
+      </div>
+      <p>按 2026 年公开目录价/渠道价的量级估算，美元，汇率 7.2。具体型号询价为准。</p>
+    </div>
+
+    <div class="range-chart" role="img" aria-label="边缘 FPGA 方案预算范围：相机镜头 9.6 万到 32 万美元，边缘采集处理 6 万到 14 万美元，网络主机中央 3 万到 5.8 万美元，集成标定 2.5 万到 7.5 万美元">
+      <div class="range-row">
+        <div class="range-label"><span class="dot dot-blue"></span>相机 + 镜头</div>
+        <div class="range-track"><span class="range-span" style="left:27.4%;width:64%"></span></div>
+        <div class="range-val">$96k – $320k</div>
+      </div>
+      <div class="range-row">
+        <div class="range-label"><span class="dot dot-orange"></span>边缘采集 / 处理</div>
+        <div class="range-track"><span class="range-span" style="left:17.1%;width:22.9%;background:var(--orange)"></span></div>
+        <div class="range-val">$60k – $140k</div>
+      </div>
+      <div class="range-row">
+        <div class="range-label"><span class="dot dot-aqua"></span>网络 + 主机 + 中央</div>
+        <div class="range-track"><span class="range-span" style="left:8.6%;width:8%;background:var(--aqua)"></span></div>
+        <div class="range-val">$30k – $58k</div>
+      </div>
+      <div class="range-row">
+        <div class="range-label"><span class="dot dot-violet"></span>集成 / 标定 / 光源</div>
+        <div class="range-track"><span class="range-span" style="left:7.1%;width:14.3%;background:var(--violet)"></span></div>
+        <div class="range-val">$25k – $75k</div>
+      </div>
+      <div class="range-axis">
+        <div></div>
+        <div class="axis"><span style="left:0">$0</span><span style="left:28.6%">$100k</span><span style="left:57.1%">$200k</span><span style="left:85.7%">$300k</span></div>
+        <div class="axis-note">预算区间，非报价</div>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top:26px">
+      <div>
+        <h3 style="font-size:16px;margin-bottom:10px">边缘 FPGA 方案（推荐）</h3>
+        <div class="table-wrap">
+          <table style="min-width:420px">
+            <thead><tr><th>项目</th><th>数量</th><th>单价量级</th><th>小计</th></tr></thead>
+            <tbody>
+              <tr><td>64 MP 全局快门相机</td><td class="num">16</td><td class="num">$5k–15k</td><td class="num">$80k–240k</td></tr>
+              <tr><td>高分辨率镜头</td><td class="num">16</td><td class="num">$1k–5k</td><td class="num">$16k–80k</td></tr>
+              <tr><td>边缘 FPGA 板（16 CXP 前端）</td><td class="num">4</td><td class="num">$15k–35k</td><td class="num">$60k–140k</td></tr>
+              <tr><td>100G 交换机</td><td class="num">1</td><td class="num">$5k–15k</td><td class="num">$5k–15k</td></tr>
+              <tr><td>100G 光模块 / 线缆</td><td class="num">1</td><td class="num">$2k–6k</td><td class="num">$2k–6k</td></tr>
+              <tr><td>Alveo U55C</td><td class="num">1</td><td class="num">$8k–12k</td><td class="num">$8k–12k</td></tr>
+              <tr><td>双路服务器</td><td class="num">1</td><td class="num">$15k–25k</td><td class="num">$15k–25k</td></tr>
+              <tr><td>安装 / 标定 / 光源</td><td class="num">1</td><td class="num">$5k–15k</td><td class="num">$5k–15k</td></tr>
+              <tr><td>集成 / 软件</td><td class="num">1</td><td class="num">$20k–60k</td><td class="num">$20k–60k</td></tr>
+              <tr class="sel"><td><b>合计</b></td><td></td><td></td><td class="num"><b>$211k–593k</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">折合人民币约 <b>¥152 万–¥427 万</b>，中位约 <b>$400k / ¥288 万</b>。若走 400G 原始：400G 交换机 + 400G NIC/Gen5 服务器约 <b>+$30k–$90k</b>；用 Versal VHK158 约 <b>+$50k–$120k</b>；双 U55C（4×100G）约 <b>+$15k–$40k</b>，但架构更复杂。U55C 本身没有 400G 口，不能只换交换机。CXP IP 授权、定制载板、散热未计入；若用 4 块 16-lane 采集卡替代边缘板，再加 $40k–$80k。若换 10×105.5 MP IMX927，相机数量少但单台更贵，需重新询价，不能直接套用本表。</p>
+      </div>
+
+      <div>
+        <h3 style="font-size:16px;margin-bottom:10px">采集卡方案（对照）</h3>
+        <div class="table-wrap">
+          <table style="min-width:420px">
+            <thead><tr><th>项目</th><th>数量</th><th>单价量级</th><th>小计</th></tr></thead>
+            <tbody>
+              <tr><td>相机 + 镜头 + 安装</td><td class="num">16</td><td class="num">—</td><td class="num">$101k–335k</td></tr>
+              <tr><td>16-lane CXP-12 采集卡</td><td class="num">4</td><td class="num">$10k–20k</td><td class="num">$40k–80k</td></tr>
+              <tr><td>Alveo U55C</td><td class="num">1</td><td class="num">$8k–12k</td><td class="num">$8k–12k</td></tr>
+              <tr><td>双路服务器</td><td class="num">1</td><td class="num">$15k–25k</td><td class="num">$15k–25k</td></tr>
+              <tr><td>CXP 线缆</td><td class="num">64</td><td class="num">$100–300</td><td class="num">$6k–19k</td></tr>
+              <tr><td>集成 / 软件</td><td class="num">1</td><td class="num">$10k–30k</td><td class="num">$10k–30k</td></tr>
+              <tr class="sel"><td><b>合计</b></td><td></td><td></td><td class="num"><b>$180k–501k</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">折合人民币约 <b>¥130 万–¥361 万</b>。采集卡方案便宜约 $30k–$90k，但 64 lane 全量进主机，PCIe 和 CPU 内存带宽会被打满；边缘方案贵在 4 片 FPGA，但把拼接/ROI 放到相机旁边，主机压力小得多。</p>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:18px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap">
+        <h3>备选：10×105.5 MP IMX927 预算</h3>
+        <span class="pill pill-aqua">少 6 台相机 / 72 fps 传感器</span>
+      </div>
+      <div class="table-wrap" style="margin-top:12px">
+        <table style="min-width:520px">
+          <thead><tr><th>项目</th><th>数量</th><th>单价量级</th><th>小计</th></tr></thead>
+          <tbody>
+            <tr><td>105.5 MP 全局快门相机（IMX927 级）</td><td class="num">10</td><td class="num">$12k–30k</td><td class="num">$120k–300k</td></tr>
+            <tr><td>2.5″ 高分辨率镜头</td><td class="num">10</td><td class="num">$2k–8k</td><td class="num">$20k–80k</td></tr>
+            <tr><td>边缘 FPGA 板（4 片，3/3/2/2 分配）</td><td class="num">4</td><td class="num">$15k–35k</td><td class="num">$60k–140k</td></tr>
+            <tr><td>100G 交换机</td><td class="num">1</td><td class="num">$5k–15k</td><td class="num">$5k–15k</td></tr>
+            <tr><td>100G / CXP 光模块与线缆</td><td class="num">1</td><td class="num">$5k–20k</td><td class="num">$5k–20k</td></tr>
+            <tr><td>Alveo U55C</td><td class="num">1</td><td class="num">$8k–12k</td><td class="num">$8k–12k</td></tr>
+            <tr><td>双路服务器</td><td class="num">1</td><td class="num">$15k–25k</td><td class="num">$15k–25k</td></tr>
+            <tr><td>安装 / 标定 / 光源</td><td class="num">1</td><td class="num">$4k–12k</td><td class="num">$4k–12k</td></tr>
+            <tr><td>集成 / 软件</td><td class="num">1</td><td class="num">$20k–60k</td><td class="num">$20k–60k</td></tr>
+            <tr class="sel"><td><b>合计</b></td><td></td><td></td><td class="num"><b>$257k–664k</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">折合人民币约 <b>¥185 万–¥478 万</b>，中位约 <b>$460k / ¥331 万</b>。比 16×65 MP 方案高约 <b>$46k–$71k</b>（中位 +$58k）：相机少 6 台、镜头/标定通道少，但 105 MP 单机与 2.5″ 镜头更贵。若 105 MP 相机能拿到 $10k–20k，总价可降到约 <b>$237k–$564k</b>，这是询价敏感项。注意 3 路/片的原始输出是 3×31.6 = <b>94.8 Gbit/s</b>，已经贴近 100G 的 96 Gbit/s 有效载荷，实际必须 4:1 压缩或改 400G 汇聚；2 路/片的 63.2 Gbit/s 才能直接走 100G。</p>
+    </div>
+  </section>
+
+  <!-- 5. 速度 -->
+  <section class="sec" id="speed">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>速度：25.6 Gpixel/s 的带宽账</h2>
+      </div>
+      <p>每一段链路的“需求 vs 容量”都按 12-bit 原始算；容量按 CXP-12 有效 10 Gbit/s/lane、100G 有效 96 Gbit/s、400G 有效 384 Gbit/s。</p>
+    </div>
+
+    <div class="bw-chart" role="img" aria-label="带宽需求与容量对比：相机到边缘 19.2 对 40，边缘到 100G 76.8 对 96，原始汇聚 307 对 192 超限，压缩后 76.8 对 96，中央输出 307 对 384，单位 Gbit/s">
+      <div class="bw-head">
+        <div class="legend"><span><i style="background:var(--blue)"></i>需求</span><span><i style="background:var(--orange)"></i>容量</span></div>
+        <span class="note" style="margin:0">单位：Gbit/s</span>
+      </div>
+      <div class="bw-row">
+        <div class="bw-label">相机 → 边缘<br><span style="color:var(--muted);font-size:10.5px">4×CXP-12</span></div>
+        <div class="bw-bars">
+          <div class="bar-line"><span class="bar-name">需求</span><div class="bar-track"><div class="bar-fill fill-blue" style="width:4.8%"></div></div><span class="bar-val">19.2</span></div>
+          <div class="bar-line"><span class="bar-name">容量</span><div class="bar-track"><div class="bar-fill fill-orange" style="width:10%"></div></div><span class="bar-val">40</span></div>
+        </div>
+      </div>
+      <div class="bw-row">
+        <div class="bw-label">边缘 → 100G<br><span style="color:var(--muted);font-size:10.5px">单片 4 路</span></div>
+        <div class="bw-bars">
+          <div class="bar-line"><span class="bar-name">需求</span><div class="bar-track"><div class="bar-fill fill-blue" style="width:19.2%"></div></div><span class="bar-val">76.8</span></div>
+          <div class="bar-line"><span class="bar-name">容量</span><div class="bar-track"><div class="bar-fill fill-orange" style="width:24%"></div></div><span class="bar-val">96</span></div>
+        </div>
+      </div>
+      <div class="bw-row">
+        <div class="bw-label">原始汇聚 → U55C<br><span style="color:var(--red);font-size:10.5px">2×100G 不够</span></div>
+        <div class="bw-bars">
+          <div class="bar-line"><span class="bar-name">需求</span><div class="bar-track"><div class="bar-fill fill-blue" style="width:76.8%"></div></div><span class="bar-val">307</span></div>
+          <div class="bar-line"><span class="bar-name">容量</span><div class="bar-track"><div class="bar-fill fill-orange" style="width:48%"></div></div><span class="bar-val">192 <em>超限</em></span></div>
+        </div>
+      </div>
+      <div class="bw-row">
+        <div class="bw-label">4:1 压缩 → U55C<br><span style="color:var(--muted);font-size:10.5px">JPEG XS 量级</span></div>
+        <div class="bw-bars">
+          <div class="bar-line"><span class="bar-name">需求</span><div class="bar-track"><div class="bar-fill fill-blue" style="width:19.2%"></div></div><span class="bar-val">76.8</span></div>
+          <div class="bar-line"><span class="bar-name">容量</span><div class="bar-track"><div class="bar-fill fill-orange" style="width:24%"></div></div><span class="bar-val">96</span></div>
+        </div>
+      </div>
+      <div class="bw-row">
+        <div class="bw-label">中央输出<br><span style="color:var(--muted);font-size:10.5px">1 GP 拼接后</span></div>
+        <div class="bw-bars">
+          <div class="bar-line"><span class="bar-name">需求</span><div class="bar-track"><div class="bar-fill fill-blue" style="width:76.8%"></div></div><span class="bar-val">307</span></div>
+          <div class="bar-line"><span class="bar-name">容量</span><div class="bar-track"><div class="bar-fill fill-orange" style="width:96%"></div></div><span class="bar-val">384</span></div>
+        </div>
+      </div>
+      <div class="bw-axis">
+        <div></div>
+        <div class="axis"><span style="left:0">0</span><span style="left:25%">100</span><span style="left:50%">200</span><span style="left:75%">300</span><span style="left:100%">400</span></div>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top:28px">
+      <div class="panel">
+        <h3>帧预算</h3>
+        <ul class="bullet">
+          <li>帧周期 40 ms（25 fps），16 路全局快门同步曝光。</li>
+          <li>单路 64 MP × 25 fps × 12 bit = 19.2 Gbit/s；每片边缘 4 路 = 76.8 Gbit/s。</li>
+          <li>100G 口传一片边缘的一帧约 32 ms（有效 96 Gbit/s），与 40 ms 帧周期流水重叠。</li>
+          <li>端到端按帧完整计算约 2–3 帧，即 80–120 ms；按行/块流式处理可压到 1 帧左右。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>存储与压缩</h3>
+        <p>1 GP × 16 bit = <b style="color:var(--ink)">2 GB/帧</b>；25 fps 原始写入是 <b style="color:var(--ink)">50 GB/s</b>，不可能全量落盘。实际系统要么只存 ROI/事件，要么用 JPEG XS 3–6:1 压缩，要么把处理放在边缘和中央的内存里，不上盘。</p>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h3>相机接口与 lane 数：19.2 Gbit/s 怎么来的</h3>
+      <p>单路 64 MP、12-bit、25 fps：<b>64,000,000 × 12 × 25 = 19.2 Gbit/s</b>。4 路一个边缘单元 = <b>76.8 Gbit/s</b>；16 路整机 = <b>307.2 Gbit/s</b>。从整机反算也一样：1.024 GP × 12 bit × 25 fps = 307.2 Gbit/s（1 GP 按 10<sup>9</sup> 算是 300；这里按 16×64 MP = 1.024 GP）。</p>
+      <div class="table-wrap">
+        <table style="min-width:760px">
+          <thead><tr><th>每相机 lane 数</th><th>CXP-12 有效载荷</th><th>19.2 Gbit/s 利用率</th><th>判断</th></tr></thead>
+          <tbody>
+            <tr><td>1 lane</td><td>10 Gbit/s</td><td>192%</td><td>不可能</td></tr>
+            <tr><td>2 lane</td><td>20 Gbit/s</td><td>96%</td><td>太紧，没有协议/突发余量</td></tr>
+            <tr class="sel"><td>4 lane</td><td>40 Gbit/s</td><td>48%</td><td>工程上选这个</td></tr>
+            <tr><td>8 lane</td><td>80 Gbit/s</td><td>24%</td><td>浪费 lane/连接器</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">CXP-12 单 lane 线速率 12.5 Gbit/s，8b/10b 编码，有效约 10 Gbit/s。4 路 × 4 lane = 16 条 lane/边缘板；16 路 × 4 lane = 64 条 lane。CXP 通常一条 lane 一根同轴，所以是 64 根同轴 / 16 个 4-lane 相机端口，不是 16 根连接器。</p>
+      <p>4:1 压缩后：单路 4.8、4 路 19.2、16 路 76.8 Gbit/s；100G 有效约 96 Gbit/s，所以 4:1 能进单口 100G（约 80% 利用率）；3:1 的 102.4 Gbit/s 超过单口 100G，需要 2×100G 或 400G。</p>
+      <h4 style="margin-top:16px">单板能接 16 台吗？</h4>
+      <p>标准单卡没有 16×4-lane CXP-12。公开的 Euresys Coaxlink Octo CXP-12 是 8 个 CXP-12 连接、最多 8 台单 lane 相机；对 4-lane 64 MP 相机只能接 2 台。16 台 4-lane 需要 8 块 Octo（或定制 64-lane 板）。Coaxlink QSFP28 是 1 个 QSFP28 口 / 1 台 4-lane 相机，16 台需要 16 块。现实方案是“边缘 4 路板 × 4 + 100G 汇聚”，不是一块板接 16 台。</p>
+      <p class="note">口径：65.5 MP 时单路 19.65 Gbit/s、16 路 314.4；16-bit 时整机 409.6 Gbit/s；31 fps 时单路 23.8 Gbit/s，4 lane 仍有 40 Gbit/s 余量。2-lane 96% 不建议。</p>
+      <p class="note">来源：<a href="https://www.euresys.com/en/products/frame-grabber/coaxlink-octo-cxp-12/" target="_blank" rel="noopener">Coaxlink Octo CXP-12</a>、<a href="https://www.euresys.com/en/products/frame-grabber/coaxlink-qsfp28/" target="_blank" rel="noopener">Coaxlink QSFP28</a>、<a href="https://www.euresys.com/en/products/frame-grabber/coaxlink-quad-cxp-12/" target="_blank" rel="noopener">Coaxlink Quad CXP-12</a>（2026-12 查询）。</p>
+    </div>
+  </section>
+
+  <!-- 6. 检测 -->
+  <section class="sec" id="detect">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>检测：1 GP 不能直接喂 CNN</h2>
+      </div>
+      <p>全帧检测的瓶颈是 GPU 推理吞吐，不是相机。按 640² tile 或 4K tile 估算，25 fps 都需要一个 GPU 集群。</p>
+    </div>
+
+    <div class="split">
+      <div class="panel">
+        <div class="big num">2,441</div>
+        <p>1 GP 按 640×640 切分的 tile 数。YOLOv8s 在 A100/TensorRT 上约 1.2 ms/tile，一帧约 2.93 s，约 <b style="color:var(--ink)">0.34 fps</b>；10 fps 约需 <b style="color:var(--ink)">2–5 张 H100</b> 或 <b style="color:var(--ink)">1–2 张 B200</b>，25–30 fps 约需 5–16 张 H100 或 2–7 张 B200 的量级。</p>
+        <div class="big num" style="margin-top:16px">11.3%</div>
+        <p>两阶段 ROI：4× 降采样 153 tile + 5% 全分辨率复核 122 tile = 275 tile，约占全图 11.3%，约 <b style="color:var(--ink)">9× 加速</b>；1–2 张 H100/B200 可到 10–30 fps。只降采样会丢小目标，复核必须回原图。</p>
+      </div>
+      <div class="panel">
+        <h3>可落地的形态</h3>
+        <ul class="bullet">
+          <li><b>边缘 FPGA 先筛：</b>变化检测、阈值、形态学、ROI 提取，在 6.4 Gpixel/s 的相机侧完成，只把候选区送中央。</li>
+          <li><b>8K 总览：</b>1 GP 降采样到 8K 级别做全局检测，1–3 块 GPU 可以跑 25 fps 量级；小目标靠 ROI 复核。</li>
+          <li><b>候选区全分辨率复核：</b>中央按坐标回读原图 tile，用小网络分类/分割，避免全图 CNN。</li>
+          <li><b>多 GPU 分块：</b>如果必须全图 CNN，就按空间分块到多卡，用 25 fps × 2,441 tile 反推卡数。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. 结论 -->
+  <section class="sec" id="conclusion">
+    <div class="sec-head">
+      <div>
+        <div class="mark"></div>
+        <h2>结论与建议</h2>
+      </div>
+      <p>16×65 MP 是 4×4 / 4 片边缘拓扑下最平衡的组合；若不受 4×4 约束，10×105.5 MP（IMX927）能用更少相机做到 25 fps+。4 片边缘 FPGA 是把 16 路做成单机系统的现实路径。</p>
+    </div>
+
+    <div class="concl">
+      <div class="panel">
+        <h3><span class="ico ico-blue"><svg><use href="#i-camera"/></svg></span>推荐配置</h3>
+        <p>16 路 6400 万像素（GMAX3265 级）全局快门，4 片 KU15P/VU9P 级边缘 FPGA（每片 4 路、16 条 CXP-12），4:1 压缩后 1×100G 进 Alveo U55C；或 400G 原始汇聚。中央做全局 2×2 拼接和 ROI 调度，GPU 只跑总览和候选区。备选是 10×105.5 MP IMX927，4 片边缘按 3/3/2/2 分。</p>
+      </div>
+      <div class="panel">
+        <h3><span class="ico ico-aqua"><svg><use href="#i-money"/></svg></span>预算量级</h3>
+        <p>16×65 MP：<b style="color:var(--ink)">$211k–$593k</b>（¥152–427 万，中位 $400k）；10×105 MP：<b style="color:var(--ink)">$257k–$664k</b>（¥185–478 万，中位 $460k）。相机和镜头接近一半，是最大单项；边缘 FPGA 与 100G 网络是第二大头。</p>
+      </div>
+      <div class="panel">
+        <h3><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span>主要风险</h3>
+        <p>100G 汇聚的带宽瓶颈、16 路 CXP 前端与 IP、6400 万像素镜头的体积/成本、以及全帧检测的 GPU 算力。任何一项都可能让“1 GP 实时”从相机问题变成系统问题。</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <p><strong>下一步建议：</strong>先做 4 路 64 MP 的边缘 FPGA 原型（0.25 GP、25 fps、6.4 Gpixel/s），验证 CXP 接收、BPC/NUC/3A、本地 2×2 拼接和 100G 输出；再把 4 片聚合成 1 GP。这样每一步都能测，不会一次性压上 16 路相机和整机预算。</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="row">
+    <div style="max-width:720px">
+      <h4>口径与假设</h4>
+      <ul>
+        <li>1 GP = 1,000,000,000 像素；默认 12-bit，除非标注 16-bit；帧率按 25 fps 计算。</li>
+        <li>净像素按 5% 双边 overlap 估算，面积损失约 10%；实际按标定方案调整。</li>
+        <li>带宽为有效载荷估算：CXP-12 约 10 Gbit/s/lane，100G 约 96 Gbit/s，400G 约 384 Gbit/s；未计协议开销和突发。</li>
+        <li>预算为 2026-12 量级估算，美元，汇率 7.2；相机、镜头、FPGA 板卡多为询价制，不是报价单。相机价按国产 65MP 量级估算，Basler/Adimec 与 105MP 机型可能显著上浮。</li>
+        <li>资源为占用估算，不是器件容量；CXP IP、FMC/背板和散热未计入。</li>
+      </ul>
+    </div>
+    <div style="min-width:200px">
+      <h4>方案页</h4>
+      <p>10 亿像素 · 25 fps<br>16 × 64 MP · 4 edge FPGA · 100G</p>
+      <p style="margin-top:10px"><a href="#pixels">像素与路数</a> · <a href="#chain">链路</a> · <a href="#budget">预算</a></p>
+    </div>
+      <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+        <h4>数据来源（2026-12）</h4>
+        <p style="max-width:1100px">
+          <a href="https://www.sony-semicon.com/en/products/is/industry/gs/imx927-937.html" target="_blank" rel="noopener">Sony IMX927/937</a> ·
+          <a href="https://www.sony-semicon.com/files/62/csv/industory_data_en.csv" target="_blank" rel="noopener">Sony 工业传感器目录</a> ·
+          <a href="https://www.gpixel.com/en/pro_details_1187.html" target="_blank" rel="noopener">Gpixel GMAX3265</a> ·
+          <a href="https://www.gpixel.com/en/pro_details_1189.html" target="_blank" rel="noopener">GMAX32152</a> ·
+          <a href="https://www.gpixel.com/en/pro_details_1186.html" target="_blank" rel="noopener">GMAX4651</a> ·
+          <a href="https://docs.baslerweb.com/boa9344-70cm.html" target="_blank" rel="noopener">Basler boA9344-70</a> ·
+          <a href="https://docs.baslerweb.com/boa13440-17cm.html" target="_blank" rel="noopener">Basler boA13440-17</a> ·
+          <a href="https://www.adimec.com/cameras/machine-vision-cameras-for-inline-inspections-and-metrology/diamond-series-for-display-inspection/d-152a16x-cxp-t01-with-gmax-32152/" target="_blank" rel="noopener">Adimec D-152A16x</a> ·
+          <a href="https://emergentvisiontec.com/products/bolt-hb-25gige-cameras-rdma-area-scan/hb-127-s/" target="_blank" rel="noopener">Emergent HB-127-S</a> ·
+          <a href="https://emergentvisiontec.com/products/xtreme-hx-50gige-cameras-rdma-area-scan/hx-65000-g/" target="_blank" rel="noopener">Emergent HX-65000-G</a> ·
+          <a href="https://www.coaxpress.com/" target="_blank" rel="noopener">CoaXPress</a> ·
+          <a href="https://www.euresys.com/en/products/frame-grabber/coaxlink-quad-cxp-12/" target="_blank" rel="noopener">Euresys Coaxlink</a> ·
+          <a href="https://jpeg.org/jpegxs/" target="_blank" rel="noopener">JPEG XS</a>
+        </p>
+      </div>
+
+  </div>
+</footer>
+
+</body>
+</html>

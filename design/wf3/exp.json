@@ -1,0 +1,826 @@
+{
+  "matrix": [
+    {
+      "dimension": "AE-0 候选筛查：工业界/学术界全方法 × 小样本曝光序列",
+      "methods": [
+        "固定曝光/手动（基线）",
+        "全画面均值+阻尼步进（现状）",
+        "中心加权/点测光",
+        "分区/矩阵评价测光",
+        "直方图均值/中位数/百分位",
+        "百分位+高光约束",
+        "梯度/熵/噪声感知",
+        "对数域比例 P",
+        "PI/PID",
+        "前馈+反馈",
+        "MPC",
+        "曝光三要素分配",
+        "50/60 Hz 防闪烁",
+        "高光保护/clip 控制",
+        "HDR/曝光包围",
+        "学习型 AE（RL/CNN）",
+        "事件相机 AE",
+        "阵列多路全局 AE"
+      ],
+      "datasets": [
+        "合成 12 条筛查序列（7 场景族×2 亮度级，3 seed）",
+        "本地 C01–C10 退化图",
+        "SICE 5 条/Kalantari 3 条/HDR+ 2 条（若已缓存）"
+      ],
+      "metrics": [
+        "AE 收敛帧数 N_settle",
+        "AE 超调 OS",
+        "AE 稳态误差 SSE",
+        "AE 饱和比例 clip%",
+        "资源"
+      ],
+      "acceptance": "筛查只做淘汰，不做最终选型：① 需要事件传感器/特殊光学/多帧帧缓存的 HDR 包围、学习型 AE、事件 AE 直接移出本周 RTL；② MPC 若 Python 上界相对对数 P 的 N_settle 改善<20% 或资源估计>2×，移出 RTL；③ 其余方法进入 AE-1/AE-2/AE-3 全矩阵；④ 任何方法在 12 条筛查序列上 N_settle>30 帧或 clip>5% 即淘汰。"
+    },
+    {
+      "dimension": "AE-1 控制律 × 曝光序列（主 bake-off）",
+      "methods": [
+        "固定曝光（基线）",
+        "均值+阻尼步进（现状）",
+        "对数域比例 P（Kp=0.5，slew 25%/帧，死区 2%）",
+        "对数域 PI（Kp=0.5，Ki=0.05–0.1，抗 windup）",
+        "前馈+PI（帧均值差/直方图距离）",
+        "MPC（离线，N=8，2 状态）",
+        "RL/MLP 策略（离线）"
+      ],
+      "datasets": [
+        "合成 60 条曝光序列（20 合成×7 场景、20 SICE、10 Kalantari、10 HDR+ 子集）",
+        "3 seed",
+        "SICE/Kalantari/HDR+ 真实纹理泛化"
+      ],
+      "metrics": [
+        "AE 收敛帧数 N_settle",
+        "AE 超调 OS",
+        "AE 稳态误差 SSE",
+        "AE 振荡指数",
+        "AE 响应延迟",
+        "AE 控制代价",
+        "AE 饱和比例 clip%",
+        "AE 欠曝比例 under%",
+        "AE 闪烁 ripple"
+      ],
+      "acceptance": "硬门槛：N_settle≤15（stretch≤10）、OS≤10%（≤5%）、SSE≤±2%（±1%）、σ(log2 g)≤0.01 且翻转≤2、clip≤1%；对数 P/PI 相对现状 median N_settle 改善≥20% 或 clip 违规率下降≥50% 才可替换；PI 相对 P 需再改善≥10% 且资源≤1.5×；MPC/RL 只作上界，不参与 RTL 选型（除非≥30% 改善且资源≤2×，预期不满足）。"
+    },
+    {
+      "dimension": "AE-2 测光统计/高光策略 × 场景族",
+      "methods": [
+        "全画面均值",
+        "中心加权/点测光",
+        "16×16 分区截尾均值/逆光分类",
+        "256-bin 直方图 p50",
+        "p50+p99+clip 高光优先",
+        "梯度/熵/噪声感知（离线）",
+        "统计-MLP（离线）"
+      ],
+      "datasets": [
+        "合成 7 场景族（6× 阶跃上下、斜坡、5% 高光、低照噪声、100 Hz 闪烁、场景切换、HDR 包围）",
+        "SICE/Kalantari 高光子集",
+        "本地 C01–C10 退化图",
+        "3 seed"
+      ],
+      "metrics": [
+        "AE 收敛帧数 N_settle",
+        "AE 超调 OS",
+        "AE 稳态误差 SSE",
+        "AE 饱和比例 clip%",
+        "AE 欠曝比例 under%",
+        "百分位误差（p50/p99）",
+        "场景分类错误率",
+        "AE 下游任务收益"
+      ],
+      "acceptance": "全画面均值在亮背景/高光子集 clip>1% 或 SSE>±5% 即淘汰；R2（直方图 p50+p99+PI）须在亮背景/高光子集相对 R1（均值+clip+对数 P）收敛≥20% 或 clip 违规≥50%，普通场景不劣化>10%；R3（分区矩阵）仅在≥20% 逆光场景均值失效时采用；梯度/熵/统计-MLP 只作离线证明，不上 RTL。"
+    },
+    {
+      "dimension": "AE-3 执行器分配/防闪烁 × L1/L2",
+      "methods": [
+        "数字增益 only（L1 现状）",
+        "时间→模拟→数字分配",
+        "50/60 Hz 曝光量化",
+        "时间+模拟+数字+防闪烁组合",
+        "固定曝光基线"
+      ],
+      "datasets": [
+        "合成 100 Hz ripple/50/60 Hz 序列",
+        "HDR+ 曝光/增益元数据（噪声模型）",
+        "L1 BRAM 回放",
+        "L2 真实相机（到货后，若有）"
+      ],
+      "metrics": [
+        "AE 闪烁 ripple",
+        "AE 收敛帧数 N_settle",
+        "AE 曝光分配质量",
+        "AE SNR",
+        "AE 超调 OS",
+        "AE 饱和比例 clip%"
+      ],
+      "acceptance": "ripple≤2%（stretch≤1%）；50/60 Hz 量化成功率≥95%；数字增益占比≤20%（时间/模拟未到限时）；SNR 不低于固定基线 3 dB；L1 只声明算法级，L2 另表且指标放宽（N_settle≤30、OS≤15%、SSE±3%）。"
+    },
+    {
+      "dimension": "AWB-0 候选筛查：经典/学习/多光源 × 小样本颜色集",
+      "methods": [
+        "GW",
+        "Max-RGB/WP(max)",
+        "WP(P99)",
+        "SoG p=1/2/4/6/∞",
+        "GE1/GE2",
+        "CCT-only",
+        "GW+WP+SoG+CCT 混合",
+        "CCM（非光源估计）",
+        "统计-MLP",
+        "C4/CLCC（离线）",
+        "多光源/分区 AWB",
+        "跨相机 C5（离线）"
+      ],
+      "datasets": [
+        "Gehler-Shi 60 张筛查子集",
+        "Cube+ 40 张（含单色/暖色）",
+        "合成 Bayer 24 张（12 色相×2 光源）",
+        "3 seed（合成）"
+      ],
+      "metrics": [
+        "AWB 光源角度误差",
+        "AWB ΔE00",
+        "AWB 单色失败率",
+        "资源"
+      ],
+      "acceptance": "筛查淘汰：全 CNN C4/CLCC/C5 不上 RTL，只作上界；多光源/分区 AWB 只作 stretch；CCM 不参与 AWB 精度主榜；任何方法在筛查集 median>8° 或单色失败率>30% 淘汰；其余进入 AWB-1/AWB-2/AWB-3。"
+    },
+    {
+      "dimension": "AWB-1 经典估计器 × 颜色恒常性数据集（主 bake-off）",
+      "methods": [
+        "GW",
+        "Max-RGB/WP(max)",
+        "WP(P99)",
+        "SoG p=1",
+        "SoG p=2",
+        "SoG p=4",
+        "SoG p=6（主候选）",
+        "SoG p=∞",
+        "GE1",
+        "GE2",
+        "CCT-only",
+        "Hybrid GW+WP+SoG+CCT"
+      ],
+      "datasets": [
+        "Gehler-Shi 568（主榜）",
+        "Cube+ 1,707（单色/暖色）",
+        "NUS-8 约 1,730（跨相机）",
+        "FiveK 500（仅 ΔE00）",
+        "合成 Bayer 12 色相×3 光源×clip/noise"
+      ],
+      "metrics": [
+        "AWB 光源角度误差",
+        "AWB ΔE00",
+        "AWB 白点 Δu′v′",
+        "AWB 单色失败率",
+        "AWB 跨相机一致性",
+        "AWB 时序稳定性",
+        "资源"
+      ],
+      "acceptance": "经典法 median≤4.5°、mean≤5.5°；SoG p=6 在 Gehler-Shi/Cube+ median 相对 GW 改善≥20%，NUS-8≥15%；单色失败率≤10% 且相对 GW 改善≥30%；Hybrid 不劣于最佳单法>0.3°，最差场景改善≥10%；否则回退 SoG/GW；GW 作为 baseline 允许不达标但必须报告。"
+    },
+    {
+      "dimension": "AWB-2 学习型/跨相机 × 数据集（RTL 可行性）",
+      "methods": [
+        "SoG p=6（RTL 基线）",
+        "统计-MLP（24–32 维，2 层 16–32 单元，Q8.8）",
+        "C4（离线上界）",
+        "CLCC（离线上界）",
+        "C5（跨相机离线）"
+      ],
+      "datasets": [
+        "Gehler-Shi 3-fold",
+        "NUS-8 leave-one-camera-out",
+        "Cube+ 作者划分/5-fold",
+        "合成跨相机（可配 CFA/光谱）"
+      ],
+      "metrics": [
+        "AWB 光源角度误差",
+        "AWB ΔE00",
+        "AWB 跨相机一致性",
+        "资源",
+        "学习型模型开销"
+      ],
+      "acceptance": "MLP 替换 SoG 需在≥2/3 数据集 median 改善≥15%、mean≥10%，任一数据集不劣化>10%，资源≤8 DSP/2 BRAM36/5k LUT；否则保留 SoG；C4/CLCC/C5 只作上界，不上 RTL。"
+    },
+    {
+      "dimension": "AWB-3 统计前端/鲁棒性消融",
+      "methods": [
+        "full-frame mean",
+        "clipped mean",
+        "percentile clipping",
+        "subsample 1/4",
+        "Bayer 4-phase vs merged",
+        "saturation rejection on/off",
+        "IIR α=1/8/1/16/1/32"
+      ],
+      "datasets": [
+        "Gehler-Shi/Cube+ 加 synthetic clip 0/1/5/20% 与噪声",
+        "NUS-8",
+        "合成 Bayer"
+      ],
+      "metrics": [
+        "AWB 光源角度误差",
+        "AWB 白点 Δu′v′",
+        "AWB 饱和/低照鲁棒性",
+        "AWB 时序稳定性",
+        "Gr/Gb imbalance"
+      ],
+      "acceptance": "饱和剔除在 clip≥5% 场景角误差改善≥20%；1/4 子采样角误差增加≤0.3°；IIR 收敛≤15 帧且增益抖动≤1%；Gr/Gb 差>2% 报警；否则回退全采样/无剔除。"
+    },
+    {
+      "dimension": "AF-0 候选筛查：CDAF/PDAF/DfD/学习型 × 小样本焦栈",
+      "methods": [
+        "Tenengrad",
+        "Laplacian variance",
+        "Brenner",
+        "Haar wavelet（离线）",
+        "PDAF（无硬件）",
+        "Hybrid PDAF+CDAF（无硬件）",
+        "DfD（无焦栈/双焦面）",
+        "学习型 AF（无数据/主机）",
+        "全焦/焦栈融合（无马达）"
+      ],
+      "datasets": [
+        "合成 20 个焦栈（5 纹理×4 噪声）",
+        "本地 C01–C10",
+        "Real-MFF 20 对（真实纹理）"
+      ],
+      "metrics": [
+        "AF 单峰率",
+        "AF 峰值位置误差",
+        "AF 搜索步数/锁定帧",
+        "资源"
+      ],
+      "acceptance": "筛查淘汰：PDAF/Hybrid 需专用 sensor，移出本周；DfD/学习型/全焦需额外硬件/数据，移出 RTL；Haar 只作离线参考；Tenengrad/Laplacian/Brenner 进入 AF-1/AF-2；任何算子单峰率<80% 或峰值误差>2 级淘汰。"
+    },
+    {
+      "dimension": "AF-1 FV 算子 × 聚焦栈（主 bake-off）",
+      "methods": [
+        "Tenengrad（Sobel Gx²+Gy²）",
+        "Tenengrad L1 近似（|Gx|+|Gy|）",
+        "Laplacian variance（4 邻域+3×3 预平滑）",
+        "Brenner（水平，可选垂直）",
+        "Haar wavelet（离线参考）",
+        "固定焦基线"
+      ],
+      "datasets": [
+        "合成焦栈 9–17 级（中心清晰级 k，Gaussian/disk PSF，3 seed，棋盘/斜边/星靶/随机纹理/低纹理）",
+        "Real-MFF 710 对（真实纹理/融合复核）",
+        "DDFF 12-Scene/HCI 4D 渲染焦栈"
+      ],
+      "metrics": [
+        "AF 单峰率",
+        "AF PSR",
+        "AF 峰值/邻点比",
+        "AF 峰值位置误差",
+        "AF 噪声鲁棒性",
+        "AF 增益/光照不变性",
+        "AF 低纹理失败率",
+        "AF 重复性",
+        "AF golden 一致性",
+        "资源"
+      ],
+      "acceptance": "单峰率≥90–95%；PSR/峰值邻点≥1.2；峰值误差≤1 级；20 dB 漂移≤1 级、锁定率≥90%；低纹理失败率≤10%；golden 误差≤2%；Tenengrad 为主，Laplacian 仅在低纹理峰值误差改善>10% 且成本≤1.5× 时作为可选模式；Brenner 为低资源基线。"
+    },
+    {
+      "dimension": "AF-2 搜索策略 × 聚焦栈",
+      "methods": [
+        "全扫 9/17 级+抛物线拟合（上界）",
+        "粗到精 5+2",
+        "爬山（端点/中点）",
+        "黄金分割（连续>32 步）",
+        "固定焦基线"
+      ],
+      "datasets": [
+        "合成焦栈（同上）",
+        "DDFF/HCI 渲染焦栈",
+        "Real-MFF 仅真实纹理"
+      ],
+      "metrics": [
+        "AF 搜索步数/锁定帧",
+        "AF 峰值位置误差",
+        "AF 越峰/回退次数",
+        "AF 单峰率",
+        "AF 低纹理失败率"
+      ],
+      "acceptance": "锁定≤5 帧、越峰≤1、锁定率≥90%、峰值误差≤1 级；全扫只作上界；黄金分割在 9 级离散栈不参赛（仅连续马达/大范围时参考）；失败必须报 AF_FAIL，不许乱走。"
+    },
+    {
+      "dimension": "ARRAY-1 阵列 AE：逐路 vs 全局 vs 主从",
+      "methods": [
+        "完全逐路 AE",
+        "全局统一 AE",
+        "主从+per-lane trim ±0.5–1 EV",
+        "中位数/一致性约束",
+        "重叠区共识"
+      ],
+      "datasets": [
+        "合成 2 路/16 路阵列（亮天空/暗地面梯度、局部高光、路间增益差）",
+        "本地 C01–C10 双路",
+        "3 seed",
+        "NUS-8 仅参考（非同阵列）"
+      ],
+      "metrics": [
+        "阵列接缝亮度台阶",
+        "阵列重叠区亮度差",
+        "阵列 EV 离散度",
+        "AE 收敛帧数 N_settle",
+        "AE 饱和比例 clip%",
+        "阵列增益抖动/呼吸",
+        "阵列跨缝峰值保持"
+      ],
+      "acceptance": "接缝亮度差<3–5%；台阶≤2 DN 且≤σ/3；无单路 clip>1%（除全局高光取舍）；收敛≤15 帧；增益抖动≤1%；跨缝峰值损失<10%；全局/主从相对逐路在接缝指标改善≥50%，否则用逐路+光度对齐。"
+    },
+    {
+      "dimension": "ARRAY-2 阵列 AWB：逐路 vs 全局 vs 主从 trim",
+      "methods": [
+        "逐路 AWB",
+        "全局 AWB",
+        "全局+每路静态 trim ±3–5%",
+        "中位数/参考路+trim"
+      ],
+      "datasets": [
+        "NUS-8（8 相机同场景）",
+        "合成 2/16 路 Bayer（每路色偏/色阴影）",
+        "Cube+ 单相机参考",
+        "多光照数据集（若可用）"
+      ],
+      "metrics": [
+        "AWB 跨相机一致性",
+        "阵列接缝 Δu′v′",
+        "阵列接缝 ΔE00",
+        "AWB 光源角度误差",
+        "AWB 时序稳定性",
+        "AWB 单色失败率"
+      ],
+      "acceptance": "接缝 Δu′v′≤0.003；全局+trim 相对逐路接缝 Δu′v′ 改善≥50%，且角误差不劣化>0.3°；若各路光谱匹配，全局 AWB 即可；否则 trim 必须；接缝 ΔE00≤2（首轮冻结）。"
+    },
+    {
+      "dimension": "ARRAY-3 阵列 AF：全局 vs 逐镜（条件项）",
+      "methods": [
+        "全局 AF（共光路）",
+        "逐镜 AF",
+        "主从 AF",
+        "固定焦基线"
+      ],
+      "datasets": [
+        "合成多路焦栈（每路不同离焦偏移）",
+        "DDFF/HCI 渲染",
+        "无真实马达"
+      ],
+      "metrics": [
+        "阵列 AF 清晰度一致性",
+        "AF 峰值位置误差",
+        "AF 搜索步数/锁定帧"
+      ],
+      "acceptance": "共光路只允许全局 AF；复眼逐镜峰值误差≤1 级、接缝 FV 比±10%；无马达时只做 FV+焦栈回放，不承诺真实 AF；景深足够时固定焦优先。"
+    },
+    {
+      "dimension": "RTL-1 定点/黄金一致性 + 资源时序（横向门槛）",
+      "methods": [
+        "float golden",
+        "fixed-point golden",
+        "RTL xsim",
+        "综合/实现（OOC+整链）"
+      ],
+      "datasets": [
+        "全部合成序列",
+        "每数据集 10–20 张代表图",
+        "上板 L1 序列"
+      ],
+      "metrics": [
+        "RTL 定点一致性",
+        "资源",
+        "时序",
+        "稳定性/模式覆盖"
+      ],
+      "acceptance": "RTL vs 定点逐位一致或增益<1%、角误差<0.5°、FV<2%；100 MHz WNS≥0；资源上限见 metrics；10 min 无死锁/丢帧；≥7 预设通过。"
+    },
+    {
+      "dimension": "E2E-1 端到端下游收益（证明 3A 值得做）",
+      "methods": [
+        "固定曝光/固定 AWB",
+        "最佳 AE",
+        "最佳 AWB",
+        "组合 3A",
+        "离线上界"
+      ],
+      "datasets": [
+        "合成弱目标 SNR≈3 序列（Pfa=1e-3）",
+        "BorealHDR/TFR24 emulator sample（若可用）",
+        "本地检测链"
+      ],
+      "metrics": [
+        "AE 下游任务收益",
+        "AE SNR",
+        "AWB 光源角度误差",
+        "阵列接缝亮度台阶"
+      ],
+      "acceptance": "3A 不得相对固定基线降低下游；低照/高光场景 Pd +≥5% 或 keypoints +≥10% 才证明收益；否则明确 3A 只为稳定性/可用性，不宣称任务收益。"
+    }
+  ],
+  "datasets": [
+    {
+      "name": "本项目合成曝光序列（C01–C10 扩展 + BRAM 回放）",
+      "kind": "合成/可控 16-bit 线性曝光序列（AE 主路径）",
+      "availability": "本地已有 py/golden 与 BRAM 回放；可生成 6× 阶跃、斜坡、5% 高光、低照噪声、100 Hz 闪烁、场景切换、HDR 包围；固定 seed/manifest；零网络。",
+      "license": "项目自有；随仓库管理，可复现。",
+      "fallback": "自身即回退；公共集不可用时唯一保证路径。"
+    },
+    {
+      "name": "SICE 多曝光数据集",
+      "kind": "真实多曝光 LDR 序列（589 序列/4,413 图，室内外）",
+      "availability": "公开 GitHub csjcai/SICE，Google Drive/Baidu 分卷；数 GB；页面未标 license；需提前离线缓存。",
+      "license": "未明示（研究用途，引用作者）",
+      "fallback": "合成曝光序列；或 FiveK 子集自行合成曝光。"
+    },
+    {
+      "name": "Kalantari & Ramamoorthi SIGGRAPH17 HDR",
+      "kind": "真实多曝光 LDR + HDR GT（3 档）",
+      "availability": "UCSD 项目页；test 405 MB、train 1.95 GB；license 未标；可离线。",
+      "license": "未明示（研究用途）",
+      "fallback": "SICE；合成 HDR 场景。"
+    },
+    {
+      "name": "HDR+ Burst Photography Dataset",
+      "kind": "真实 RAW burst（3,640 bursts/28,461 图，带曝光与增益元数据）",
+      "availability": "GCS；curated 37 GiB、full 765 GiB；需 Google Cloud SDK/账号；CC BY-SA 4.0。",
+      "license": "CC BY-SA 4.0",
+      "fallback": "合成 shot+read 噪声模型；SICE 低照子集。"
+    },
+    {
+      "name": "MIT-Adobe FiveK",
+      "kind": "5,000 RAW/DNG + 5 位专家修图（单曝光）",
+      "availability": "Adobe/MIT 研究许可；约 50 GB；可分卷；https://data.csail.mit.edu/graphics/fivek/；无光源 GT。",
+      "license": "Adobe/MIT 研究许可",
+      "fallback": "500 张固定子集；或完全合成；AWB 不用作角误差主榜。"
+    },
+    {
+      "name": "MEFB 多曝光融合 benchmark",
+      "kind": "多曝光融合（100 组/21 算法/20 指标）",
+      "availability": "GitHub xingchenzhang/MEFB；含输入/输出/指标；license 未标；规模小。",
+      "license": "未明示（研究用途）",
+      "fallback": "SICE/Kalantari；合成包围。"
+    },
+    {
+      "name": "BorealHDR + TFR24 AE benchmark",
+      "kind": "真实野外多曝光 stereo/liDAR + AE 仿真器（59 轨迹/13.4 km/约 3.5 TB）",
+      "availability": "GitHub norlab-ulaval/TFR24_BorealHDR、BorealHDR；全量过大；只用 sample 与 emulator；license 未标。",
+      "license": "未明示（研究用途）",
+      "fallback": "只复用 emulator 协议与 sample；主实验用合成。"
+    },
+    {
+      "name": "Gehler-Shi（Color Checker，568 张）",
+      "kind": "颜色恒常性线性 RAW（Canon 5D/1D，含色卡与实测光源 GT）",
+      "availability": "SFU Colour Data 免费下载：http://www.cs.sfu.ca/~colour/data/shi_gehler/；需按 process_568.m 减黑电平；GB 级；无明示 license。",
+      "license": "未明示（学术引用 Gehler 2008/Shi 重处理版）",
+      "fallback": "Cube+；合成 Bayer 色卡。"
+    },
+    {
+      "name": "NUS-8（8 相机，约 1,730 张）",
+      "kind": "跨相机颜色恒常性（含灰卡 GT；CLCC 口径 1,736）",
+      "availability": "NUS 项目页/作者主页；研究用途；原 cvil 域名 2026-12 DNS 不可达，需镜像并记录 SHA256；不得再分发。",
+      "license": "研究用途（未明示）",
+      "fallback": "Gehler-Shi + 合成跨相机（可配 CFA/光谱）。"
+    },
+    {
+      "name": "Cube+（1,707 张，Canon EOS 550D）",
+      "kind": "单相机标定线性图像（1,365 Cube + 342 暖色；SpyderCube 18% 灰面 GT）",
+      "availability": "FER 项目页 http://www.fer.unizg.hr/ipg/resources/color_constancy/；可能 403/需浏览器；研究用途；建议提前缓存。",
+      "license": "研究用途（未明示）",
+      "fallback": "Gehler-Shi；合成单色/暖色场景。"
+    },
+    {
+      "name": "多光照数据集（Murmann et al. ICCV 2019）",
+      "kind": "真实多光照（1,000+ 场景 ×25 光照，含混合光源）",
+      "availability": "项目页/论文 arXiv:1910.08131；体量大；下载与许可以页面为准；网络受限时不可用。",
+      "license": "以项目页为准（研究用途）",
+      "fallback": "合成双光源/分区场景。"
+    },
+    {
+      "name": "合成 Bayer/光源场景（py/golden 扩展 C11+）",
+      "kind": "合成线性 Bayer RAW（Planckian 2800–7500K、Macbeth、单色/多色、双光源、饱和/噪声/坏点/列 FPN、可配 CFA/光谱）",
+      "availability": "本地生成；固定 seed/manifest/SHA256；零网络；可复现。",
+      "license": "项目自有",
+      "fallback": "自身即回退；RTL 与浮点/定点黄金唯一可控源。"
+    },
+    {
+      "name": "合成焦栈（C01–C10 纹理 + 程序靶标）",
+      "kind": "合成焦栈（9–17 级，中心清晰级 k，Gaussian/disk PSF，噪声/增益/ROI 变体）",
+      "availability": "本地生成；棋盘/斜边/星靶/随机纹理/低纹理；每级焦点位置与 σ 已知；无网络。",
+      "license": "项目自有",
+      "fallback": "自身即回退；AF 主路径。"
+    },
+    {
+      "name": "Real-MFF",
+      "kind": "真实多焦面 710 对（光场生成，含 GT 全焦参考）",
+      "availability": "公开 repo MIT；Google Drive + 百度网盘（提取码 q3zz）；仅两个焦面，无连续焦位标签。",
+      "license": "MIT（repo）",
+      "fallback": "合成焦栈；DDFF 渲染。"
+    },
+    {
+      "name": "DDFF 12-Scene",
+      "kind": "12 场景/720 张 Lytro ILLUM 光场 + RGB-D 配准深度；可数字生成焦栈",
+      "availability": "TUM https://vision.cs.tum.edu/data/datasets/ddff12scene；需外网；学术引用。",
+      "license": "学术引用（页面未明示）",
+      "fallback": "HCI 4D；合成焦栈。"
+    },
+    {
+      "name": "HCI 4D Light Field Benchmark",
+      "kind": "28 场景 9×9 光场，512×512，含中心视图深度/视差 GT；12-scene 包 1.1 GB，全量 3.4 GB",
+      "availability": "https://lightfield-analysis.uni-konstanz.de/；学术引用；页面无明确 license。",
+      "license": "学术引用（未明示）",
+      "fallback": "DDFF；合成焦栈。"
+    },
+    {
+      "name": "Learning to Autofocus dataset",
+      "kind": "443,800 个 128×128×49 焦栈 patch，51 场景（460 训练 + 50 测试栈），MVS 深度标签",
+      "availability": "论文 arXiv:2004.12260 称公开，但 arXiv 页未给直链；需向作者/项目页确认；本地无副本。",
+      "license": "未确认",
+      "fallback": "合成焦栈；学习型 AF 只做离线对照。"
+    },
+    {
+      "name": "ISO/Imatest/EMVA 1288 图卡与标准",
+      "kind": "物理图卡/传感器测量（ISO 14524 OECF、ISO 15739 噪声、ISO 18844 眩光、EMVA 1288）",
+      "availability": "需购买或实验室；ISO/EMVA 标准付费；本地无；相机到货后可用。",
+      "license": "商业/标准付费",
+      "fallback": "程序生成斜边/棋盘/星靶；用 datasheet/合成噪声模型；相机到货后补 L2 标定。"
+    },
+    {
+      "name": "自建靶标（ISO 12233 斜边/棋盘/星靶/低纹理）",
+      "kind": "打印或程序生成光学靶标",
+      "availability": "本地生成/打印；无下载；台架与仿真。",
+      "license": "项目自有",
+      "fallback": "合成焦栈/纹理图。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "AE 收敛帧数 N_settle",
+      "definition": "阶跃后首次满足 |log2(Y/Yt)|≤0.05 且连续保持 10 帧的帧号；Y 为 TAP1 帧均值，Yt 为目标亮度。",
+      "target": "≤15 帧（30 fps 约 0.5 s）；stretch ≤10 帧。"
+    },
+    {
+      "name": "AE 超调 OS",
+      "definition": "阶跃后 max(Y−Yt)/Yt，或最大 EV 反向偏差；取首次穿越后的峰值。",
+      "target": "≤10%；stretch ≤5%。"
+    },
+    {
+      "name": "AE 稳态误差 SSE",
+      "definition": "末 30 帧 mean |Y−Yt|/Yt；按场景族分别报告。",
+      "target": "≤±2%；stretch ≤±1%。"
+    },
+    {
+      "name": "AE 振荡指数",
+      "definition": "末 30 帧 log2(g) 标准差 + Δg 符号翻转次数 + 总变化 TV。",
+      "target": "σ≤0.01、翻转≤2 次；无持续极限环。"
+    },
+    {
+      "name": "AE 饱和比例 clip%",
+      "definition": "像素≥0xF000 占总像素比例；区分源硬饱和与增益造成饱和。",
+      "target": "≤1%；高光场景≤0.5%；源硬饱和单列。"
+    },
+    {
+      "name": "AE 欠曝比例 under%",
+      "definition": "像素≤0x0400 占比；按场景冻结阈值。",
+      "target": "≤5%。"
+    },
+    {
+      "name": "AE 闪烁 ripple",
+      "definition": "稳定光照下帧均值 ripple 的 std/mean，或 10 Hz beat FFT 幅值；50/60 Hz 量化成功率。",
+      "target": "ripple≤2%（stretch≤1%）；50/60 Hz 量化成功率≥95%。"
+    },
+    {
+      "name": "AE 响应延迟",
+      "definition": "阶跃到首帧输出变化的帧数；理论统计 1 帧+生效 1 帧。",
+      "target": "≤2 帧（30 fps≤66.7 ms）；实测记录。"
+    },
+    {
+      "name": "AE 控制代价",
+      "definition": "每帧 mean |ΔEV|、最大步长、方向反转次数。",
+      "target": "最大步长≤0.32 EV/帧（25%）；反转≤2 次。"
+    },
+    {
+      "name": "AE 曝光分配质量",
+      "definition": "时间/模拟/数字增益占比、数字增益使用率、AE_SAT 报告正确率。",
+      "target": "时间/模拟未到限时数字增益占比≤20%；AE_SAT 正确率≥95%。"
+    },
+    {
+      "name": "AE 下游任务收益",
+      "definition": "SNR≈3 目标在 Pfa=1e-3 下的 Pd；或 VO keypoint 数/匹配率/RTE/RRE。",
+      "target": "相对固定曝光基线不降低；低照/高光场景 Pd +≥5% 或 keypoints +≥10%。"
+    },
+    {
+      "name": "AE SNR",
+      "definition": "平坦块 20log10(mean/std)；记录 gain/曝光曲线。",
+      "target": "不低于固定曝光基线 3 dB。"
+    },
+    {
+      "name": "百分位误差（p50/p99）",
+      "definition": "|p50−p50_target|/FS 与 p99 超阈值比例；用于直方图/高光方法。",
+      "target": "p50 误差≤2% FS；p99≤95% FS（高光场景按阈值冻结）。"
+    },
+    {
+      "name": "场景分类错误率",
+      "definition": "分区/矩阵 AE 的逆光/聚光/平均场景分类与人工标签不一致比例。",
+      "target": "≤10%；误判导致的 clip/SSE 退化≤10%。"
+    },
+    {
+      "name": "AWB 光源角度误差",
+      "definition": "ε=arccos(ê·e/(|ê||e|))（°）；mean/median/tri-mean/P25/P75/P95/max。",
+      "target": "经典法 median≤4.5°、mean≤5.5°；学习法 median≤2°、mean≤2.5°；首轮冻结。"
+    },
+    {
+      "name": "AWB ΔE00",
+      "definition": "AWB+固定 CCM+gamma 后，24 色卡或全图与参考的 CIEDE2000；mean/max/P95/改善率。",
+      "target": "mean≤5、max≤8、相对未校正改善≥50%；首轮冻结。"
+    },
+    {
+      "name": "AWB 白点 Δu′v′",
+      "definition": "估计白点与参考白点在 CIE 1976 u′v′ 的距离；mean/max；同时报 R/G/B 增益相对误差。",
+      "target": "mean≤0.005、max≤0.01；接缝≤0.003 为硬门槛；首轮冻结。"
+    },
+    {
+      "name": "AWB 单色失败率",
+      "definition": "纯色/大面积单色子集角误差>10° 的比例；相对 GW 改善率。",
+      "target": "≤10%；相对 GW 改善≥30%。"
+    },
+    {
+      "name": "AWB 跨相机一致性",
+      "definition": "NUS-8/合成多路同场景两两角误差与 ΔE00、每路增益离散度、接缝 Δu′v′/ΔE00。",
+      "target": "增益离散度≤1%；接缝 Δu′v′≤0.003；接缝 ΔE00≤2；首轮冻结。"
+    },
+    {
+      "name": "AWB 时序稳定性",
+      "definition": "光源阶跃（2800→6500→4000K）收敛帧、超调、稳态增益 std、死区外振荡次数。",
+      "target": "收敛≤15 帧、超调≤10%、稳态增益 std≤1%、振荡≤2 次；AWB 慢于 AE（10–30 帧）。"
+    },
+    {
+      "name": "AWB 饱和/低照鲁棒性",
+      "definition": "按 clip 0/1/5/20% 与暗端 SNR 分层报告角误差/ΔE00；验证饱和剔除/分位裁剪。",
+      "target": "相对 clean 退化≤1°；clip 20% 失败率≤20%。"
+    },
+    {
+      "name": "Gr/Gb imbalance",
+      "definition": "Bayer Gr 与 Gb 相均值差/均值；作为相位/镜头 shading 诊断。",
+      "target": ">2% 报警；不作为 AWB 主指标。"
+    },
+    {
+      "name": "AF 单峰率",
+      "definition": "扫描范围内仅一个显著峰（prominence≥峰值 10%）的场景比例。",
+      "target": "≥90–95%。"
+    },
+    {
+      "name": "AF PSR",
+      "definition": "FV(最高峰)/FV(次高峰)。",
+      "target": "≥1.2。"
+    },
+    {
+      "name": "AF 峰值/邻点比",
+      "definition": "FV(i*)/max(FV(i*−1),FV(i*+1))。",
+      "target": "≥1.2。"
+    },
+    {
+      "name": "AF 峰值位置误差",
+      "definition": "|i*_est−i*_gt|（级）或 |z_est−z_gt|/DOF；合成焦栈有精确 GT。",
+      "target": "≤1 级。"
+    },
+    {
+      "name": "AF 搜索步数/锁定帧",
+      "definition": "从启动到 LOCK 的采集帧数；报 mean/P95。",
+      "target": "≤5 帧（30 fps≤167 ms）。"
+    },
+    {
+      "name": "AF 越峰/回退次数",
+      "definition": "爬山越过峰值后反向的次数。",
+      "target": "≤1。"
+    },
+    {
+      "name": "AF 噪声鲁棒性",
+      "definition": "SNR 40/30/20/10 dB 下峰值漂移 Δi*、FV 曲线 Spearman ρ、锁定成功率。",
+      "target": "20 dB 下 Δi*≤1 级、锁定率≥90%。"
+    },
+    {
+      "name": "AF 增益/光照不变性",
+      "definition": "增益 0.25–4× 扫描，FV 排序/峰值位置不变；归一化后峰值漂移。",
+      "target": "峰值漂移≤1 级。"
+    },
+    {
+      "name": "AF 低纹理失败率",
+      "definition": "低纹理（天空/白墙）不能锁定的比例；失败报 AF_FAIL。",
+      "target": "≤10%。"
+    },
+    {
+      "name": "AF 重复性",
+      "definition": "同一场景 20 次噪声种子/重启，峰值位置 std、FV 变异系数。",
+      "target": "峰值 std≤0.5 级；FV CV≤5%。"
+    },
+    {
+      "name": "AF golden 一致性",
+      "definition": "RTL FV 与 Python 定点/浮点同帧比对，相对误差或逐位一致。",
+      "target": "≤2%（或整数逐位一致）。"
+    },
+    {
+      "name": "阵列接缝亮度台阶",
+      "definition": "平坦场接缝两侧列均值差；台阶抑制倍数。",
+      "target": "≤2 DN 且≤σ/3；抑制≥10×。"
+    },
+    {
+      "name": "阵列重叠区亮度差",
+      "definition": "重叠区两路均值差/均值；逐行/逐列。",
+      "target": "<3–5%。"
+    },
+    {
+      "name": "阵列接缝 Δu′v′",
+      "definition": "接缝两侧白点在 u′v′ 的距离；AWB 逐路/全局对照。",
+      "target": "≤0.003。"
+    },
+    {
+      "name": "阵列接缝 ΔE00",
+      "definition": "接缝两侧色卡/灰块 ΔE00。",
+      "target": "≤2（首轮冻结）。"
+    },
+    {
+      "name": "阵列 EV 离散度",
+      "definition": "各路 log2(g) 的标准差/极差；AE 逐路/全局。",
+      "target": "≤0.1 EV（或按场景冻结）。"
+    },
+    {
+      "name": "阵列跨缝峰值保持",
+      "definition": "跨缝点目标峰值保持率/能量比。",
+      "target": "峰值损失<10%；能量比 0.95–1.05。"
+    },
+    {
+      "name": "阵列增益抖动/呼吸",
+      "definition": "末 30 帧每路增益 std、路间增益差漂移。",
+      "target": "≤1%；无可见呼吸。"
+    },
+    {
+      "name": "阵列 AF 清晰度一致性",
+      "definition": "逐镜 FV 峰值比/接缝 MTF50 差。",
+      "target": "FV 比±10%；MTF50 差≤10%。"
+    },
+    {
+      "name": "资源",
+      "definition": "LUT/FF/DSP/BRAM36；AE/AWB/AF 分块与合计；Vivado 综合报告。",
+      "target": "AE≤1.3k LUT/4 DSP/2 BRAM36；AWB≤5k/16/3（含 CCM≤8k/25/4）；AF≤2k/4/3；合计≤8k LUT/24 DSP/4 BRAM36；100 MHz WNS≥0。"
+    },
+    {
+      "name": "时序",
+      "definition": "WNS/fmax；像素路径 1 px/clk；控制 FSM 在消隐期完成。",
+      "target": "100 MHz WNS≥0；stretch 150 MHz WNS≥0。"
+    },
+    {
+      "name": "RTL 定点一致性",
+      "definition": "float vs fixed vs RTL 的增益/EV/角误差/ΔE00/FV 偏差；bit-exact 率。",
+      "target": "RTL vs 定点逐位一致或增益<1%、角误差<0.5°、FV<2%；定点 vs 浮点有界。"
+    },
+    {
+      "name": "稳定性/模式覆盖",
+      "definition": "10 min 连续运行、帧号连续性、UART 丢帧、FIFO 溢出、预设覆盖。",
+      "target": "无死锁/丢帧/溢出；≥7 种预设单比特流通过。"
+    },
+    {
+      "name": "学习型模型开销",
+      "definition": "MAC/帧、权重存储 BRAM36、推理拍数、每 N 帧更新开销。",
+      "target": "MLP≤1k MAC/帧、权重≤2 BRAM36、≤100 拍；CNN 仅离线。"
+    }
+  ],
+  "procedure": [
+    "前置 gate（D0–D1）：补彩色 Bayer 黄金模型（四相统计、光源/CFA、ΔE00/角误差/Δu′v′）与 AF FV 黄金模型（Tenengrad/Laplacian/Brenner）；当前 py/golden 是灰度、py/rtl 是单通道 16-bit，未补之前 AWB/AF 的 RTL 对比不存在，只能做 Python 合成；这是矩阵的硬前置，不是可选项。",
+    "预注册与冻结：跑测试前写死方法清单（版本/参数）、数据集/子集与 SHA256、场景族、指标定义、硬门槛、最小效应、训练/验证/测试划分、seed 列表、排除规则、统计检验；D3 前冻结，测试集只看一次；任何事后改阈值/换子集都记为探索性结果，不能进主表。",
+    "数据入库与许可：每个数据集建 manifest（URL/下载日期/版本/SHA256/license/预处理脚本）；不把数据本体提交仓库；许可不明只做内部研究并引用；网络受限前优先缓存 Gehler-Shi/Cube+ 等小集；NUS-8 记录镜像与 SHA256。",
+    "统一预处理：AE/AWB 统计固定 TAP1（坏点+列 NUC 后、渐晕/几何/拼接前）；像素 U16.0；Bayer RGGB 四相；饱和阈值 0xF000；黑电平按数据集脚本；LDR 集用 CRF 反演或只做相对曝光，不把 tone-mapping 当传感器响应；AF FV 取同点（DPC/NUC/渐晕后、几何/重采样前），ROI 默认中心 256×256；AE 测试若旁路 NUC，要说明或按 g 缩放 B_eff=B×g。",
+    "合成数据生成：从本地 C01–C10 与公共图生成 60 条曝光序列（20 合成×7 场景、20 SICE、10 Kalantari、10 HDR+ 子集），每条 150 帧、3 seed；注入 6× 阶跃、斜坡、5% 高光、低照 shot+read 噪声（增益后）、100 Hz ripple、场景切换；生成 9–17 级焦栈（中心清晰级 k，Gaussian/disk PSF），棋盘/斜边/星靶/随机纹理/低纹理；生成 Bayer 12 色相×3 光源×clip/noise 变体；所有生成器固定 seed 并写 SHA256。不要用现有 exp3a.json 的单向 σ=0..10 序列（峰值在端点，只能测单调下降）；AF 必须是中心清晰级 k 的双侧模糊或真实焦栈。",
+    "公平对比约束：所有方法共用同一 TAP、同一饱和/暗端剔除、同一增益限幅（AE 0.25–8.0；AWB 0.25–4.0）、同一步长/死区/IIR、同一 ROI/归一化；只改被比较的模块；控制参数在验证集调，不在测试集调；AWB 只比 R/B 相对增益，公共亮度因子交给 AE/光度对齐；AF 扫描时锁 AE/AWB，AE 大步进/过曝时暂缓 AWB，同一帧不允许 AE 与 AWB 同时大幅改增益。",
+    "运行矩阵：method×dataset×scene×seed 全交叉；每条序列输出逐帧 CSV（frame/mean/p50/p99/clip/gain/EV/state/converged）；AWB 输出 gR/gB/估计色度/角误差；AF 输出每级 FV/选中索引/步数/state；RTL 与浮点/定点黄金跑同一激励；L1（BRAM 回放）与 L2（真实传感器）分表。",
+    "单序列指标：先对每条序列算标量指标（N_settle/OS/SSE/振荡/clip/角误差/ΔE00/单峰率/峰值误差/步数/接缝台阶等），再做聚合；禁止用逐帧平均代替序列指标；失败序列保留并计入失败率，不剔除。",
+    "聚合与不确定性：每个 method×dataset 报 n、mean、median、tri-mean（AWB）、P25/P75/P95、max、IQR、达标率；10,000 次 bootstrap 给 median/mean 的 95% CI；合成 3 seed、AF 噪声 20 seed、学习型训练 5 seed；n<10 只报描述统计并标注。",
+    "显著性检验：同一序列上的方法用 Wilcoxon signed-rank；非配对用 Mann–Whitney U；多方法用 Friedman + Holm 校正的成对 Wilcoxon；每个维度（AE/AWB/AF/阵列）内做 Holm–Bonferroni，α=0.05；报效应量（rank-biserial/Cliff's delta）与 CI，不能只报 p 值；统计显著且达到预设最小效应才算胜出。",
+    "选择与 Pareto：先过硬门槛，再在主指标（median+P95+最差场景）上排序；画精度-资源 Pareto（角误差/收敛帧 vs LUT/DSP/BRAM）；只有同时满足最小效应、资源上限、至少两个独立数据集/场景族方向一致才升级 RTL；否则保留基线/上一版；选择规则和 margin 在 D3 前写死。",
+    "消融与归因：一次只改一个因素（统计量、控制律、clip/分位、IIR、Bayer 相位、ROI、归一化、曝光分配），报 Δ 指标与 CI；最终候选才做 2×2 交互（AE×AWB、逐路×全局）；所有消融用同一测试序列。",
+    "RTL/黄金/上板验证：float→fixed→RTL 同一激励逐帧比对（bit-exact 或增益<1%、角误差<0.5°、FV<2%）；OOC 综合核对 LUT/DSP/BRAM，100 MHz WNS≥0；上板 L1 用 BRAM 回放，UART CSV+ILA，3 次重复、10 min 稳定性；每次只改一个 CSR；新增 16×16 乘法需 2 级流水/寄存器平衡，帧末除法用多周期 FSM，不压像素路径。",
+    "可视化规范：AE 每场景 mean/gain/clip vs frame 小多图+目标带；settle 帧 CDF、OS/SSE 箱线/小提琴；AWB 各数据集角误差箱线+CDF+估计 vs GT 色度散点+失败画廊；AF FV vs 焦位曲线（标峰值）+PSR/峰值误差散点+搜索轨迹；阵列接缝列剖面、每路增益/EV、Δu′v′ 热图、拼接前后图；Pareto 图标注选中方案；每张图附 n/seed/数据集版本。",
+    "时间盒：D0–D1 前置+数据+预注册；D2 AE 主矩阵；D3 AWB 主矩阵+冻结；D4 AF；D5 阵列+L1 上板；D6 统计/图；D7 报告。任何维度超时则降级为合成子集，不删维度、不混指标。"
+  ],
+  "selection": "选择准则采用“硬门槛→最小效应→Pareto→可交付性”四级，所有阈值在 D3 前冻结。硬门槛（任一不满足即淘汰，不参与均值）：AE N_settle≤15、OS≤10%、SSE≤±2%、clip≤1%、100 MHz WNS≥0；AWB 经典法 median≤4.5°/mean≤5.5°、单色失败率≤10%、接缝 Δu′v′≤0.003；AF 单峰率≥90%、峰值/邻点≥1.2、峰值误差≤1 级、搜索≤5 帧；阵列接缝亮度差<3–5%、跨缝峰值损失<10%；RTL vs 定点增益<1%/角误差<0.5°/FV<2%。最小效应：AE 候选相对现状均值+阻尼步进需 median N_settle 改善≥20% 或 clip 违规率下降≥50%；AWB 候选相对 GW 需 median 角误差改善≥20%（Gehler-Shi/Cube+）或≥15%（NUS-8），学习型相对 SoG 需 median≥15%/mean≥10% 且在≥2/3 数据集成立；AF 候选相对 Brenner 需峰值误差或 PSR 改善≥10%，Laplacian 相对 Tenengrad 需低纹理峰值误差改善>10%；阵列全局/主从相对逐路需接缝指标改善≥50%。Pareto：在幸存者中画“精度（median/P95/worst） vs 资源（LUT/DSP/BRAM）”前沿，只有位于前沿且资源≤上限（AE 1.3k LUT/4 DSP/2 BRAM36；AWB 5k/16/3，含 CCM 8k/25/4；AF 2k/4/3；合计 8k/24/4）才进入 RTL。可交付性：需在≥2 个独立数据集/场景族方向一致，且一周内可完成 RTL+xsim+L1 证据；否则保留上一版 RTL，把新方法列为离线证据。具体默认：AE 选 R1（均值+clip+对数 P+前馈+分配器），R2（直方图 p50+p99+PI）仅在亮背景/高光子集相对 R1 达到最小效应且资源≤1.5× 时替换，R3（分区）仅在≥20% 逆光场景均值失效时采用；MPC/RL 只作离线上界，不参与 RTL 选型。AWB 选 SoG p=6+饱和/分位裁剪+CCT 限幅+IIR，统计-MLP 仅在≥2/3 数据集达到最小效应且资源≤8 DSP/2 BRAM36/5k LUT 时替换；C4/CLCC 只作上界；GW/Max-RGB 只作 baseline/兜底。AF 选 Tenengrad+ROI 归一化+5+2 粗到精搜索；Laplacian 仅低纹理改善>10% 且成本≤1.5× 时作为可选模式；全扫为上界；PDAF/DfD/学习型/全焦本周不选。阵列选全局 AE+参考路/中位数仲裁+每路 trim；AWB 全局+每路静态 trim（±3–5%）；AF 共光路全局、复眼才逐镜。若没有方法达到最小效应，选择更简单、更稳、资源更低的基线，并在报告中明确“未胜出”，不许用测试集反复调参。",
+  "fallbacks": [
+    "无网络/下载失败：本地合成是唯一保证路径；D0 先跑通 C01–C10 扩展的曝光序列/Bayer/焦栈生成器，固定 seed 与 SHA256；公共集只作泛化证据，缺失时在报告中明确“仅合成”，不下公共集结论。",
+    "公共集缺失/镜像失效：按 datasets 的 fallback 逐项替换（Gehler-Shi→Cube+→合成；NUS-8→Gehler-Shi+合成跨相机；SICE→Kalantari/FiveK 子集→合成；HDR+→合成噪声模型；Real-MFF→DDFF/HCI 渲染→合成焦栈）；记录 URL/日期/错误，不静默换集。",
+    "许可不明/不可再分发：只做内部研究，引用作者；仓库只存 manifest、脚本与派生指标，不存原图；发表/对外报告前替换为许可清晰的数据或合成数据。",
+    "只有 LDR/8-bit、无 RAW/EV：用 CRF 反演或只做相对曝光排序；不把 tone-mapping 当线性传感器响应；不报绝对 EV/SNR，只报相对收敛/稳健性；AWB 角误差需 RAW，LDR 只做 ΔE00 感知补充。",
+    "无相机/相机不可控：L1 BRAM 回放闭环，AE 用数字增益模拟曝光；AWB 用合成 Bayer/彩色测试图；所有结论标 L1；L2 真实传感器到货后另表，指标放宽且不混用。",
+    "无马达/PDAF/可变焦：AF 只做 FV 统计+扫描 FSM+焦栈回放，不承诺真实自动对焦；共光路只做全局 AF；复眼/马达到位后再补逐镜/闭环。",
+    "红外/灰度相机：AWB 强制 gR=gB=1 旁路，指标 N/A；只跑 AE/AF（若有）；彩色分支用合成 Bayer 单独验证，不宣称真实 AWB 收益。",
+    "数据集太大/算力不够：用固定子集（SICE 20 条、Kalantari 10、HDR+ 10 bursts、FiveK 500、Real-MFF 100 对、DDFF 6 场景、NUS-8 8 相机各 50 张），子集协议/SHA256 先写死；经典法先跑，学习型/MPC 只离线。",
+    "资源/时序超限：按砍功能顺序 CCM→tile AWB→GE→直方图→16 路→AF 上板；保 AE R1+GW/SoG 最小闭环；降分辨率/ROI/单帧回放；记录降级并注明规模变化。",
+    "统计样本不足/方差大：n<10 只报描述统计；用 bootstrap CI、配对 Wilcoxon、多 seed 合并；不因单场景失败/成功下结论；报告 worst-case 与失败率。",
+    "真实传感器模型未知：用 datasheet/EMVA 1288 摘要标定黑电平/噪声/增益；无法标定则 L2 结果标“暂定”，不作为选型唯一依据；合成噪声模型要区分 shot/read 与增益位置。",
+    "方法被证伪/未达最小效应：保留上一版 RTL 与基线，记录负结果；不为了“有新方法”强行上板；把失败模式写进报告和下一阶段路线。"
+  ]
+}

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05 · 矫正、配准与拼接｜复合阵列相机文档</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/docs.css">
+</head><body>
+<nav class="docnav"><div class="docnav-in"><a class="brand" href="index.html"><i></i>复合阵列相机 · 文档</a><nav><a class="" href="index.html">总览</a><a class="" href="01_system_chain.html">01 链路与预算</a><a class="" href="02_3a_datasets.html">02 3A 数据集</a><a class="" href="03_3a_results.html">03 3A 结果</a><a class="" href="04_board_chain.html">04 达芬奇 Pro</a><a class="active" href="05_correction_stitching.html">05 矫正与拼接</a><a href="06_target_tracking.html">06 微弱目标追踪</a><a href="07_downstream_p1.html">07 下游 P1</a><a class="" href="08_two_lane_chain.html">08 2 路链路</a></nav></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.2 6l1.4-2h4.8L15.8 6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8V5h4M17 16v3h-4"/><circle cx="7" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="17" cy="12" r=".9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M7.5 6.5h.01M7.5 17.5h.01M11 6.5h4M11 17.5h4"/></symbol>
+    <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><path d="M21 10h1M21 14h1M3 10H2M3 14H2"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6.5 9h.01M17.5 15h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9.2v4.2M12 16.6h.01"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 7h10M4 17h10M14 4l4 3-4 3M14 14l4 3-4 3"/><path d="M4 12h6"/></symbol>
+  </defs>
+</svg>
+<div class="doc-hero"><div class="badge"><i></i>05 / CORRECTION + STITCH · 2026-12</div><h1>矫正、配准与拼接：<br>非 3A 链路</h1><p class="lede">坏点、列 NUC、渐晕、光度、相位/ECC、单次总映射、双三次、硬缝/mesh：哪些敢进 RTL，哪些只是显示模式，哪些还没达到门槛。</p></div>
+<div class="doc-kpis"><div class="doc-kpi"><b class="num">0 错</b><span>C02/C03/C05</span></div><div class="doc-kpi"><b class="num">0.96</b><span>bicubic 峰值</span></div><div class="doc-kpi"><b class="num">1 次</b><span>总重采样</span></div><div class="doc-kpi"><b class="num">57.2 dB</b><span>mesh PSNR</span></div><div class="doc-kpi"><b class="num">50.6 dB</b><span>非 oracle</span></div></div>
+<main>
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>非 3A 链路：先矫正，再配准，最后只重采样一次</h2></div><p>这条链的目标不是“融合得好看”，而是保点目标峰值、压接缝、把 16 路高分辨率拼起来。</p></div><div class="callout"><p><strong>主链：</strong>坏点中值 → 列 NUC → 渐晕网格 → 逐路全局光度 g/o → 相位相关粗配准 → ECC/全局平差 → 逆畸变 + 逆仿射合成<b>一张总映射</b> → 双三次一次重采样 → 硬缝/最优缝 LUT。</p></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>重采样与融合：双三次是分水岭，硬缝不输羽化</h2></div><p>16 个 2×2 合成场景，lane=256、overlap=48；已知真值仿射，只改插值/融合。</p></div><div class="table-wrap"><table style="min-width:900px"><thead><tr><th>方法</th><th>PSNR</th><th>SSIM</th><th>接缝阶跃 DN</th><th>峰值保持 中位/最差</th></tr></thead><tbody><tr><td>corr + bilinear + feather</td><td>55.74</td><td>0.9989</td><td>10.19</td><td>0.827 / 0.706</td></tr><tr><td>corr + bicubic + feather</td><td>56.55</td><td>0.9993</td><td>13.45</td><td>0.963 / 0.818</td></tr><tr><td>corr + Lanczos3 + feather</td><td>56.86</td><td>0.9993</td><td>18.10</td><td>0.965 / 0.844</td></tr><tr><td>corr + bicubic + hard seam</td><td>56.27</td><td>0.9988</td><td>8.06</td><td>0.955 / 0.810</td></tr><tr><td>corr + Lanczos3 + hard seam</td><td>56.41</td><td>0.9988</td><td>6.71</td><td>0.957 / 0.836</td></tr><tr><td>corr + multiband（3 层）</td><td>55.73</td><td>0.9989</td><td>35.28</td><td>0.827 / 0.706</td></tr></tbody></table></div><div class="callout"><p><strong>结论：</strong>双三次/Lanczos 把峰值从 0.83 提到 0.96，PSNR +0.8–1.1 dB；硬缝在本任务上接缝更低、峰值同级或更好；多频段 Laplacian 接缝 35 DN、峰值 0.83，淘汰。</p></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>只插值一次：两次 warp 的峰值掉得很明显</h2></div><p>同一总映射 vs 先 0.5 px 预移位再配准；RTL 必须把畸变/配准合成一张映射。</p></div><div class="table-wrap"><table style="min-width:820px"><thead><tr><th>方法</th><th>PSNR</th><th>接缝阶跃 DN</th><th>峰值保持 中位/最差</th></tr></thead><tbody><tr><td>single + bilinear</td><td>56.91</td><td>13.66</td><td>0.816 / 0.795</td></tr><tr><td>double + bilinear</td><td>52.85</td><td>16.50</td><td>0.619 / 0.525</td></tr><tr class="sel"><td>single + bicubic</td><td>57.43</td><td>14.55</td><td>0.946 / 0.923</td></tr><tr><td>double + bicubic</td><td>52.64</td><td>22.59</td><td>0.811 / 0.718</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>配准：相位相关是唯一 100% 成功且毫秒级的</h2></div><p>32 个邻接对，lane=256、overlap=96；ECC 精度最高但有局部极小/离群，必须置信度回退。</p></div><div class="table-wrap"><table style="min-width:900px"><thead><tr><th>方法</th><th>成功率</th><th>RMS 中位 px</th><th>RMS P95 px</th><th>最差 max px</th><th>耗时中位</th></tr></thead><tbody><tr><td>相位相关（平移）</td><td>1.00</td><td>0.285</td><td>0.514</td><td>0.79</td><td>0.31 ms</td></tr><tr><td>ECC 仿射（相位初值）</td><td>1.00</td><td>0.087</td><td>31.3</td><td>194</td><td>40 ms</td></tr><tr><td>ORB + RANSAC</td><td>0.88</td><td>0.147</td><td>0.898</td><td>3.75</td><td>2.3 ms</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>光度：全局 g/o 已把接缝从 12.3 DN 压到 1.6 DN</h2></div><p>4 个场景，lane=384、overlap=64；分块/多项式没有超过全局，且更易过拟合。</p></div><div class="table-wrap"><table style="min-width:780px"><thead><tr><th>方法</th><th>PSNR</th><th>接缝阶跃 DN</th><th>峰值保持</th></tr></thead><tbody><tr><td>none</td><td>50.64</td><td>12.25</td><td>0.850</td></tr><tr><td>逐路全局 g/o（估计）</td><td>53.50</td><td>1.57</td><td>0.810</td></tr><tr><td>逐路全局 g/o（真值）</td><td>59.84</td><td>1.98</td><td>0.837</td></tr><tr><td>8×8 分块 g/o</td><td>50.52</td><td>1.68</td><td>0.833</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>残留错位：双三次 + 硬缝最稳</h2></div><p>人为给非参考路 0/0.25/0.5/1/2 px 平移；配准残差应压在 ≤0.3 px，不要靠融合掩盖。</p></div><div class="table-wrap"><table style="min-width:820px"><thead><tr><th>方法</th><th>peak@0</th><th>@0.25</th><th>@0.5</th><th>@1.0</th><th>@2.0</th></tr></thead><tbody><tr><td>bilinear + feather</td><td>0.854</td><td>0.794</td><td>0.754</td><td>0.821</td><td>0.776</td></tr><tr><td>bicubic + feather</td><td>0.998</td><td>0.924</td><td>0.872</td><td>0.954</td><td>0.907</td></tr><tr class="sel"><td>bicubic + hard seam</td><td>1.000</td><td>0.959</td><td>0.932</td><td>0.996</td><td>0.994</td></tr><tr><td>multiband</td><td>0.854</td><td>0.796</td><td>0.735</td><td>0.822</td><td>0.772</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>畸变与 mesh：有畸变时 mesh 是必要项</h2></div><p>仿射 vs 单次 mesh；非 oracle 链路用棋盘标定 + phase/ECC + mesh。</p></div><div class="table-wrap"><table style="min-width:860px"><thead><tr><th>方法</th><th>PSNR</th><th>接缝阶跃 DN</th><th>峰值保持 中位/最差</th></tr></thead><tbody><tr><td>仿射 + 硬缝 + 双三次</td><td>52.77</td><td>32.92</td><td>0.934 / 0.931</td></tr><tr><td>mesh + 硬缝 + 双三次</td><td>57.23</td><td>7.60</td><td>0.972 / 0.956</td></tr><tr><td>oracle + 硬缝 + 双三次</td><td>56.75</td><td>11.50</td><td>0.988 / 0.975</td></tr><tr><td>estimated + 硬缝 + 双三次</td><td>50.57</td><td>31.60</td><td>0.943 / 0.911</td></tr><tr><td>phase+ECC 仿射</td><td>42.79</td><td>18.75</td><td>0.952 / 0.891</td></tr><tr><td>phase+ECC+mesh</td><td>43.84</td><td>12.82</td><td>0.881 / 0.812</td></tr></tbody></table></div><div class="callout"><p><strong>mesh 的边界：</strong>棋盘标定残差 0.04–0.08 px，mesh 把 PSNR 52.8→57.2、接缝 32.9→7.6；但非 oracle 仍有 0.3–0.9 px 配准误差，phase+ECC+mesh 的峰值 0.88，还没达到 0.95 硬门槛。</p></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>选型：高信心、中高信心、显示、不做</h2></div><p>一句话：有信心的不是某个“高级融合”，而是“离线标定 → 一张总映射 → 双三次一次重采样 → 全局光度 → 硬缝/最优缝”。</p></div><div class="table-wrap"><table style="min-width:940px"><thead><tr><th>层级</th><th>方法</th><th>理由</th></tr></thead><tbody><tr><td>高信心，直接进 RTL</td><td>坏点中值 + 列 NUC + 渐晕网格 + 全局 g/o + 单次总映射（有畸变用 mesh）+ 双三次 + 硬缝/最优缝 LUT</td><td>峰值 0.955–0.963、接缝 6.7–8.1 DN；单次 warp 明显优于两次</td></tr><tr><td>中高信心，离线标定 + 在线 LUT</td><td>相位相关粗配准 + ECC/全局平差精配准；64² 网格 LUT 吸收畸变/残差</td><td>相位 100% 成功；ECC 精度高但需置信度回退；mesh 6–24 KB/路</td></tr><tr><td>显示/离线对照</td><td>线性/余弦羽化、多频段 Laplacian</td><td>观感好；本任务峰值/接缝不占优；多频段 35 DN 淘汰</td></tr><tr><td>不做/下一版</td><td>直方图 CDF 匹配、逐像素 mesh、ORB 单独精配准、Lanczos 全阵列</td><td>改辐射度/存储爆炸/离群/资源过界</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>RTL 与已出 bitstream</h2></div><p>矫正/拼接链在 XC7A200T 上的落地；3A 之外的独立证据。</p></div><div class="table-wrap"><table style="min-width:980px"><thead><tr><th>链路/核</th><th>资源/时序</th><th>验证</th></tr></thead><tbody><tr><td>chain_top（2 路 512×256，BPC/NUC/vignette/photo/stitch）</td><td>3,954 LUT / 1,171 FF / 128 BRAM / 8 DSP；100 MHz WNS -0.149（6 个失败端点，不称收敛）；50 MHz 板级 +7.096</td><td>C02/C03/C05 60354/60354/59396 像素、0 错；C04/C06 各 244,800 像素全帧、0 错</td></tr><tr><td>vignette_correct / photometric_correct 模块</td><td>—</td><td>各 131,072 像素、0 错；渐晕末格节点修复后与参考逐位一致（旧参考 4,064 px 不一致，最大 223 LSB）</td></tr><tr><td>bicubic_shift / mesh_bilinear_lane</td><td>—</td><td>9 组位形共 45,056 px、512×256 131,072 px，均 0 错（xsim；逐位模型 <code>hires_ref.py</code>，含负偏移、非精确 Q16、FX=65535 回绕、IX=-2048 的 12-bit bx 回绕与 512×16 全宽分数相位）</td></tr><tr><td>stitch_rowbuf_pp / hires_top 全链</td><td>—</td><td>stitch 8×960（<code>EDGE_REPLICATE=0/1</code>）与 960×256 全帧共 261,120 px、0 错；修复每行重复 ready 后按输出顺序校验，并检查帧尾 <code>frame_end</code></td></tr><tr><td>hires kernels（双核合并）</td><td>1,890 LUT / 1,356 FF / 128 BRAM / 18 DSP；50 MHz WNS +0.079 / WHS +0.086（route 后）</td><td>两个 ROM + bicubic + mesh</td></tr><tr class="sel"><td>hires 板级 bitstream</td><td>2,685 LUT / 2,614 FF / 128 BRAM / 5 DSP；WNS +6.497 / WHS +0.054；SHA 3c2bad97…</td><td>Stage-3 245,760 px 0 错（EDGE_REPLICATE=0）</td></tr><tr><td>4 路 2×2 板级 bitstream</td><td>9,827 LUT / 3,274 FF / 288.5 BRAM / 32 DSP；WNS +1.805 / WHS +0.069；SHA a07d3cd8…</td><td>xsim 2 帧 960×448、0 错</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>边界</h2></div><p>这是选型与 RTL 方向，不是全尺寸 16 路交付性能。</p></div><div class="doc-grid"><div class="doc-card"><div class="num">边界</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>合成 2×2，不是真实 4×4</h3><p>真实镜头的畸变/视差/温漂未测；Gehler 裁片只作纹理来源。</p><div class="tags"><span class="doc-tag">2×2</span><span class="doc-tag">合成</span></div></div><div class="doc-card"><div class="num">边界</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>非 oracle 仍有差距</h3><p>估计链 PSNR 50.57 / 接缝 31.6，oracle 56.75 / 11.5；配准误差是主缺口。</p><div class="tags"><span class="doc-tag">非 oracle</span><span class="doc-tag">0.3–0.9 px</span></div></div><div class="doc-card"><div class="num">边界</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>峰值对缝位置敏感</h3><p>最差 0.81 说明固定缝会切目标；内容感知缝 LUT 是下一版。</p><div class="tags"><span class="doc-tag">峰值</span><span class="doc-tag">缝</span></div></div></div></section>
+
+<section class="doc-sec" id="non3a-final-algorithms">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>最终用的非 3A 算法：只讲选中的</h2></div>
+    <p>不展开候选，只讲实际会用的校正、配准、重采样、拼接五段；数字和候选对比在本页上面。</p>
+  </div>
+
+  <div class="callout">
+    <p><strong>主链（最终默认）：</strong>坏点中值（BPC）→ 列 NUC → 64² 渐晕网格 → 逐路全局光度 g/o → 相位相关粗配准 → ECC/全局平差精配准 → 逆畸变 + 逆仿射合成<b>一张总映射</b> → 双三次<b>一次</b>重采样 → 硬缝/最优缝 LUT。有畸变时用 64² mesh；不做两次 warp、不做多频段融合。</p>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>1. 像素级校正：BPC 中值 + 列 NUC + 64² 渐晕</h3>
+    <p><b>做什么：</b>先把“永远黑/永远白”的坏点、列固定图案噪声、镜头暗角修掉；这是唯一每个像素都必须过的阶段。</p>
+    <ul class="bullet">
+      <li><b>BPC：</b>3×3 邻域中值替换坏点；用坏点表/阈值判定。中值不被邻近亮点带偏。</li>
+      <li><b>列 NUC：</b>每列一组 <code>B_c,G_c</code>，<code>Y=(X−B_c)·G_c</code>；只存列参数，不存 1 GP 的逐像素表（逐像素要 ~1 GB 外部内存）。</li>
+      <li><b>渐晕：</b>64×64 网格 + 双线性插值；镜头暗角是低频的，网格足够，存储只有几 KB。</li>
+      <li><b>为什么选：</b>坏点/FPN/暗角是弱目标的“假目标”；这三段便宜、确定、可流式，FPGA 行缓存即可。</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>2. 光度：逐路全局 g/o</h3>
+    <p><b>做什么：</b>每路相机/镜头亮度响应不同，拼缝会出现亮度台阶；用每路一个全局增益 <code>g</code> 和偏置 <code>o</code> 对齐。</p>
+    <ul class="bullet">
+      <li><b>怎么做：</b>用重叠区/灰卡估计每路 <code>g,o</code>，<code>Y=gX+o</code>；整路统一，不做 8×8 分块或高次多项式。</li>
+      <li><b>为什么选：</b>全局 g/o 已把接缝从 12.3 DN 压到 1.6 DN；分块/多项式没有更好，且更容易过拟合。</li>
+      <li><b>边界：</b>镜头渐晕/颜色空间不均仍需前面的网格；全局 g/o 不解决局部光照变化。</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>3. 配准：相位相关粗配准 + ECC/全局平差精配准</h3>
+    <p><b>做什么：</b>把相邻 lane/帧对齐；多帧叠加、TBD、跨帧关联都依赖它。</p>
+    <ul class="bullet">
+      <li><b>相位相关：</b>FFT 互功率谱峰值 + 抛物线亚像素，求全局平移；32 个邻接对 100% 成功，中位 0.31 ms。</li>
+      <li><b>ECC/平差：</b>在相位初值上做仿射/全局优化，精度更高；有局部极小/离群，必须加置信度回退。</li>
+      <li><b>为什么选：</b>相位相关快且稳，ECC 精；ORB 只有 88% 成功、最差 3.75 px，不做单独精配准。</li>
+      <li><b>边界：</b>低纹理/大位移/视差会失败；真实镜头畸变用棋盘标定 + mesh 吸收残差。</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>4. 重采样：一张总映射 + 双三次一次</h3>
+    <p><b>做什么：</b>把畸变、配准、拼接映射合成一张总映射，只对原图重采样一次。</p>
+    <ul class="bullet">
+      <li><b>怎么做：</b><code>H_total = H_affine · H_distortion</code>（或 mesh 的逆映射），双三次采样一次；不要先预移位再配准再采样。</li>
+      <li><b>为什么选：</b>单次 + 双三次 PSNR 57.43 dB、峰值 0.946；两次 warp 掉到 52.64 dB、峰值 0.811。双三次比双线性峰值 0.827→0.963；Lanczos 略好但更贵，默认双三次。</li>
+      <li><b>边界：</b>非 oracle 配准仍有 0.3–0.9 px 残差；峰值对缝位置敏感。</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>5. 拼接：硬缝/最优缝 LUT + 64² mesh</h3>
+    <p><b>做什么：</b>重叠区只选一路（或一条最优缝），不把两路平均；有镜头畸变时用 64² mesh 而不是单应。</p>
+    <ul class="bullet">
+      <li><b>硬缝：</b>每个像素选一路；接缝阶跃 8.06 DN、峰值 0.955；羽化接缝 13.45 DN，峰值 0.963；本任务硬缝更稳。</li>
+      <li><b>mesh：</b>64×64 网格 + 双线性；有畸变时 PSNR 52.8→57.2、接缝 32.9→7.6；非 oracle 仍有 0.3–0.9 px 残差。</li>
+      <li><b>为什么选：</b>多频段 Laplacian 接缝 35 DN、峰值 0.83，淘汰；硬缝/最优缝保点目标峰值。</li>
+      <li><b>边界：</b>固定缝会切目标；内容感知的缝 LUT 是下一版；真实 4×4 镜头的视差/温漂未测。</li>
+    </ul>
+  </div>
+
+  <h3 style="margin-top:18px">最终非 3A 参数一页</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>段</th><th>最终方法</th><th>关键参数</th><th>证据/边界</th></tr></thead><tbody>
+    <tr><td>坏点</td><td>3×3 中值</td><td>坏点表/阈值</td><td>不拉偏邻域亮点</td></tr>
+    <tr><td>列 NUC</td><td><code>Y=(X−B_c)G_c</code></td><td>每列 B/G</td><td>不存逐像素 1 GB 表</td></tr>
+    <tr><td>渐晕</td><td>64² 网格 + 双线性</td><td>网格 LUT</td><td>低频暗角，几 KB；末格节点修复后 131,072 px 0 错</td></tr>
+    <tr><td>光度</td><td>逐路全局 g/o</td><td><code>Y=gX+o</code></td><td>接缝 12.3→1.6 DN</td></tr>
+    <tr><td>配准</td><td>相位相关 + ECC/平差</td><td>平移初值 + 仿射 + 置信度回退</td><td>相位 100%、0.31 ms；ECC 需回退</td></tr>
+    <tr><td>重采样</td><td>单张总映射 + 双三次一次</td><td><code>H_total</code></td><td>57.43 dB、峰值 0.946；两次 warp 0.811</td></tr>
+    <tr><td>拼接</td><td>硬缝/最优缝 LUT</td><td>每像素选一路</td><td>接缝 8.06 DN、峰值 0.955</td></tr>
+    <tr><td>畸变</td><td>64² mesh + 双线性</td><td>棋盘标定</td><td>57.2 dB、接缝 7.6；非 oracle 0.88</td></tr>
+  </tbody></table></div>
+  <p class="note">数字来自本页上面的 2×2 合成场景与 32 个邻接对；真实 4×4、真实镜头/视差/温漂未测。非 oracle 链路仍是边界，不能写成全尺寸交付性能。</p>
+</section>
+
+
+<section class="doc-sec" id="upstream-total-5">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>上游总图：3A + 非 3A</h2></div>
+    <p>这张图是本页最终非 3A 链和 03 页最终 3A 环的合并版：上面数据路，下面控制环，输出才是 06 的检测/跟踪。</p>
+  </div>
+  <div class="callout">
+    <p><strong>读图：</strong>蓝色非 3A：BPC 中值 → 列 NUC → 64² 渐晕 → 全局 g/o → 相位相关 + ECC/平差 → 单张总映射 → 双三次一次 → 硬缝/最优缝 LUT（有畸变用 64² mesh）。橙色 3A：AWB WP99、AE M1、AF Tenengrad+3+2；统计取 TAP1，AE 增益在 TAP0，AWB 增益在 TAP1 后。绿框是输出帧，之后才是下游 06。</p>
+  </div>
+  <figure class="doc-figure">
+    <img src="assets/upstream_chain.svg" alt="上游总图：3A + 非 3A 最终算法">
+    <figcaption>只画最终选中的算法：非 3A 数据路 + 3A 控制环。数据率按 1 GP、12-bit、25 fps 标：raw 307.2 Gbit/s，4:1 输出 76.8 Gbit/s。 <a href="assets/upstream_chain.svg" target="_blank" rel="noopener">打开原图</a></figcaption>
+<p class="note"><b>图源：</b>本图是本地工作流生成的 SVG，不是网图/论文截图；内容来自 03/05 页的最终算法、<code>design/a3_selection.md</code>、<code>design/hires_results.md</code>、<code>design/quad_results.md</code>；原图 <code>assets/upstream_chain.svg</code>（副本 <code>design/upstream_chain.svg</code>）。</p>
+  </figure>
+  <p class="note">3A 的备选/资源矩阵见 03 页；非 3A 的候选对比见本页上面的表。这里只画默认路径。</p>
+</section>
+
+</main>
+<footer class="doc-footer"><div class="row"><div>复合阵列相机 · 文档中心　·　2026-12　·　数值为实验记录，不是最终产品指标。<br>数据/脚本：<code>py/</code>；设计记录：<code>design/</code>；bitstream：<code>fpga/</code>。</div><div><a href="index.html">文档中心</a> · <a href="01_system_chain.html">01</a> · <a href="02_3a_datasets.html">02</a> · <a href="03_3a_results.html">03</a> · <a href="04_board_chain.html">04</a> · <a href="05_correction_stitching.html">05</a> · <a href="06_target_tracking.html">06</a> · <a href="07_downstream_p1.html">07</a> · <a href="08_two_lane_chain.html">08</a></div></div></footer>
+</body></html>

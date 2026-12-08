@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="560" viewBox="0 0 1800 560" font-family="Microsoft YaHei, Noto Sans SC, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.12"/></filter>
+    <style>
+      .s { fill:#fff; stroke:#334155; stroke-width:1.8; rx:12; filter:url(#sh); }
+      .t { font-size:17px; fill:#0f172a; font-weight:700; }
+      .ts { font-size:12.5px; fill:#475569; }
+      .tk { font-size:11.5px; fill:#64748b; }
+      .ttl { font-size:30px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:15px; fill:#475569; }
+      .f { stroke:#334155; stroke-width:2; fill:none; marker-end:url(#a); }
+      .d { stroke:#b45309; stroke-width:1.9; fill:none; stroke-dasharray:7 6; marker-end:url(#ad); }
+      .leg { font-size:13px; fill:#475569; }
+    </style>
+  </defs>
+  <rect width="1800" height="560" fill="#f8fafc"/>
+  <text class="ttl" x="40" y="50">帧状态机（unified_top）</text>
+  <text class="sub" x="40" y="80">一帧一次统计 → 一次决策；增益锁存后下一帧生效。</text>
+
+  <!-- states -->
+  <rect class="s" x="60" y="200" width="260" height="120"/>
+  <text class="t" x="80" y="232">IDLE</text>
+  <text class="ts" x="80" y="256">等 stats_ready &amp; fifo_ready</text>
+  <text class="ts" x="80" y="278">l_start = r_start = 1</text>
+  <text class="ts" x="80" y="300">清 seen / start</text>
+
+  <rect class="s" x="380" y="200" width="260" height="120"/>
+  <text class="t" x="400" y="232">RUN</text>
+  <text class="ts" x="400" y="256">等 l_done &amp; r_done</text>
+  <text class="ts" x="400" y="278">l_start = r_start = 0</text>
+  <text class="ts" x="400" y="300">像素持续流出</text>
+
+  <rect class="s" x="700" y="200" width="260" height="120"/>
+  <text class="t" x="720" y="232">WAIT_FE</text>
+  <text class="ts" x="720" y="256">gap &gt; 32 &amp; fifo_empty</text>
+  <text class="ts" x="720" y="278">stats_ready</text>
+  <text class="ts" x="720" y="300">fe = 1（1 拍）</text>
+
+  <rect class="s" x="1020" y="200" width="260" height="120"/>
+  <text class="t" x="1040" y="232">WAIT_STATS</text>
+  <text class="ts" x="1040" y="256">awb_done &amp; ae_hist_done</text>
+  <text class="ts" x="1040" y="278">awb_start = ae_start = 1</text>
+  <text class="ts" x="1040" y="300">进入决策</text>
+
+  <rect class="s" x="1340" y="200" width="260" height="120"/>
+  <text class="t" x="1360" y="232">CTRL</text>
+  <text class="ts" x="1360" y="256">等 awb_ctrl_done &amp;</text>
+  <text class="ts" x="1360" y="278">ae_ctrl_done</text>
+  <text class="ts" x="1360" y="300">锁存 gR/gB/ae</text>
+
+  <!-- arrows -->
+  <path class="f" d="M320 260 H380"/><text class="tk" x="326" y="250">ready</text>
+  <path class="f" d="M640 260 H700"/><text class="tk" x="646" y="250">done</text>
+  <path class="f" d="M960 260 H1020"/><text class="tk" x="966" y="250">fe</text>
+  <path class="f" d="M1280 260 H1340"/><text class="tk" x="1286" y="250">stats done</text>
+
+  <!-- feedback -->
+  <path class="d" d="M1470 320 V440 H190 V320"/>
+  <text class="tk" x="700" y="428">下一帧生效：gR/gB/ae（延迟 1 帧）</text>
+
+  <!-- notes -->
+  <text class="leg" x="60" y="490">fe 是 1 拍脉冲；AE/AWB 在 WAIT_STATS 里用它做帧尾锁存。CTRL 写入的增益只作用于下一帧。</text>
+  <text class="leg" x="60" y="514">同一输出帧内，上/下两对 lane 必须共用一组增益，否则拼接缝两半亮度不同。</text>
+</svg>

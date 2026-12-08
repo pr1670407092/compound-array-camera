@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>两篇 FPGA+GPU 异构论文精读:A-GHOST × Split CNN</title>
+<style>
+:root{
+  --primary:#0f766e; --primary-d:#134e4a; --primary-t:#ccfbf1;
+  --blue:#2563eb; --blue-d:#1e3a8a; --blue-t:#eff6ff;
+  --orange:#d97706; --orange-t:#fff7ed;
+  --purple:#7c3aed; --purple-t:#f5f3ff;
+  --rose:#be123c; --rose-t:#fff1f2;
+  --ink:#0f172a; --body:#334155; --muted:#64748b;
+  --line:#e2e8f0; --bg:#f8fafc; --white:#fff;
+  --radius:12px;
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.05);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--ink); font-size:15px; line-height:1.8;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+strong{color:var(--ink)}
+code{background:#f1f5f9;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{
+  background:#0f172a;color:#e2e8f0;border-radius:10px;padding:16px 18px;
+  overflow-x:auto;font-size:12.3px;line-height:1.65;margin:14px 0;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.wrapper{display:flex;max-width:1280px;margin:0 auto;padding:0 24px;gap:48px;align-items:flex-start}
+main{flex:0 1 860px;width:100%;max-width:860px;min-width:0;margin:0 auto;padding:40px 0 80px}
+aside{width:250px;flex:0 0 250px;order:-1;padding:40px 0;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+.toc{font-size:13px}
+.toc-title{font-weight:700;font-size:12.5px;letter-spacing:.6px;color:var(--muted);margin-bottom:12px}
+.toc a{display:block;padding:3.5px 0 3.5px 12px;border-left:2px solid var(--line);color:#334155;margin-bottom:1px;transition:.15s}
+.toc a:hover{border-color:var(--primary);color:var(--primary);text-decoration:none}
+.toc a.sub{padding-left:24px;font-size:12px;color:var(--muted)}
+@media(min-width:1440px){
+  .wrapper{display:block;max-width:none;padding:0}
+  main{padding:40px 24px 80px}
+  aside{position:fixed;left:24px;top:0;width:250px;height:100vh;overflow-y:auto;padding:40px 0;max-height:none;order:0}
+}
+@media(max-width:1000px){
+  .wrapper{flex-direction:column;padding:0 14px;gap:0}
+  aside{width:auto;flex:0 0 auto;order:-1;padding:20px 0 0;position:static;max-height:none;overflow:visible}
+  .toc{display:flex;flex-wrap:wrap;gap:2px 14px;border-bottom:1px solid var(--line);padding-bottom:12px}
+  .toc-title{width:100%;margin-bottom:6px}
+  .toc a{border-left:none;padding:2px 0;font-size:12.5px}
+  .toc a.sub{display:none}
+  main{max-width:100%;padding-top:24px}
+  .hero{padding:24px 20px}
+  .hero h1{font-size:23px}
+  .grid2,.stats{grid-template-columns:1fr}
+}
+
+/* hero */
+.hero{margin-bottom:30px;padding:32px 34px 28px;border-radius:16px;color:#fff;
+  background:linear-gradient(135deg,#0f766e 0%,#134e4a 58%,#1e3a5f 100%);
+  box-shadow:0 6px 18px -6px rgba(15,118,110,.35)}
+.hero h1{font-size:27px;line-height:1.4;font-weight:800;margin-bottom:12px}
+.hero .sub{font-size:14px;color:rgba(255,255,255,.9);line-height:1.8}
+.hero .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hero .tags span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);padding:3px 10px;border-radius:999px;font-size:11.5px}
+
+section{margin-bottom:50px}
+h2{font-size:21px;display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:2px solid var(--line);margin-bottom:16px;scroll-margin-top:20px}
+h2 .num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:var(--primary);color:#fff;font-size:14px;flex-shrink:0}
+h3{font-size:16.5px;margin:26px 0 10px}
+h3::before{content:"";display:inline-block;width:4px;height:15px;background:var(--primary);border-radius:2px;margin-right:9px;vertical-align:-2px}
+h4{font-size:14.5px;margin:18px 0 8px;color:var(--primary-d)}
+p{margin:9px 0}
+ul,ol{margin:10px 0 10px 24px}
+li{margin:5px 0}
+.lead{font-size:16px;color:#475569;line-height:1.85;margin:4px 0 14px}
+
+/* cards & callouts */
+.paper{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin:18px 0;box-shadow:var(--shadow)}
+.paper .kicker{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--primary);margin-bottom:4px}
+.paper h2{border:none;padding:0;margin:0 0 6px;font-size:22px;display:block}
+.paper .meta{font-size:12px;color:var(--muted);margin-bottom:14px}
+.callout{border-left:4px solid;border-radius:10px;padding:13px 17px;margin:16px 0;font-size:13.8px;line-height:1.8}
+.callout .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 9px;border-radius:999px;color:#fff;margin-right:8px;vertical-align:1px}
+.why{background:var(--primary-t);border-color:var(--primary)} .why .tag{background:var(--primary)}
+.arch{background:var(--blue-t);border-color:var(--blue)} .arch .tag{background:var(--blue)}
+.res{background:var(--orange-t);border-color:var(--orange)} .res .tag{background:var(--orange)}
+.limit{background:#f8fafc;border-color:#94a3b8} .limit .tag{background:#64748b}
+.warn{background:var(--rose-t);border-color:var(--rose)} .warn .tag{background:var(--rose)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;box-shadow:var(--shadow)}
+.stat .v{font-size:23px;font-weight:800;line-height:1.2}
+.stat .l{font-size:11.5px;color:var(--muted);margin-top:3px}
+.g{color:var(--primary)} .b{color:var(--blue)} .o{color:var(--orange)} .p{color:var(--purple)}
+
+/* tables */
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+th{background:var(--primary-d);color:#fff;text-align:left;padding:9px 11px;font-weight:600;font-size:12.5px}
+td{padding:8px 11px;border-top:1px solid var(--line);vertical-align:top;line-height:1.65}
+tr:nth-child(even) td{background:#fbfdfe}
+td.hl{background:var(--primary-t)!important;font-weight:600;color:var(--primary-d)}
+
+/* grid */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13.2px;line-height:1.75;box-shadow:var(--shadow)}
+.box b{display:block;font-size:13.5px;margin-bottom:4px}
+
+/* steps */
+.steps{counter-reset:s;margin:14px 0}
+.step{position:relative;padding:10px 0 10px 42px;border-bottom:1px dashed var(--line);font-size:13.5px}
+.step:last-child{border-bottom:none}
+.step::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:12px;width:26px;height:26px;border-radius:50%;background:var(--primary);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step b{color:var(--primary-d)}
+
+.quote{background:#f8fafc;border:1px solid var(--line);border-left:4px solid var(--primary);border-radius:8px;padding:12px 16px;font-size:13.2px;color:#334155;margin:12px 0}
+footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.8}
+.small{font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrapper">
+<main>
+
+<div class="hero">
+  <h1>两篇 FPGA+GPU 异构论文精读<br>A-GHOST × Split CNN Inference</h1>
+  <div class="sub">为什么做 · 架构是什么 · 结果怎么样 —— 以及它们对你“亿级像素弱目标追踪”作业的用处。</div>
+  <div class="tags">
+    <span>arXiv 预印本</span>
+    <span>A-GHOST · 2610.01761 · 17 页</span>
+    <span>Split CNN · 2605.00174 · 8 页</span>
+    <span>2026-11-11 整理</span>
+  </div>
+</div>
+
+<section id="overview">
+<h2><span class="num">0</span>30 秒速览</h2>
+<p class="lead">两篇论文都在回答同一个问题：<strong>哪些活该留在 FPGA/DPU，哪些活该交给 GPU，中间的数据怎么走。</strong>区别在于切分的依据不同。</p>
+<table>
+<tr><th>论文</th><th>一句话</th><th>切分依据</th><th>关键数字</th><th>状态</th></tr>
+<tr>
+  <td><strong>A-GHOST</strong></td>
+  <td>把前端从“判决者”改成“聚合与流式源”：FPGA 只输出紧凑事件，GPU 跑复杂模型</td>
+  <td>按<strong>角色</strong>切：固定延迟前端 vs 软件定义后端</td>
+  <td>100 Gbps；0.118 ms（p95）；数小时无丢包</td>
+  <td>预印本</td>
+</tr>
+<tr>
+  <td><strong>Split CNN</strong></td>
+  <td>把 CNN 从中间切开：前 k 层跑在 DPU（靠近数据源），后 N−k 层跑在 GPU</td>
+  <td>按<strong>层</strong>切：数据量大的前段留在近源侧</td>
+  <td>相对纯 DPU 2.48×；相对纯 GPU 3.37×</td>
+  <td>预印本</td>
+</tr>
+</table>
+<div class="callout warn">
+<span class="tag">先说结论</span>
+两篇都<strong>没有正式发表</strong>：arXiv 元数据里没有 journal_ref / DOI / 会议录用备注。引用时按预印本处理，别写成“顶会/顶刊工作”。
+</div>
+</section>
+
+<!-- ================= PAPER 1 ================= -->
+<section id="aghost">
+<h2><span class="num">1</span>A-GHOST：前端不再判决，只做聚合与流</h2>
+
+<div class="paper">
+  <div class="kicker">PAPER 01 · HEP ONLINE SCOUTING</div>
+  <h2>A-GHOST: High-rate streaming of trigger-level data to programmable GPU inference</h2>
+  <div class="meta">Xiotidis 等 · arXiv:2610.01761 · 2026-10-01 首次提交 · 17 页, 11 图</div>
+
+  <h3>① 为什么要做：触发器装不下复杂模型</h3>
+  <div class="callout why">
+    <span class="tag">问题</span>
+    LHC 的束团交叉是 <strong>40 MHz</strong>，探测器每秒产生 TB 级数据，不可能全存。第一级触发必须用 FPGA/ASIC 在<strong>固定延迟、固定资源</strong>内做“接收/拒绝”。确定性很好，但内存、算力、状态都极紧，<strong>生成式模型、时序模型根本塞不进去</strong>。
+  </div>
+  <p>A-GHOST 不替换硬件触发，而是改变它的角色：</p>
+  <ul>
+    <li>让 FPGA 继续负责<strong>时序关键、固定延迟的聚合与预处理</strong>；</li>
+    <li>把压缩后的“触发级数据”持续流给 GPU；</li>
+    <li>GPU 后端提供更大内存、跨事件上下文、可调的批延迟/吞吐，而且<strong>模型升级不用动触发固件</strong>。</li>
+  </ul>
+  <p>它要解决的不是“触发更快”，而是<strong>“在线能用多复杂的模型”</strong>。这是角色反转，不是替换。</p>
+
+  <h3>② 架构：100 Gbps 网络直收 + GPU 常驻组装</h3>
+  <div class="callout arch">
+    <span class="tag">链路</span>
+    数据从 QSFP 网络口直接进 GPU 内存，再由一个 CUDA kernel 拼成连续窗口，交给 TensorRT。主机内存不参与数据面。
+  </div>
+<pre>软件限速发送器（当前） / FPGA 触发输出（未来）
+   │ QSFP112 TX
+   ▼
+外部 loopback 线缆
+   │ QSFP112 RX
+   ▼
+ConnectX-7 + DAQIRI（用户态收包，绕过 Linux 内核网络栈）
+   │ GPUDirect RDMA：包直接写进 GPU 可访问内存
+   ▼
+CUDA span packer：每个 span 一个线程块，
+按 stride 拷到预计算张量偏移
+   ▼
+连续、持久的 TensorRT 输入窗口
+   ▼
+TensorRT 推理（DNN+AE / tCNN+AE / tCNN+VAE）</pre>
+
+  <h4>硬件平台（IGX Thor 开发套件）</h4>
+  <table>
+  <tr><th>部件</th><th>能力</th></tr>
+  <tr><td>CPU</td><td>14 核 Arm Neoverse-V3AE，最高 2.6 GHz</td></tr>
+  <tr><td>集成 GPU</td><td>2,560 核 Blackwell，第五代 Tensor Core</td></tr>
+  <tr><td>独立 GPU</td><td>RTX PRO 6000 Blackwell Max-Q，24,064 核，96 GB GDDR7，1,792 GB/s</td></tr>
+  <tr><td>网络</td><td>ConnectX-7，双 QSFP112，单口最高 200 GbE</td></tr>
+  <tr><td>PCIe</td><td>Gen5，32 lane；NIC 与 GPU 同一 PCIe 交换域</td></tr>
+  </table>
+
+  <h4>三个关键设计</h4>
+  <div class="steps">
+    <div class="step"><b>DAQIRI + GPUDirect RDMA</b>：用户态收包，跳过内核栈和主机中转，把网络载荷直接放进 GPU 可访问内存。这是“100 Gbps 还能保持亚毫秒”的前提。</div>
+    <div class="step"><b>CUDA span packer</b>：网络包是变长、可能乱序的；kernel 把每个 span 拷到预计算的张量偏移，拼成<strong>连续、固定大小</strong>的推理窗口。不逐包分配/释放显存，也不逐包启动推理。</div>
+    <div class="step"><b>软件限速 + 批大小可调</b>：发送端按设定速率流，GPU 侧按延迟预算选 batch。批处理只发生在加速器侧，前端不需要攒批——这是“与固定节拍解耦”的核心。</div>
+  </div>
+
+  <h4>数据表示：120 字节一个事件</h4>
+  <p>用 Pythia 8.3 + Delphes 模拟，每个事件压缩成：</p>
+<pre>10 个最强 anti-kt（R=0.4）量能团 × (pT, η, φ)
+= 30 个 float32 = 120 字节/事件</pre>
+  <p>这个数很关键：<strong>100 Gbps ÷ 8 ÷ 120 B ≈ 1.04 亿事件/秒</strong>，和论文实测的输入率几乎完全一致，说明链路确实跑在线的速率上。它同时也说明：<strong>能跑 100 Gbps 的前提是“只传 120 B 的紧凑表示”，不是传原始探测器数据。</strong></p>
+
+  <h3>③ 结果：100 Gbps 下亚毫秒批推理</h3>
+  <div class="stats">
+    <div class="stat"><div class="v g">100 Gbps</div><div class="l">收包速率上限（实测 98.9–99.7）</div></div>
+    <div class="stat"><div class="v b">0.118 ms</div><div class="l">tCNN+VAE 推理延迟（摘要标 p95）</div></div>
+    <div class="stat"><div class="v o">1.02 亿/s</div><div class="l">单事件模型输入率</div></div>
+    <div class="stat"><div class="v p">数小时</div><div class="l">连续运行，无丢包/推理错误</div></div>
+  </div>
+  <table>
+  <tr><th>模型</th><th>收包速率</th><th>平均推理延迟</th><th>模型输入率</th></tr>
+  <tr><td>DNN + AE</td><td>98.91 Gbps</td><td>0.170 ms</td><td>1.0227 亿单事件/s</td></tr>
+  <tr><td>tCNN + AE</td><td>99.69 Gbps</td><td>0.112 ms</td><td>3436 万个三事件窗口/s</td></tr>
+  <tr><td>tCNN + VAE</td><td>99.69 Gbps</td><td>0.118 ms</td><td>3436 万个三事件窗口/s</td></tr>
+  </table>
+  <p class="small">注：摘要写“0.118 ms at the p95 interval”，正文 100 Gbps 压力测试里 tCNN+VAE 的均值也是 0.118 ms；引用时最好两者都说明，别混成“端到端 p95”。</p>
+
+  <h4>批大小的权衡（论文的一个好实验）</h4>
+  <ul>
+    <li>批太小：延迟低但 GPU 利用率低，显存释放/调度开销会让网络停顿，甚至丢包；</li>
+    <li>批太大：吞吐饱和，但每批延迟上升；</li>
+    <li>饱和点：FP32 约 7,493 事件/批，FP16 约 13,533 事件/批；</li>
+    <li>结论不是“某个固定 batch 最好”，而是<strong>这个工作点可以在软件侧按延迟预算选</strong>，与前端固定节拍无关。</li>
+  </ul>
+
+  <h3>④ 局限（论文自述 + 判断）</h3>
+  <div class="callout limit">
+    <span class="tag">边界</span>
+    <ul style="margin:4px 0 0 18px">
+      <li><strong>只有后端</strong>：发送端是软件限速器 + 外部回环，真实 FPGA 源“仍在开发中”；</li>
+      <li>单链路、单节点；<strong>多源寻址</strong>明确说超出范围；</li>
+      <li>事件表示是 HEP 专用的 10 个量团，不是图像；</li>
+      <li>端到端（源→推理）延迟分布没测，背压/长稳只覆盖后端；</li>
+      <li>论文自己的定位是 “foundation, not a final trigger design”。</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ================= PAPER 2 ================= -->
+<section id="splitcnn">
+<h2><span class="num">2</span>Split CNN：把 CNN 从中间切开，DPU 前段、GPU 后段</h2>
+
+<div class="paper">
+  <div class="kicker">PAPER 02 · EDGE SPLIT INFERENCE</div>
+  <h2>DPU or GPU for Accelerating Neural Networks Inference — Why not both? Split CNN Inference</h2>
+  <div class="meta">Oztas 等 · arXiv:2605.00174 · 2026-06-03 首次提交 · 8 页</div>
+
+  <h3>① 为什么要做：单设备都有短板</h3>
+  <div class="callout why">
+    <span class="tag">问题</span>
+    边缘视频/图像流要求低延迟。单用 GPU：算得快，但数据要先从相机/存储搬过去；单用 FPGA/DPU：靠近数据源、省传输，但算力和显存有限。作者问：<strong>为什么不能把模型切开，两个都用？</strong>
+  </div>
+  <p>把 CNN 的前 k 层放在 DPU（紧挨数据源），先把大张量压小；剩下的层放在 GPU。这样<strong>送到 GPU 的数据量变小了</strong>，同时两段可以异步流水。</p>
+
+  <h3>② 架构：层切分 + 异步流水 + GNN 选切点</h3>
+<pre>相机/存储
+   │
+   ▼
+DPU（Versal VCK190 AI Engine）：前 k 层，INT8
+   │ 输出 int8 张量 + 4 字节 scale
+   ▼
+队列 → PCIe（Path 1：主机 DRAM 中转 / Path 2：直写 GPU 显存）
+   ▼
+GPU（RTX 2080）：后 N−k 层，FP16
+   ▼
+输出
+
+（DPU 处理下一张  ∥  GPU 处理上一张）</pre>
+
+  <div class="grid2">
+    <div class="box"><b>切分方式</b>枚举每个层索引作为切点，分别测「DPU 前段执行 + 传输 + GPU 后段执行」的总延迟，取最小。ResNet 按 basic block 切，VGG 按层切，不切开残差块/internal residual。</div>
+    <div class="box"><b>精度交接</b>DPU 输出 <strong>INT8 + 4 字节 scale</strong>，GPU 侧反量化后继续算。这是跨设备的“requantize 交接”，和你之前学的量化链路是同一件事。</div>
+    <div class="box"><b>两条传输路径</b>Path 1：先到主机 DRAM 再到 GPU；Path 2：直接写 GPU DRAM（论文称 PCIe 5 支持此类 P2P）。两种路径都用队列缓冲输出张量。</div>
+    <div class="box"><b>重叠</b>DPU 发完当前张量就开始下一张，GPU 同时算上一张；用队列解耦生产者和消费者。</div>
+  </div>
+
+  <h4>切点不是拍脑袋：GNN 预测</h4>
+  <ul>
+    <li>把 CNN 表示成图：层是节点，连接是边；DPU 段沿数据流正向，GPU 段反向，保持因果；</li>
+    <li>模型结构：GCN + Linear + LSTM，LSTM 捕捉层间的累积延迟；</li>
+    <li>训练集：1,700 个随机生成的 CNN；</li>
+    <li>结果：<strong>层级切分准确率 96.27%</strong>，切点索引 MAPE 3.93%，一致率 95.92%。</li>
+  </ul>
+
+  <h3>③ 结果：2.48× / 3.37×，但要看模型</h3>
+  <div class="stats">
+    <div class="stat"><div class="v g">2.48×</div><div class="l">相对纯 DPU（VGG16）</div></div>
+    <div class="stat"><div class="v b">3.37×</div><div class="l">相对纯 GPU（摘要最好成绩）</div></div>
+    <div class="stat"><div class="v o">96.27%</div><div class="l">GNN 切点预测准确率</div></div>
+    <div class="stat"><div class="v p">8 GB/s</div><div class="l">PCIe Gen3 x4 链路</div></div>
+  </div>
+  <table>
+  <tr><th>模型</th><th>相对纯 DPU</th><th>相对纯 GPU</th><th>最优切点</th></tr>
+  <tr><td>VGG16</td><td class="hl">2.48×</td><td>1.4×</td><td>第 12 层</td></tr>
+  <tr><td>ResNet152</td><td>1.34×</td><td>2.47×</td><td>第 39 层</td></tr>
+  <tr><td>MobileNetV2</td><td>1.1×</td><td>3.15–3.3×</td><td>第 16 层</td></tr>
+  <tr><td>LeNet-5</td><td>1.01×</td><td>1.15–1.28×</td><td>第 4–5 层</td></tr>
+  </table>
+  <p class="small">切点数字取自论文表 1 的 GPU Direct 配置；不同配置（Direct/Indirect）切点略有差异。</p>
+
+  <h4>为什么 VGG16 收益最大、LeNet 几乎没用</h4>
+  <ul>
+    <li><strong>VGG16</strong>：大量稠密 3×3 卷积，在 GPU 上并行效率高，而 DPU 跑得慢——切开后收益最大；</li>
+    <li><strong>ResNet / MobileNet</strong>：depthwise 和残差连接在 DPU 的 AI Engine 流水 + 片上 SRAM 上更高效；GPU 反而有分支/同步开销；</li>
+    <li><strong>LeNet</strong>：模型太短，DPU→GPU 的传输时间几乎占 DPU 执行时间的一半，<strong>传输把收益吃光了</strong>。</li>
+  </ul>
+  <p>论文的结论因此很克制：<strong>切点取决于“模型结构 × 设备特性 × 链路带宽”，不存在通用切点</strong>——这也是他们要做 GNN 的原因。</p>
+
+  <h3>④ 局限</h3>
+  <div class="callout limit">
+    <span class="tag">边界</span>
+    <ul style="margin:4px 0 0 18px">
+      <li>只测了<strong>一对设备</strong>（VCK190 + RTX 2080），换硬件要重新训练 GNN；</li>
+      <li>PCIe 只有 <strong>Gen3 x4（8 GB/s）</strong>，链路很窄，传输开销占比高；</li>
+      <li>Path 2 的测量更像“数据已在显存后开始计时”，不是严格验证硬件 P2P；</li>
+      <li>模型本身是为单设备优化的，没有做“面向双设备”的 NAS；</li>
+      <li>8 页短文，实验规模有限。</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- ================= COMPARISON ================= -->
+<section id="compare">
+<h2><span class="num">3</span>横向对比：同一个问题，两种切法</h2>
+<table>
+<tr><th>维度</th><th>A-GHOST</th><th>Split CNN</th></tr>
+<tr><td>切分依据</td><td class="hl">按角色：前端聚合/流式 vs 后端推理</td><td class="hl">按层：前 k 层近源 vs 后 N−k 层</td></tr>
+<tr><td>FPGA 角色</td><td>固定延迟聚合、压缩、限速发送</td><td>DPU 跑 CNN 前段（INT8）</td></tr>
+<tr><td>GPU 角色</td><td>复杂模型（TensorRT）</td><td>CNN 后段（FP16）</td></tr>
+<tr><td>传输</td><td>QSFP112 + ConnectX-7 + GPUDirect RDMA</td><td>PCIe Gen3 x4（主机中转或直写显存）</td></tr>
+<tr><td>重叠方式</td><td>CUDA span packer 与推理 producer-consumer</td><td>DPU 与 GPU 异步流水</td></tr>
+<tr><td>粒度</td><td>事件（120 B）</td><td>层 / 张量</td></tr>
+<tr><td>优化目标</td><td>100 Gbps 下的亚毫秒批推理</td><td>单流低延迟</td></tr>
+<tr><td>自动化</td><td>无（手工选 batch）</td><td>GNN 预测切点（96.27%）</td></tr>
+<tr><td>发表状态</td><td>arXiv 预印本（2026-10）</td><td>arXiv 预印本（2026-06）</td></tr>
+</table>
+
+<div class="callout arch">
+<span class="tag">一句话</span>
+A-GHOST 回答“<strong>前端该不该判决</strong>”，Split CNN 回答“<strong>模型该从哪切开</strong>”。两者其实是同一件事的两个层次：把便宜、规则、靠近数据的部分留在前端，把贵、通用、需要大内存的部分交给 GPU。
+</div>
+</section>
+
+<!-- ================= COMMON CHAIN ================= -->
+<section id="chain">
+<h2><span class="num">4</span>抽象出的共同链路：六步</h2>
+<div class="steps">
+  <div class="step"><b>切分</b>：按 roofline、数据缩减比、延迟确定性切，而不是按习惯切。</div>
+  <div class="step"><b>缩减</b>：前端只输出紧凑表示（10 个量团 / 前 k 层特征），不传原始数据。</div>
+  <div class="step"><b>整形</b>：把变长、乱序的到达数据拼成连续、固定大小的批（span packer / 队列）。</div>
+  <div class="step"><b>零拷贝</b>：GPUDirect RDMA / P2P，避免主机内存二次搬运。</div>
+  <div class="step"><b>重叠</b>：传输、打包、推理/训练异步流水。</div>
+  <div class="step"><b>评估</b>：p95/p99 延迟、线速吞吐、GPU 利用率、长时间稳定性。</div>
+</div>
+</section>
+
+<!-- ================= LESSONS ================= -->
+<section id="lessons">
+<h2><span class="num">5</span>对你作业的用处</h2>
+<table>
+<tr><th>论文里的做法</th><th>映射到你的八阶段</th></tr>
+<tr><td>前端从“判决者”改为“聚合与流式源”</td><td>前四段 FPGA 不做最终判定，只做预处理/粗检/ROI 生成</td></tr>
+<tr><td>10 个量团 / 120 B 事件</td><td>1 万 ROI × 64×64（你的“紧凑表示”）</td></tr>
+<tr><td>span packer 拼连续窗口</td><td>ROI 打包成 <code>[B,1,64,64]</code>，预分配、持久缓冲</td></tr>
+<tr><td>batch 在软件侧按延迟预算选</td><td>ROI 批大小（512）与 100 ms 预算的折衷</td></tr>
+<tr><td>DPU 输出 INT8 + scale，GPU 反量化</td><td>你的 INT8 精检测 + 层间 requantize 的跨设备版本</td></tr>
+<tr><td>GNN 选切点</td><td>你的阈值 AGC 可视为“运行时切点”：按 ROI 队列水位调阈值</td></tr>
+<tr><td>传输占比过高会吃掉收益（LeNet）</td><td>你的 ROI 流约 2 GB/s，host-staged 足够，不必强上 P2P</td></tr>
+</table>
+
+<h4>可以直接写进 related work 的两句话</h4>
+<div class="quote">A-GHOST 将固定延迟前端从判决者改为聚合与流式源，在 100 Gbps 下以 0.118 ms（p95）完成后端推理，验证了“前端缩减 + GPU 精算”的可行性（arXiv:2610.01761, 2026，预印本）。</div>
+<div class="quote">Split CNN Inference 将 CNN 前 k 层部署在 Versal AI Engine、后 N−k 层部署在 GPU，异步流水并用 GNN 选择切分点，取得相对纯 DPU 2.48×、相对纯 GPU 3.37× 的延迟收益（arXiv:2605.00174, 2026，预印本）。</div>
+
+<h4>它们没做、正是你的空间</h4>
+<ul>
+  <li>A-GHOST：单帧/三帧事件级推理，<strong>没有多帧 TBD、没有航迹管理</strong>；</li>
+  <li>Split CNN：单帧分类，<strong>没有时空积累、没有亿级像素</strong>；</li>
+  <li>两者都不处理 SNR≈3 的弱点与 512 MiB/帧的数据规模。</li>
+</ul>
+</section>
+
+<!-- ================= META ================= -->
+<section id="meta">
+<h2><span class="num">6</span>版本、引用与检索说明</h2>
+<table>
+<tr><th></th><th>arXiv ID</th><th>首次提交</th><th>最近更新</th><th>录用信息</th></tr>
+<tr><td>A-GHOST</td><td>2610.01761</td><td>2026-10-01</td><td>2026-11-11</td><td>无（仅备注 17 页 / 11 图）</td></tr>
+<tr><td>Split CNN</td><td>2605.00174</td><td>2026-06-03</td><td>2026-11-11</td><td>无</td></tr>
+</table>
+<p>两篇都应按<strong>预印本</strong>引用。论文 PDF 已下载到：<code>~/Desktop/普睿/papers_fpga_gpu/</code>。</p>
+<div class="callout limit">
+<span class="tag">诚实说明</span>
+<ul style="margin:4px 0 0 18px">
+  <li>A-GHOST 的 0.118 ms 在摘要中标为 p95，正文 100 Gbps 压力测试中 tCNN+VAE 的均值同为 0.118 ms；不要写成“端到端 p95”。</li>
+  <li>Split CNN 的 Path 2 测量并未严格验证硬件 P2P，引用时避免说“已验证 P2P”。</li>
+  <li>两篇都未正式发表；顶刊/顶会检索在 2026-11-11 受 DBLP/OpenAlex 限流影响，未能给出完整清单。</li>
+</ul>
+</div>
+</section>
+
+<footer>
+<p>整理日期：2026-11-11 · 依据两篇 arXiv 原文（A-GHOST v1 17 页；Split CNN v2 8 页）逐节阅读后撰写。</p>
+<p>阅读顺序建议：先看第 0 节速览 → A-GHOST 的“角色反转” → Split CNN 的“切点选择” → 第 5 节映射回作业。</p>
+</footer>
+
+</main>
+
+<aside>
+  <div class="toc">
+    <div class="toc-title">📑 目录</div>
+    <a href="#overview">0. 30 秒速览</a>
+    <a href="#aghost">1. A-GHOST</a>
+    <a class="sub" href="#aghost">为什么做 · 架构 · 结果 · 局限</a>
+    <a href="#splitcnn">2. Split CNN</a>
+    <a class="sub" href="#splitcnn">为什么做 · 架构 · 结果 · 局限</a>
+    <a href="#compare">3. 横向对比</a>
+    <a href="#chain">4. 共同链路六步</a>
+    <a href="#lessons">5. 对作业的用处</a>
+    <a href="#meta">6. 版本与引用</a>
+  </div>
+</aside>
+</div>
+</body>
+</html>

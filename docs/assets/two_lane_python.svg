@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="640" viewBox="0 0 1800 640" font-family="Microsoft YaHei, Noto Sans SC, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.12"/></filter>
+    <style>
+      .b { fill:#fff; stroke:#334155; stroke-width:1.6; rx:10; filter:url(#sh); }
+      .bd { fill:#eff6ff; stroke:#2563eb; stroke-width:1.8; rx:10; filter:url(#sh); }
+      .bg { fill:#f0fdf4; stroke:#16a34a; stroke-width:1.8; rx:10; filter:url(#sh); }
+      .bo { fill:#fff7ed; stroke:#ea580c; stroke-width:1.8; rx:10; filter:url(#sh); }
+      .t { font-size:15px; fill:#0f172a; font-weight:600; }
+      .ts { font-size:12.5px; fill:#475569; }
+      .tk { font-size:11.5px; fill:#64748b; }
+      .ttl { font-size:30px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:15px; fill:#475569; }
+      .lane { font-size:15px; font-weight:700; fill:#1e293b; }
+      .f { stroke:#334155; stroke-width:2; fill:none; marker-end:url(#a); }
+      .fb { stroke:#2563eb; stroke-width:2.1; fill:none; marker-end:url(#ab); }
+      .fg { stroke:#16a34a; stroke-width:2.1; fill:none; marker-end:url(#ag); }
+      .chip { fill:#fff; stroke:#cbd5e1; stroke-width:1.2; rx:16; }
+      .leg { font-size:13px; fill:#475569; }
+    </style>
+  </defs>
+  <rect width="1800" height="640" fill="#f8fafc"/>
+  <text class="ttl" x="40" y="50">Python 参考链：三层口径</text>
+  <text class="sub" x="40" y="80">研究层回答“算法对不对”，黄金层回答“RTL 算得对不对”；两张皮不能互相替代。</text>
+
+  <!-- band 1 -->
+  <text class="lane" x="40" y="168">研究 / 质量</text>
+  <text class="ts" x="40" y="190">float64；下游 float32</text>
+  <rect class="bd" x="230" y="130" width="240" height="90"/>
+  <text class="t" x="244" y="158">场景 / 照度</text>
+  <text class="ts" x="244" y="180">a3bench.color / synth</text>
+  <text class="tk" x="244" y="200">线性 RGB · Bayer RGGB</text>
+  <rect class="bd" x="500" y="130" width="240" height="90"/>
+  <text class="t" x="514" y="158">AE / AWB / AF 算法</text>
+  <text class="ts" x="514" y="180">meter · WP99 · Tenengrad</text>
+  <text class="tk" x="514" y="200">float64 控制器与估计</text>
+  <rect class="bd" x="770" y="130" width="240" height="90"/>
+  <text class="t" x="784" y="158">质量指标</text>
+  <text class="ts" x="784" y="180">角度 · ΔE00 · AUC · Pd/FA</text>
+  <text class="tk" x="784" y="200">公开集 + 合成集</text>
+  <rect class="bd" x="1040" y="130" width="240" height="90"/>
+  <text class="t" x="1054" y="158">下游 84 序列</text>
+  <text class="ts" x="1054" y="180">parity.py</text>
+  <text class="tk" x="1054" y="200">float32 帧 / 核</text>
+  <rect class="bd" x="1310" y="130" width="240" height="90"/>
+  <text class="t" x="1324" y="158">报告 / JSON</text>
+  <text class="ts" x="1324" y="180">a3_results · parity_results</text>
+  <text class="tk" x="1324" y="200">带数据域与边界</text>
+
+  <!-- band 2 -->
+  <text class="lane" x="40" y="318">黄金 / 定点</text>
+  <text class="ts" x="40" y="340">int64 / uint16 / Q 格式</text>
+  <rect class="bg" x="230" y="280" width="240" height="90"/>
+  <text class="t" x="244" y="308">correct.py / fixed.py</text>
+  <text class="ts" x="244" y="330">BPC · NUC · 渐晕 · 光度</text>
+  <text class="tk" x="244" y="350">Q16 / Q4.12 / 饱和</text>
+  <rect class="bg" x="500" y="280" width="240" height="90"/>
+  <text class="t" x="514" y="308">rtl_ref.py</text>
+  <text class="ts" x="514" y="330">逐位镜像 RTL 算术</text>
+  <text class="tk" x="514" y="350">int64，不用浮点</text>
+  <rect class="bg" x="770" y="280" width="240" height="90"/>
+  <text class="t" x="784" y="308">stage1_chain_export</text>
+  <text class="ts" x="784" y="330">CAL 参考链</text>
+  <text class="tk" x="784" y="350">C02/C03/C04/C06</text>
+  <rect class="bg" x="1040" y="280" width="240" height="90"/>
+  <text class="t" x="1054" y="308">*_ref.py</text>
+  <text class="ts" x="1054" y="330">AWB / AE / AF 定点</text>
+  <text class="tk" x="1054" y="350">mask 24/40/64 bit</text>
+  <rect class="bg" x="1310" y="280" width="240" height="90"/>
+  <text class="t" x="1324" y="308">downstream_ref.py</text>
+  <text class="ts" x="1324" y="330">Q6 matched · CCL</text>
+  <text class="tk" x="1324" y="350">Q4 质心 · 104-bit</text>
+
+  <!-- band 3 -->
+  <text class="lane" x="40" y="468">RTL</text>
+  <text class="ts" x="40" y="490">纯整数</text>
+  <rect class="bo" x="230" y="430" width="240" height="90"/>
+  <text class="t" x="244" y="458">unified_top</text>
+  <text class="ts" x="244" y="480">2 路板级链</text>
+  <text class="tk" x="244" y="500">50 MHz · XC7A200T</text>
+  <rect class="bo" x="500" y="430" width="240" height="90"/>
+  <text class="t" x="514" y="458">py/rtl/*.v</text>
+  <text class="ts" x="514" y="480">源/曝光/BPC/NUC/3A/stitch</text>
+  <text class="tk" x="514" y="500">valid/ready 像素流</text>
+  <rect class="bo" x="770" y="430" width="240" height="90"/>
+  <text class="t" x="784" y="458">xsim TB</text>
+  <text class="ts" x="784" y="480">cal_unified · dual_stats</text>
+  <text class="tk" x="784" y="500">unified_smoke</text>
+  <rect class="bo" x="1040" y="430" width="240" height="90"/>
+  <text class="t" x="1054" y="458">stage1_regress</text>
+  <text class="ts" x="1054" y="480">27/27</text>
+  <text class="tk" x="1054" y="500">pytest 134</text>
+  <rect class="bo" x="1310" y="430" width="240" height="90"/>
+  <text class="t" x="1324" y="458">Vivado build</text>
+  <text class="ts" x="1324" y="480">CAL bitstream</text>
+  <text class="tk" x="1324" y="500">bf3731bb…</text>
+
+  <!-- vertical arrows -->
+  <path class="fb" d="M350 220 V280"/><text class="tk" x="360" y="258">同一场景 / .mem</text>
+  <path class="fb" d="M620 220 V280"/><path class="fb" d="M890 220 V280"/><path class="fb" d="M1160 220 V280"/><path class="fb" d="M1430 220 V280"/>
+  <path class="fg" d="M350 370 V430"/><text class="tk" x="360" y="408">逐位对拍</text>
+  <path class="fg" d="M620 370 V430"/><path class="fg" d="M890 370 V430"/><path class="fg" d="M1160 370 V430"/><path class="fg" d="M1430 370 V430"/>
+
+  <!-- dtype chips -->
+  <rect class="chip" x="230" y="560" width="300" height="36"/><text class="leg" x="244" y="584">研究：float64 / float32</text>
+  <rect class="chip" x="550" y="560" width="480" height="36"/><text class="leg" x="564" y="584">黄金：int64 / uint16 / Q16 / Q4.12 / Q6</text>
+  <rect class="chip" x="1050" y="560" width="250" height="36"/><text class="leg" x="1064" y="584">RTL：纯整数</text>
+  <text class="leg" x="1330" y="584">汇报时不要把两层精度混成一个口径。</text>
+</svg>

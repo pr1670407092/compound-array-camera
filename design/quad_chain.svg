@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1080" viewBox="0 0 1900 1080" font-family="Microsoft YaHei, Noto Sans SC, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowDashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .box { fill:#ffffff; stroke:#334155; stroke-width:1.6; rx:10; filter:url(#shadow); }
+      .boxData { fill:#eff6ff; stroke:#2563eb; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .boxStats { fill:#f0fdf4; stroke:#16a34a; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .boxCtrl { fill:#fff7ed; stroke:#ea580c; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .boxOut { fill:#f8fafc; stroke:#64748b; stroke-width:1.8; rx:10; filter:url(#shadow); }
+      .t { font-size:16px; fill:#0f172a; }
+      .ts { font-size:13px; fill:#475569; }
+      .tk { font-size:12px; fill:#64748b; }
+      .ttl { font-size:30px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:15px; fill:#475569; }
+      .lane { font-size:15px; font-weight:700; fill:#1e293b; }
+      .flow { stroke:#334155; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .flowBlue { stroke:#2563eb; stroke-width:2.2; fill:none; marker-end:url(#arrowBlue); }
+      .ctrl { stroke:#b45309; stroke-width:1.8; fill:none; stroke-dasharray:7 6; marker-end:url(#arrowDashed); }
+      .note { fill:#f8fafc; stroke:#cbd5e1; stroke-width:1.2; rx:10; }
+      .legend { font-size:13px; fill:#475569; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1900" height="1080" fill="#f8fafc"/>
+  <text class="ttl" x="40" y="52">复合阵列相机 · 4 路 2×2 统一链路（3A + 矫正/拼接）</text>
+  <text class="sub" x="40" y="82">4 × 512×256 U16（水平 overlap 64，垂直 overlap 62）→ 960×448 · quad bitstream：9,827 LUT / 3,274 FF / 288.5 BRAM / 32 DSP / 50 MHz WNS +1.805 ns</text>
+  <text class="sub" x="40" y="104" style="fill:#6d28d9">阶段 1 四路校正 → 阶段 2 水平/垂直 stitch → 960×448 大图 → 阶段 3/4 后处理（新增 RTL，接在大图输出后）</text>
+
+  <!-- top pair -->
+  <text class="lane" x="40" y="140">上对 Lane T0</text>
+  <text class="tk" x="390" y="152" fill="#2563eb">阶段 1</text>
+  <rect class="boxData" x="40" y="158" width="150" height="60"/>
+  <text class="t" x="56" y="184">bayer_source</text>
+  <text class="ts" x="56" y="205">512×256 U16 ROM</text>
+  <rect class="boxData" x="225" y="158" width="130" height="60"/>
+  <text class="t" x="241" y="184">AE 数字增益</text>
+  <text class="ts" x="241" y="205">Q4.12</text>
+  <rect class="boxData" x="390" y="158" width="120" height="60"/>
+  <text class="t" x="406" y="184">坏点 / 列 NUC</text>
+  <text class="ts" x="406" y="205">TAP1 在此之后</text>
+  <path class="flow" d="M190 188 H225"/>
+  <path class="flow" d="M355 188 H390"/>
+
+  <text class="lane" x="40" y="285">上对 Lane T1</text>
+  <rect class="boxData" x="40" y="303" width="150" height="60"/>
+  <text class="t" x="56" y="329">bayer_source</text>
+  <text class="ts" x="56" y="350">512×256 U16 ROM</text>
+  <rect class="boxData" x="225" y="303" width="130" height="60"/>
+  <text class="t" x="241" y="329">AE 数字增益</text>
+  <text class="ts" x="241" y="350">Q4.12</text>
+  <rect class="boxData" x="390" y="303" width="120" height="60"/>
+  <text class="t" x="406" y="329">坏点 / 列 NUC</text>
+  <text class="ts" x="406" y="350">TAP1 在此之后</text>
+  <path class="flow" d="M190 333 H225"/>
+  <path class="flow" d="M355 333 H390"/>
+
+  <!-- top horizontal stitch -->
+  <text class="tk" x="545" y="152" fill="#2563eb">阶段 2 · 拼接前</text>
+  <rect class="boxData" x="545" y="158" width="165" height="60"/>
+  <text class="t" x="561" y="184">水平 stitch（上）</text>
+  <text class="ts" x="561" y="205">960 宽，ping-pong</text>
+  <path class="flowBlue" d="M510 188 H545"/>
+  <path class="flowBlue" d="M510 333 V218 H545"/>
+
+  <!-- bottom pair -->
+  <text class="lane" x="40" y="440">下对 Lane B0</text>
+  <rect class="boxData" x="40" y="458" width="150" height="60"/>
+  <text class="t" x="56" y="484">bayer_source</text>
+  <text class="ts" x="56" y="505">512×256 U16 ROM</text>
+  <rect class="boxData" x="225" y="458" width="130" height="60"/>
+  <text class="t" x="241" y="484">AE 数字增益</text>
+  <text class="ts" x="241" y="505">Q4.12</text>
+  <rect class="boxData" x="390" y="458" width="120" height="60"/>
+  <text class="t" x="406" y="484">坏点 / 列 NUC</text>
+  <text class="ts" x="406" y="505">TAP1 在此之后</text>
+  <path class="flow" d="M190 488 H225"/>
+  <path class="flow" d="M355 488 H390"/>
+
+  <text class="lane" x="40" y="585">下对 Lane B1</text>
+  <rect class="boxData" x="40" y="603" width="150" height="60"/>
+  <text class="t" x="56" y="629">bayer_source</text>
+  <text class="ts" x="56" y="650">512×256 U16 ROM</text>
+  <rect class="boxData" x="225" y="603" width="130" height="60"/>
+  <text class="t" x="241" y="629">AE 数字增益</text>
+  <text class="ts" x="241" y="650">Q4.12</text>
+  <rect class="boxData" x="390" y="603" width="120" height="60"/>
+  <text class="t" x="406" y="629">坏点 / 列 NUC</text>
+  <text class="ts" x="406" y="650">TAP1 在此之后</text>
+  <path class="flow" d="M190 633 H225"/>
+  <path class="flow" d="M355 633 H390"/>
+
+  <!-- bottom horizontal stitch -->
+  <rect class="boxData" x="545" y="475" width="165" height="60"/>
+  <text class="t" x="561" y="501">水平 stitch（下）</text>
+  <text class="ts" x="561" y="522">960 宽，ping-pong</text>
+  <path class="flowBlue" d="M510 488 H545"/>
+  <path class="flowBlue" d="M510 633 V535 H545"/>
+
+  <!-- 3A tap statistics -->
+  <text class="t" x="880" y="150" fill="#16a34a" font-weight="700">TAP1（仅上对左路）</text>
+  <rect class="boxStats" x="880" y="165" width="150" height="55"/>
+  <text class="t" x="896" y="190">stats_fifo</text>
+  <text class="ts" x="896" y="209">64 深</text>
+  <path class="flowBlue" d="M510 188 H600 V192 H880"/>
+  <rect class="boxStats" x="1070" y="95" width="165" height="55"/>
+  <text class="t" x="1086" y="120">AWB 统计</text>
+  <text class="ts" x="1086" y="139">四相 / WP99 / SoG</text>
+  <rect class="boxStats" x="1070" y="165" width="165" height="55"/>
+  <text class="t" x="1086" y="190">AE 直方图</text>
+  <text class="ts" x="1086" y="209">sum / p50 / p99</text>
+  <rect class="boxStats" x="1070" y="235" width="165" height="55"/>
+  <text class="t" x="1086" y="260">AF FV</text>
+  <text class="ts" x="1086" y="279">Tenengrad ROI</text>
+  <path class="flow" d="M1030 192 H1070"/>
+  <path class="flow" d="M1030 192 H1050 V122 H1070"/>
+  <path class="flowBlue" d="M510 188 V260 H1070"/>
+  <text class="tk" x="760" y="252">AF 直连 TAP1</text>
+
+  <!-- controls -->
+  <rect class="boxCtrl" x="1290" y="95" width="170" height="55"/>
+  <text class="t" x="1306" y="120">AWB 控制</text>
+  <text class="ts" x="1306" y="139">gR / gB（Q4.12）</text>
+  <rect class="boxCtrl" x="1290" y="165" width="170" height="55"/>
+  <text class="t" x="1306" y="190">AE 控制</text>
+  <text class="ts" x="1306" y="209">每帧更新</text>
+  <path class="flow" d="M1235 122 H1290"/>
+  <path class="flow" d="M1235 192 H1290"/>
+
+  <!-- main path after TAP1 -->
+  <rect class="boxData" x="805" y="330" width="140" height="60"/>
+  <text class="t" x="821" y="356">AWB 增益</text>
+  <text class="ts" x="821" y="377">G=1</text>
+  <rect class="boxData" x="975" y="330" width="130" height="60"/>
+  <text class="t" x="991" y="356">渐晕校正</text>
+  <text class="ts" x="991" y="377">64×64 网格</text>
+  <rect class="boxData" x="1135" y="330" width="130" height="60"/>
+  <text class="t" x="1151" y="356">光度对齐</text>
+  <text class="ts" x="1151" y="377">g/o Q12</text>
+  <path class="flowBlue" d="M510 358 H805"/>
+  <path class="flow" d="M945 360 H975"/>
+  <path class="flow" d="M1105 360 H1135"/>
+
+  <!-- vertical stitch -->
+  <text class="tk" x="1350" y="292" fill="#2563eb">阶段 2 · 拼接后 960×448</text>
+  <rect class="boxData" x="1350" y="300" width="190" height="120"/>
+  <text class="t" x="1366" y="328">垂直 stitch</text>
+  <text class="ts" x="1366" y="350">top 0..192 直接输出</text>
+  <text class="ts" x="1366" y="370">top 193..254 存 topbuf</text>
+  <text class="ts" x="1366" y="390">bot 0..61 融合，62..254 直通</text>
+  <path class="flow" d="M1265 360 H1350"/>
+  <path class="flowBlue" d="M710 188 V300 H1350"/>
+  <path class="flowBlue" d="M710 505 V420 H1350"/>
+
+  <!-- output -->
+  <rect class="boxOut" x="1620" y="330" width="150" height="60"/>
+  <text class="t" x="1636" y="356">大图输出</text>
+  <text class="ts" x="1636" y="377">960×448 U16</text>
+  <path class="flow" d="M1540 360 H1620"/>
+
+  <!-- stage 3/4 after the stitched output -->
+  <rect x="1560" y="430" width="300" height="112" rx="10" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.8" filter="url(#shadow)"/>
+  <text class="t" x="1576" y="456" fill="#6d28d9">阶段 3/4 · 接在 960×448 后</text>
+  <text class="ts" x="1576" y="478">2×2↓ → IIR 背景 → 5×5 匹配</text>
+  <text class="ts" x="1576" y="498">→ 阈值 → CCL 组件 → ROI 32×32 打包</text>
+  <text class="ts" x="1576" y="518">UART A5 5D · 138 B/帧 · ROI 1–2 帧延迟</text>
+  <text class="ts" x="1576" y="536" fill="#6d28d9">34,498 LUT · 352 BRAM</text>
+  <path class="flow" d="M1710 390 V430"/>
+
+  <!-- control feedback -->
+  <path class="ctrl" d="M1460 122 H1520 V430 H510 V188"/>
+  <text class="tk" x="1470" y="145">gR/gB → 四路</text>
+  <path class="ctrl" d="M1460 192 H1550 V455 H470 V248 H355"/>
+  <text class="tk" x="1556" y="215">AE 增益 → 四路</text>
+
+  <!-- 3A scheduling -->
+  <rect class="note" x="880" y="470" width="580" height="120"/>
+  <text class="t" x="898" y="498">两对分时复用 3A</text>
+  <text class="legend" x="898" y="524">上对先跑完一帧 → AWB/AE 更新 → 下对用同一组增益跑。</text>
+  <text class="legend" x="898" y="546">下对不重复统计，保证 2×2 四路颜色/曝光一致。</text>
+  <text class="legend" x="898" y="568">AF 仍只做 FV 统计，无马达。</text>
+
+  <!-- Evidence -->
+  <rect class="note" x="40" y="700" width="860" height="200"/>
+  <text class="t" x="58" y="730">仿真证据（2026-12-04）</text>
+  <text class="legend" x="58" y="756">tb_quad：pixels=430080、rows=448、yerr=0、xerr=0、lenerr=0 → QPASS 960x448。</text>
+  <text class="legend" x="58" y="778">上/下水平 stitch 各 255 行；无重复行、无缺行。</text>
+  <text class="legend" x="58" y="800">AE 首帧整帧 4096，帧末算出 5114 供下一帧；AWB 灰度源 4096；AF FV=4。</text>
+  <text class="legend" x="58" y="822">2 路 unified 回归：3×244800 像素，AE 4096/5114/6385；FV 4/7/10。</text>
+  <text class="legend" x="58" y="844">a3_top UART 回归：3 包 + A3_DONE；Python 28 tests 通过。</text>
+  <text class="legend" x="58" y="866">输出转储无 X；垂直接缝 192→193、254→255 与邻域行差一致，无鬼影/亮度台阶。</text>
+  <text class="legend" x="58" y="888">源握手重写后每 3 clk 输出 1 像素；512 行≈1533 clk &gt; 拼接 960 clk，行缓存不溢出。</text>
+
+  <rect class="note" x="930" y="700" width="860" height="200"/>
+  <text class="t" x="948" y="730">综合 / 上板状态</text>
+  <text class="legend" x="948" y="756">quad bitstream：board_quad_top.bit（SHA256 a07d3cd8…），WNS +1.805 / WHS +0.069 ns。</text>
+  <text class="legend" x="948" y="778">quad 资源：9,827 LUT / 3,274 FF / 288.5 BRAM / 32 DSP；BRAM 主要是 4 个帧 ROM（4×64）+ topbuf（32）。</text>
+  <text class="legend" x="948" y="800">阶段 3/4 + CCL + ROI 打包 bitstream：board_downstream_top.bit，34,498 LUT / 10,769 FF / 352 BRAM / 31 DSP。</text>
+  <text class="legend" x="948" y="822">阶段 3/4 + CCL + ROI 打包时序：WNS +0.852 / WHS +0.057 ns；BRAM 已用 96.58%，余量约 12.5 块。</text>
+  <text class="legend" x="948" y="844">板子暂不在手：program.tcl 就绪，未烧录、未抓 UART；不能写成“已上板验证”。</text>
+  <text class="legend" x="948" y="866" fill="#b45309">阶段 1/2 demo：静态 ROM + 已知 overlap；phase/ECC/mesh/bicubic、AE M1、AF 3+2 未进本 bitstream。</text>
+
+  <rect class="note" x="930" y="920" width="860" height="120"/>
+  <text class="t" x="948" y="948">速率（demo，50 MHz）</text>
+  <text class="legend" x="948" y="972">输入：512×256×16 bit，1 px/3 clk → 266.7 Mbit/s/lane；4 lane = 1.067 Gbit/s 瞬时</text>
+  <text class="legend" x="948" y="994">水平 stitch：960×16 bit，≤800 Mbit/s；输出：960×448×16 bit @~64 fps ≈440 Mbit/s</text>
+  <text class="legend" x="948" y="1016">UART：115.2 kbit/s（quad 14 B/帧；3/4 ROI 包 74 B/帧，含 bbox/面积 + 4 个 ROI 校验和 + 整包校验和）；静态 ROM demo，不是 64 MP CXP 目标</text>
+</svg>

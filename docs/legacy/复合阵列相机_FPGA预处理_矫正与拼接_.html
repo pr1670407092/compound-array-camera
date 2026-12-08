@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>复合阵列相机 · FPGA 端预处理（矫正 × 拼接）—— 方案与思考</title>
+<style>
+:root{
+  --primary:#0f766e; --primary-light:#ccfbf1; --primary-dark:#134e4a;
+  --accent:#7c3aed; --accent-light:#ede9fe;
+  --amber:#d97706; --amber-light:#fef3c7;
+  --rose:#e11d48; --rose-light:#ffe4e6;
+  --cyan:#0891b2; --cyan-light:#cffafe;
+  --green:#15803d; --green-light:#dcfce7;
+  --blue:#2563eb; --blue-light:#eff6ff;
+  --gray-50:#f8fafc; --gray-100:#f1f5f9; --gray-200:#e2e8f0;
+  --gray-300:#cbd5e1; --gray-500:#64748b; --gray-700:#334155; --gray-900:#0f172a;
+  --code-bg:#1e293b; --radius:12px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.10),0 2px 4px -2px rgba(0,0,0,.10);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--gray-50); color:var(--gray-900);
+  font-size:15px; line-height:1.8; -webkit-font-smoothing:antialiased;
+}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--gray-100);border:1px solid var(--gray-200);border-radius:5px;padding:1px 5px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{
+  background:var(--code-bg);color:#e2e8f0;border-radius:var(--radius);
+  padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.6;margin:14px 0;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+strong{color:var(--gray-900)}
+.wrapper{display:flex;max-width:1240px;margin:0 auto;padding:0 24px;gap:48px;align-items:flex-start}
+main{flex:0 1 840px;width:100%;max-width:840px;min-width:0;margin:0 auto;padding:40px 0 80px}
+aside{width:250px;flex:0 0 250px;order:-1;padding:40px 0;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+.toc{font-size:13px;padding-right:6px}
+@media(min-width:1440px){
+  .wrapper{display:block;max-width:none;padding:0}
+  main{padding:40px 24px 80px}
+  aside{position:fixed;left:24px;top:0;width:250px;height:100vh;overflow-y:auto;padding:40px 0;max-height:none;order:0}
+}
+.toc-title{font-weight:700;font-size:13px;letter-spacing:.5px;color:var(--gray-500);margin-bottom:12px}
+.toc a{display:block;padding:3.5px 0 3.5px 12px;border-left:2px solid var(--gray-200);color:var(--gray-700);transition:.15s;margin-bottom:1px}
+.toc a:hover{border-color:var(--primary);color:var(--primary);text-decoration:none}
+.toc a.sub{padding-left:24px;font-size:12px;color:var(--gray-500)}
+
+/* hero */
+.hero{margin-bottom:28px;padding:34px 34px 30px;background:linear-gradient(135deg,#0f766e 0%,#134e4a 60%,#1e3a5f 100%);border-radius:16px;color:#fff;box-shadow:var(--shadow-md)}
+.hero h1{font-size:26px;line-height:1.4;margin-bottom:10px;font-weight:800;letter-spacing:.3px}
+.hero .subtitle{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hero .subtitle span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);padding:3px 10px;border-radius:999px;font-size:12px}
+.hero .desc{margin-top:16px;font-size:14px;color:rgba(255,255,255,.88);line-height:1.8}
+
+section{margin-bottom:52px}
+h2{font-size:21px;margin:0 0 16px;padding-bottom:12px;border-bottom:2px solid var(--gray-200);display:flex;align-items:center;gap:10px;scroll-margin-top:20px}
+h2 .num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:var(--primary);color:#fff;font-size:15px;flex-shrink:0}
+h3{font-size:16.5px;margin:26px 0 10px;color:var(--gray-900)}
+h3::before{content:"";display:inline-block;width:4px;height:15px;background:var(--primary);border-radius:2px;margin-right:9px;vertical-align:-2px}
+h4{font-size:14.5px;margin:18px 0 8px;color:var(--primary-dark)}
+p{margin:9px 0}
+ul,ol{margin:10px 0 10px 24px}
+li{margin:5px 0}
+.lead{font-size:16px;color:var(--gray-700);margin:6px 0 16px;line-height:1.85}
+
+/* callouts */
+.callout{border-radius:var(--radius);padding:14px 18px;margin:16px 0;border-left:4px solid;font-size:14px;line-height:1.8}
+.callout .tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.4px;padding:1px 9px;border-radius:999px;margin-right:8px;vertical-align:1px}
+.analogy{background:var(--cyan-light);border-color:var(--cyan)}
+.analogy .tag{background:var(--cyan);color:#fff}
+.pitfall{background:var(--amber-light);border-color:var(--amber)}
+.pitfall .tag{background:var(--amber);color:#fff}
+.exam{background:var(--rose-light);border-color:var(--rose)}
+.exam .tag{background:var(--rose);color:#fff}
+.keybox{background:var(--primary-light);border-color:var(--primary)}
+.keybox .tag{background:var(--primary);color:#fff}
+.note{background:var(--gray-100);border-color:var(--gray-300)}
+.note .tag{background:var(--gray-500);color:#fff}
+.why{background:var(--blue-light);border-color:var(--blue)}
+.why .tag{background:var(--blue);color:#fff}
+
+/* tables */
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+th{background:var(--primary-dark);color:#fff;text-align:left;padding:9px 12px;font-weight:600;font-size:13px}
+td{padding:9px 12px;border-top:1px solid var(--gray-200);vertical-align:top;line-height:1.7}
+tr:nth-child(even) td{background:var(--gray-50)}
+td.hl{background:var(--primary-light)!important;font-weight:600;color:var(--primary-dark)}
+
+/* stage input/output mini */
+.io{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.io div{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:11px 14px;font-size:13.5px;box-shadow:var(--shadow)}
+.io b{display:block;font-size:12px;color:var(--gray-500);letter-spacing:.5px;margin-bottom:3px}
+
+/* flow chips */
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0;font-size:13px}
+.flow .step{background:#fff;border:1px solid var(--gray-300);border-radius:8px;padding:5px 11px;box-shadow:var(--shadow)}
+.flow .step.cam{border-color:var(--accent);background:var(--accent-light)}
+.flow .step.fpga{border-color:var(--cyan);background:var(--cyan-light)}
+.flow .step.gpu{border-color:var(--green);background:var(--green-light)}
+.flow .step.cpu{border-color:var(--gray-300);background:var(--gray-100)}
+.flow .arrow{color:var(--gray-500)}
+
+/* term cards */
+.terms{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.term{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);font-size:13px;line-height:1.7}
+.term .t-name{font-weight:700;color:var(--primary-dark);font-size:13.5px;margin-bottom:3px}
+.term .t-en{color:var(--gray-500);font-weight:400;font-size:11.5px;margin-left:4px}
+
+/* steps */
+.steps{counter-reset:s;margin:14px 0}
+.steps>.step{position:relative;padding:10px 0 10px 44px;border-bottom:1px dashed var(--gray-300);font-size:13.8px}
+.steps>.step:last-child{border-bottom:none}
+.steps>.step::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:12px;width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step b{color:var(--primary-dark)}
+
+/* stats & grid */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.stat{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:13px 14px;box-shadow:var(--shadow)}
+.stat .v{font-size:21px;font-weight:800;line-height:1.2}
+.stat .l{font-size:11.5px;color:var(--gray-500);margin-top:3px}
+.g{color:var(--primary)} .b{color:var(--blue)} .o{color:var(--amber)} .p{color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.box{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:14px 16px;font-size:13.2px;line-height:1.75;box-shadow:var(--shadow)}
+.box b{display:block;font-size:13.5px;margin-bottom:4px}
+
+/* quiz */
+details{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:12px 16px;margin:10px 0;box-shadow:var(--shadow)}
+details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--gray-900);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"▸";color:var(--primary);margin-right:8px;display:inline-block;transition:.15s}
+details[open] summary::before{transform:rotate(90deg)}
+details .ans{margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-300);font-size:13.5px;color:var(--gray-700)}
+
+/* mnemonic */
+.mnemonic{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.mnemonic div{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:12px 10px;text-align:center;box-shadow:var(--shadow)}
+.mnemonic .m-num{font-size:11px;color:var(--gray-500);letter-spacing:1px}
+.mnemonic .m-word{font-weight:800;color:var(--primary-dark);font-size:15px;margin:2px 0 2px}
+.mnemonic .m-desc{font-size:11.5px;color:var(--gray-500);line-height:1.5}
+
+footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--gray-200);color:var(--gray-500);font-size:12.5px;line-height:1.8}
+.small{font-size:12.5px;color:var(--gray-500)}
+.tagchip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--gray-100);border:1px solid var(--gray-200);color:var(--gray-700);margin-left:6px;vertical-align:1px}
+
+@media(max-width:1000px){
+  .wrapper{flex-direction:column;padding:0 14px;gap:0}
+  aside{width:auto;flex:0 0 auto;order:-1;padding:20px 0 0;position:static;max-height:none;overflow:visible}
+  .toc{display:flex;flex-wrap:wrap;gap:2px 14px;border-bottom:1px solid var(--gray-200);padding-bottom:12px}
+  .toc-title{width:100%;margin-bottom:6px}
+  .toc a{border-left:none;padding:2px 0;font-size:12.5px}
+  .toc a.sub{display:none}
+  main{max-width:100%;padding-top:24px}
+  .hero{padding:24px 20px}
+  .hero h1{font-size:21px}
+  .terms,.io,.grid2{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .mnemonic{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrapper">
+<main>
+
+<div class="hero">
+  <h1>复合阵列超高分辨率相机<br>FPGA 端预处理：矫正 × 拼接</h1>
+  <div class="subtitle">
+    <span>📅 2026-12</span>
+    <span>🧩 16 路 → 1 张 2.68 亿像素大图</span>
+    <span>📚 承接《亿级像素·微弱目标追踪》八阶段</span>
+    <span>🛠 达芬奇Pro（XC7A200T 已确认）落地路线</span>
+  </div>
+  <div class="desc">上一份材料里那台"一次拍下 2.68 亿像素"的超级相机，并不是一块芯片拍出来的——它是<strong>一组传感器拼出来的</strong>。于是 FPGA 端的预处理从"修干净"升级为"<strong>修干净（矫正）＋ 对准拼好（拼接）</strong>"。这份材料回答三件事：为什么必须这么干、每一道工序怎么落到 FPGA 里、以及在你手上的达芬奇Pro上能做到哪一步。</div>
+</div>
+
+<section id="overview">
+<h2><span class="num">0</span>30 秒速览</h2>
+<p class="lead">三个问题，三句话。后面每一节都是这三句话的展开。</p>
+<table>
+<tr><th>问题</th><th>一句话答案</th><th>展开</th></tr>
+<tr>
+  <td><strong>为什么相机要做成"复合阵列"？</strong></td>
+  <td>单片传感器做不到亿级像素的<strong>良率、成本、读出带宽</strong>；用 16 片成熟规格的传感器拼出来，是工业界做大靶面的标准做法——代价是多了"拼接"这道工序。</td>
+  <td>§1</td>
+</tr>
+<tr>
+  <td><strong>为什么矫正和拼接必须放在 FPGA？</strong></td>
+  <td>拼接完成之前，系统里<strong>根本不存在"一张图"</strong>——只有 16 路、每路约 0.84 GB/s 的原始流，总 13.4 GB/s 过不了总线；而且"拼好"是后面背景抑制 / CFAR / 连通域能成立的前提。</td>
+  <td>§2–§5</td>
+</tr>
+<tr>
+  <td><strong>我只有一块达芬奇Pro，怎么办？</strong></td>
+  <td>把问题拆成"<strong>方法链</strong>+<strong>规模帐</strong>"：板子做<strong>原理样机</strong>（S0–S5 演示梯子，含单相机模拟多传感器、全分辨率离线回放），全尺寸的可行性用参数逐项算清楚——这正是立项前最该回答的问题。</td>
+  <td>§6–§7</td>
+</tr>
+</table>
+
+<div class="callout note">
+<span class="tag">先说边界</span>
+本文的推演基于一组<strong>自洽的基线参数</strong>（与上一份《亿级像素·微弱目标追踪》完全一致）：输出画幅 16384×16384（2.68 亿像素）、16 bit、25 fps、原始流 13.4 GB/s；阵列按 <strong>4×4 = 16 路、每路 4096×4096、相邻重叠约 128 列</strong>展开。达芬奇Pro 有 <strong>XC7A35T / XC7A100T / XC7A200T</strong> 三个版本（§6 给对照表；<strong>你的板子已确认为 XC7A200T</strong>）；板载资源（DDR3 容量/位宽、HDMI 输入输出、摄像头接口）以<strong>实物丝印与原理图为准</strong>——§6 附了一份"开工前 30 分钟盘点清单"。实际阵列构型（共光路还是多镜头、几路、重叠多少）以老师给的参数重算。
+</div>
+</section>
+
+<section id="array">
+<h2><span class="num">1</span>新问题：相机不再是"一台"，而是"一组"</h2>
+
+<p class="lead">整份材料的第一句话，也是给老师汇报时的第一条：<strong>大图不是拍出来的，是拼出来的。</strong>理解这一点，"矫正 + 拼接"为什么是 FPGA 前端的第一等公民就顺理成章了。</p>
+
+<h3>1.1 为什么单片传感器做不到</h3>
+<p>2.68 亿像素的单片传感器（约 16384×16384 的成像区）在工程上有三座山：</p>
+<ul>
+<li><strong>良率与成本</strong>：像素越多，芯片面积越大，一个制造缺陷就报废整片；单片亿级像素的良率接近零，成本无法接受；</li>
+<li><strong>读出带宽</strong>：要让这一颗芯片以 25 fps 吐出 13.4 GB/s，片内读出电路和接口都极其困难，功耗与发热也失控；</li>
+<li><strong>光学配套</strong>：对应这么大脑面的镜头，像质、口径、热稳定性全是大工程。</li>
+</ul>
+<p>换一种做法：用 <strong>16 片工业界成熟规格的 4096×4096 传感器</strong>拼出同样的画幅。每片的读出只要约 <strong>0.84 GB/s</strong>（4096²×25 fps×2 B），现有接口轻松；单片的良率、成本、功耗都是被大量产品验证过的。这是天文相机（拼接焦平面）和工业亿像素监控阵列的共同选择。</p>
+
+<div class="callout analogy">
+<span class="tag">生活类比</span>
+一块 4K 大屏 vs 用 16 块小屏拼成的电视墙：电视墙便宜、可维护、坏一块换一块，但装完必须调"拼缝"——每一块的亮度、色彩、位置都要对齐，不然接缝一眼可见。<strong>工程上"把难题从制造端搬到调试端"往往是更划算的交易</strong>，而"调拼缝"这件事，就是本文要讲的矫正与拼接。
+</div>
+
+<h3>1.2 两种构型：先分清"共光路"还是"多镜头"</h3>
+<p>阵列怎么摆，决定了后面算法要处理什么。两种主流构型：</p>
+<table>
+<tr><th>构型</th><th>光路</th><th>视差</th><th>标定做什么</th><th>主要难点</th></tr>
+<tr>
+  <td><strong>共光路焦平面拼接</strong><br><span class="tagchip">优先用于远距追踪</span></td>
+  <td>一个大视场镜头（或分光系统），传感器平铺在焦平面上</td>
+  <td class="hl">无（共用一个入瞳）</td>
+  <td>每路辐射校正 + 路间几何错位（近似刚性：整像素平移+微旋转）</td>
+  <td>渐晕在画幅边缘最重；安装公差造成亚像素错位</td>
+</tr>
+<tr>
+  <td><strong>多镜头复眼阵列</strong></td>
+  <td>每路传感器配自己的镜头，视场相邻重叠</td>
+  <td>有（随物距变化）</td>
+  <td>每路内参（畸变）+ 路间外参（位姿），完整的相机标定</td>
+  <td>视差随距离变化；每路畸变形状不同；标定工作量大</td>
+</tr>
+</table>
+<div class="callout keybox">
+<span class="tag">关键判断</span>
+<strong>视差是构型问题，不是算法问题。</strong>远距离弱目标追踪场景（目标很远、需要跨路做多帧积累），优先选共光路焦平面构型；若必须多镜头，则用一个标定距离作基准，把残余视差当作检测端的误差预算来管理。这条应该向老师确认——它直接决定标定流程和算法复杂度。
+</div>
+
+<h3>1.3 相对"单传感器时代"，多出来的三笔帐</h3>
+<p>上一份材料里的三堵墙（带宽墙、存储墙、算力墙）依然成立，但阵列化以后又新开三笔账。这三笔账就是本份材料存在的理由：</p>
+<table>
+<tr><th>帐</th><th>单传感器时代（上一份）</th><th>复合阵列时代（本份）</th></tr>
+<tr>
+  <td><strong>参数帐</strong></td>
+  <td>一份 NUC 表都嫌大（2.68 亿像素 × 4 B ≈ 1 GB 放不下）</td>
+  <td>参数<strong>×16 路</strong>：逐像素表 16×64 MB = 1 GB，且要按像素率读出（+27 GB/s 带宽）——<strong>必须分级降档</strong>（§3.2）</td>
+</tr>
+<tr>
+  <td><strong>重叠帐</strong></td>
+  <td>无</td>
+  <td>相邻传感器必须留重叠带（配准和融合都需要）；传感器总像素要多出约 <strong>3~6%</strong> 预算，读出带宽同比例增加</td>
+</tr>
+<tr>
+  <td><strong>接缝帐</strong></td>
+  <td>无</td>
+  <td>接缝台阶、渐晕环、路间增益差，是<strong>新的"假目标源"</strong>；而且它们呈直线/环状，比随机噪声更像目标——必须在融合前用光度匹配压掉（§4.4）</td>
+</tr>
+</table>
+<div class="callout pitfall">
+<span class="tag">一句话</span>
+单片时代，敌人是"传感器自己的缺陷"（坏点、FPN、噪声）；阵列时代，"<strong>路与路之间的不一致</strong>"成为第二类敌人——<strong>它长得更像目标</strong>（直线边缘、圆环、亮度突变），所以对矫正质量的要求比对单传感器时代只高不低。
+</div>
+
+<h3>1.4 数据形态：拼接之前，"一张图"并不存在</h3>
+<pre>    S00   S01   S02   S03
+  ┌─────┬─────┬─────┬─────┐
+  │     │     │     │     │    16 路传感器，每路 4096×4096
+  ├─────┼─────┼─────┼─────┤    相邻之间有重叠带（示意 128 列）
+  │     │     │     │     │
+  ├─────┼─────┼─────┼─────┤    →  拼成 16384×16384
+  │     │     │     │     │        = 2.68 亿像素 / 帧
+  ├─────┼─────┼─────┼─────┤
+  │     │     │     │     │    拼接完成之前，下游看到的是
+  └─────┴─────┴─────┴─────┘    "16 条各自为政、各有缺陷的流"
+      ╲_重叠带_╱   ╲_重叠带_╱
+</pre>
+<p>这点值得反复强调：上一份材料里"背景抑制、CFAR、连通域标记"全部默认"手里有一张完整的大图"。<strong>而这张大图是全系统的第一个"必须先在 FPGA 里拼出来"的产物</strong>——没有它，后面的数据漏斗根本没有入口。</p>
+</section>
+
+<section id="pano">
+<h2><span class="num">2</span>FPGA 预处理全景：从 16 路流到一张图</h2>
+
+<p class="lead">把要做的事排成一条流水线，你会发现结构和上一份材料完全同构——<strong>便宜、规则、贴近数据源的运算放在最前面并行地做</strong>，只是从"一条流水线"变成了"16 条并行 + 一级合流"。</p>
+
+<div class="flow">
+  <span class="step cam">传感器 ×16</span><span class="arrow">→</span>
+  <span class="step fpga">每路矫正</span><span class="arrow">→</span>
+  <span class="step fpga">配准重采样</span><span class="arrow">→</span>
+  <span class="step fpga">光度对齐</span><span class="arrow">→</span>
+  <span class="step fpga">羽化融合</span><span class="arrow">→</span>
+  <span class="step fpga">统一大图</span><span class="arrow">→</span>
+  <span class="step fpga">背景抑制/粗检</span><span class="arrow">→</span>
+  <span class="step gpu">精检/TBD/跟踪</span>
+</div>
+
+<pre> S00 ─►[坏点]─►[NUC]─►[渐晕]─►[几何]┐
+ S01 ─►[坏点]─►[NUC]─►[渐晕]─►[几何]┤
+  …      （16 路结构相同、参数不同）    ├─►[重采样・配准合并]─►[光度对齐]─►[羽化融合]─► 统一大图
+ S33 ─►[坏点]─►[NUC]─►[渐晕]─►[几何]┘                                              │
+                                                                                   ▼
+                                                              （接上一份的八阶段）背景抑制 → 粗检 → ROI …
+</pre>
+
+<h3>2.1 工序清单与数据形态</h3>
+<table>
+<tr><th>阶段</th><th>通道</th><th>输入形态</th><th>输出形态</th><th>它解决的问题</th></tr>
+<tr><td class="hl">坏点校正</td><td>逐路（×16）</td><td>原始像素流</td><td>无坏点的像素流</td><td>永远亮/暗的坏像素伪装成目标</td></tr>
+<tr><td class="hl">两点 NUC</td><td>逐路（×16）</td><td>像素流</td><td>增益/偏置一致的像素流</td><td>像素间灵敏度差异（FPN）淹没弱目标</td></tr>
+<tr><td class="hl">渐晕校正</td><td>逐路（×16）</td><td>像素流</td><td>照度均匀的像素流</td><td>画面边角比中心暗；阵列重叠区照度差</td></tr>
+<tr><td class="hl">几何矫正</td><td>逐路（×16）</td><td>像素流</td><td>畸变改正的像素流</td><td>镜头畸变让目标位置随视场漂移</td></tr>
+<tr><td class="hl">配准 + 重采样</td><td>合流</td><td>16 路帧</td><td>统一坐标系下的 16 路帧</td><td>安装公差：路与路之间的错位</td></tr>
+<tr><td class="hl">光度对齐</td><td>合流</td><td>16 路帧</td><td>同一"亮度标尺"的 16 路帧</td><td>路间增益/偏置差 = 接缝台阶的根源</td></tr>
+<tr><td class="hl">羽化融合</td><td>合流</td><td>重叠区的两份数据</td><td>无缝大图</td><td>重叠区怎么"掺"成一张</td></tr>
+</table>
+
+<h3>2.2 与上一份《八阶段》的关系：三点修订</h3>
+<table>
+<tr><th>上一份的八阶段</th><th>本份的修订</th></tr>
+<tr><td>① 预处理（坏点 / NUC / 去噪）</td><td class="hl">扩写为"逐路矫正"（§3）：新增 <strong>渐晕</strong> 与 <strong>几何畸变</strong> 两道工序，并把参数规模问题放大 16 倍讨论</td></tr>
+<tr><td>（上一份默认"已有干净大图"）</td><td class="hl">补上前提：新增"<strong>拼接</strong>"（§4）——大图要先拼出来，而且拼接与矫正必须共用一次重采样</td></tr>
+<tr><td>②–⑧（背景抑制 → 输出）</td><td>逻辑不变，只是全部以"拼好的统一大图"为输入；不拼好，跨传感器的目标会被当成两个目标</td></tr>
+</table>
+
+<div class="callout why">
+<span class="tag">为什么这三件事必须贴着传感器做</span>
+① <strong>数据在源头</strong>：13.4 GB/s 的 16 路原始流过不了总线（PCIe 4.0×16 实测约 20 GB/s，直接吃掉大半，还没算读回），必须在源头就地处理；② <strong>逐像素、规则固定</strong>：坏点/NUC/渐晕/几何全是每像素十几条乘加的确定性运算，是 FPGA 流水线的"甜点区"；③ <strong>延迟固定</strong>：告警系统要求 0.1 s 量级的确定性，FPGA 的流水线延迟是可数出来的，GPU/CPU 的调度与缓存行为不是。<strong>分工结论：FPGA 在线跑"用参数"的流水；PC/GPU 离线算"标定参数"（标定是一次性的重活，正好是 GPU 的强项）——这本身就是一次"按角色切分"。</strong>
+</div>
+</section>
+
+<section id="fix">
+<h2><span class="num">3</span>矫正（逐路）：每一路要过的五道工序</h2>
+
+<p class="lead">16 路流水线<strong>结构完全相同、参数各不相同</strong>——这是 FPGA 实现上最舒服的形态：写一套硬件，复制 16 份（或时分复用），参数换成每路自己那份。</p>
+
+<pre>单路矫正流水线（示意）:
+  RAW ─►[坏点]─►[暗场+增益 NUC]─►[渐晕网格]─►[几何畸变]─►[收尾统一]─► 供拼接
+         │        │                │            │            │
+      坏点表     B/G 参数         64×64 网格   畸变系数      坏列/行噪声/位宽
+      (BRAM)     (降档后片上)      (片上)       (几组系数)    (零存储或小表)
+</pre>
+
+<h3>3.1 坏点校正：先拆掉"假目标"</h3>
+<p><strong>原理一句话：</strong>出厂把永远亮/永远暗的坏像素记成一张"黑名单"（每路几百到几千个），运行时用邻域中值替换。用中值而不是均值，是为了不被旁边另一个亮点带偏（与上一份一致）。</p>
+<p><strong>FPGA 映射：</strong>坏点位置按行组织存入片上 BRAM（"坏点行表"）；用 3×3（或 5×5）小窗口的排序网络算中值，<strong>只在命中坏点时替换，正常像素直接旁路</strong>（省资源、不伤真目标）。行缓存 2~4 行，窗口小，代价很低。</p>
+<div class="callout pitfall">
+<span class="tag">与弱目标的关系</span>
+坏点是"<strong>永不消失的假目标</strong>"——不修必虚警，而且会长时间污染跟踪器的航迹管理。好在"命中才替换"的机制对 1 像素真目标天然安全：真目标不在黑名单上，永远不会被替换掉。这是整条链路上"修复"与"保真"冲突最小的一道工序。
+</div>
+
+<h3>3.2 两点 NUC：新阵列时代最大的一笔参数账</h3>
+<p><strong>原理一句话：</strong>校正后 =（原始读数 − 偏置）× 增益，即 <code>Y = (X − B) · G</code>，每像素一对 (B, G)，由标定算出。这一条和上一份完全一样——不一样的是<strong>规模</strong>。</p>
+<div class="callout exam">
+<span class="tag">算一笔账（先看"教科书做法"为什么不行）</span>
+逐像素参数：4096² × 4 B（B+G 各 16 bit）= <strong>64 MB / 路</strong>，16 路合计 <strong>1 GB</strong>，只能放 DDR3；且参数要按像素率读出：+4 B/px × 4.19 亿 px/s = <strong>+1.7 GB/s / 路</strong>，全系统 <strong>+27 GB/s</strong>——是原始像素流的 2 倍。<strong>结论：逐像素全精度表在工程上直接出局</strong>（和上一份"逐像素 NUC 为什么不直接存"是同一笔账，只是乘了 16）。
+</div>
+<p>工程上的<strong>分级降档阶梯</strong>（推荐组合用最后一行）：</p>
+<table>
+<tr><th>档位</th><th>参数规模 / 路</th><th>附加带宽</th><th>能修什么</th><th>结论</th></tr>
+<tr><td>逐像素 (B,G) 全精度</td><td>64 MB（外存 DDR3）</td><td>+1.7 GB/s</td><td>全部像素级非均匀性</td><td>全尺寸不可行；<strong>演示板小图可用来练手</strong></td></tr>
+<tr><td>传感器内置校正打底</td><td>≈ 0</td><td>0</td><td>视传感器能力（多数工业 CMOS 支持两点校正）</td><td>首选打底：把"大头"交给传感器</td></tr>
+<tr><td>列向校正（列增益+列偏置）</td><td class="hl">16 KB / 路<br>（4096 列 × 4 B）</td><td class="hl">0（片上 BRAM）</td><td>列 FPN——CMOS 最显著的固定图案</td><td class="hl">强烈推荐：这是 90% 的收益</td></tr>
+<tr><td>块式低频（64×64 块 + 双线性）</td><td>16 KB / 参数 / 路</td><td>0（片上 BRAM）</td><td>块状低频非均匀性、渐晕粗校正</td><td>推荐：与渐晕共用一个网格插值器</td></tr>
+<tr><td><strong>组合：内置打底 + 列向 + 块式</strong></td><td><strong>≈ 32~64 KB / 路</strong></td><td><strong>0</strong></td><td>覆盖 FPN 的绝大部分</td><td><strong>工程答案：零外存、零附加带宽</strong></td></tr>
+</table>
+<p><strong>实现细节：</strong>定点格式建议 B 用有符号 16 bit，G 用 Q1.15（1 位整数 + 15 位小数）；乘加落在一枚 DSP48E1 里完成；每路一组参数寄存器，上电由 SD 卡 / Flash 加载。<strong>与弱目标的关系：</strong>NUC 残差直接决定"底噪纹理"的高度——上一份材料说过，FPN 起伏可能比 SNR≈3 的目标还大；阵列化后，如果 16 路的残差水平不一致，还会让"同一目标飞过不同路"时检测概率忽高忽低，干扰跨路的时空积累。</p>
+
+<h3>3.3 渐晕校正：给"边角变暗"补光</h3>
+<p><strong>原理一句话：</strong>镜头照度从中心到边缘按 cos⁴ 律衰减（外加装配偏心），画面四角比中心暗一截。</p>
+<p><strong>FPGA 映射：</strong>渐晕在空间上<strong>非常平滑（低频）</strong>，所以不需要逐像素表——用 <strong>64×64 节点网格</strong>表示（每路 8 KB，片上 BRAM），运行时把网格值<strong>双线性插值</strong>放大回全分辨率（3 次乘法 + 2 次加法/像素）。行/列计数器直接给出网格坐标，完全流水化。</p>
+<div class="callout pitfall">
+<span class="tag">与弱目标的关系（两道）</span>
+① 不校正，同一个目标"飞向视场边缘就丢"——检测概率随视场位置变化，这是追踪系统的大忌；② 更隐蔽的：<strong>阵列相邻两路在重叠区的照度不一样</strong>，融合时会留下一条"亮度台阶"的接缝——它是直线的、稳定的，正是 CFAR 最喜欢误报的那类边缘。所以渐晕校正不只是"好看"，它是接缝质量的前置条件。
+</div>
+
+<h3>3.4 几何畸变矫正：让坐标可以"跨视场做账"</h3>
+<p><strong>原理一句话：</strong>镜头畸变让像素的"画在哪"偏离理想位置；用径向模型 <code>scale(r²) = 1 + k₁·r² + k₂·r⁴</code> 描述（在 r² 空间做多项式，<strong>避免开方</strong>——这是 FPGA 实现的关键小技巧）。</p>
+<p><strong>FPGA 映射（两条路，选第二条）：</strong></p>
+<table>
+<tr><th>路线</th><th>做法</th><th>代价</th><th>结论</th></tr>
+<tr><td>反向映射 LUT</td><td>离线算好每个输出像素的源坐标，存 DDR3：4096² × 4 B = 64 MB / 路</td><td>外存 + 4 B/px 读带宽（又见 64 MB 和 +1.7 GB/s）</td><td>不划算，除非异构性极复杂</td></tr>
+<tr><td class="hl">参数化在线计算</td><td>坐标沿行/列<strong>增量更新</strong>（r² 每像素 2 次加法），多项式 2 次乘加，再乘到偏移量上</td><td class="hl">约 10~15 个 DSP 操作/像素，零外存；每路几组系数</td><td class="hl">首选，且与配准合并（§4.2）</td></tr>
+</table>
+<p><strong>重采样插值：</strong>双线性（4 点）是标配。注意——<strong>插值会把 1 像素目标的峰值摊低</strong>，所以"能不做插值就不做"：刚性阵列的错位大多是整像素平移，先用地址偏移解决（零插值），只对亚像素残差做双线性。</p>
+<div class="callout exam">
+<span class="tag">与弱目标的关系（这是硬指标）</span>
+多帧 TBD 的 √n 积累增益，前提是"目标在多帧里对齐到亚像素"。上一份材料里提过"配准差半个像素，积累增益就大打折扣"——几何矫正就是兑现这个前提的第一环：<strong>全链路几何误差预算 ≈ 0.1~0.2 像素</strong>。单路内部靠畸变矫正，路与路之间靠配准（§4.1），两级都要进这个预算。
+</div>
+
+<h3>3.5 收尾与统一：小工序，不省事</h3>
+<ul>
+<li><strong>坏列处理：</strong>整列失效的传感器用相邻列插值替代（列级，一张小表就够）；</li>
+<li><strong>行噪声校正：</strong>每行一个偏置量，在行消隐期更新——存储约等于零；</li>
+<li><strong>位宽与量纲统一：</strong>传感器输出 12/14 bit 的，左移/查表对齐到 16 bit 工作位宽，全链路定点化（后面所有模块共用同一套定点约定）；</li>
+<li><strong>亮度/伽马统一：</strong>若各路响应曲线不同，用一条共用查找表拉齐——这是拼接"光度对齐"（§4.4）的预铺。</li>
+</ul>
+</section>
+
+<section id="stitch">
+<h2><span class="num">4</span>拼接（合流）：把 16 路合成一张图</h2>
+
+<p class="lead">矫正让每一路"自身合格"，拼接让 16 路"彼此对齐、彼此一致"。四步：<strong>配准 → 合并重采样 → 光度对齐 → 羽化融合</strong>，外加一个贯穿始终的收尾话题：接缝与假目标。</p>
+
+<div class="flow">
+  <span class="step fpga">配准（求参数）</span><span class="arrow">→</span>
+  <span class="step fpga">合并重采样（搬像素）</span><span class="arrow">→</span>
+  <span class="step fpga">光度对齐（拉亮度）</span><span class="arrow">→</span>
+  <span class="step fpga">羽化融合（掺接缝）</span>
+</div>
+
+<h3>4.1 配准：求"谁相对谁怎么错位"</h3>
+<p><strong>原理一句话：</strong>把每一路变换到统一的全局坐标系——先选一路作参考，对每一对相邻路，在<strong>重叠带</strong>里求它们之间的几何关系（刚性阵列下近似为：平移 + 微旋转 + 微缩放，复杂时用单应矩阵）。</p>
+<p><strong>怎么求：</strong>离线标定。拍靶标（棋盘格/点阵）或直接用自然场景，对重叠区做特征匹配或相位相关，解出每组参数。<strong>刚性阵列不做在线动态配准</strong>——机械结构稳定时，一次标定长期有效；温度/振动引起的漂移靠周期性复标和开机自检管理（§6.5）。</p>
+<p><strong>参数规模：</strong>每路几十字节（4~8 个浮点/定点数）；检验指标：<strong>重叠区配准残差 &lt; 0.2 像素</strong>（对齐几何误差预算的"路间那一半"，见 §3.4）。</p>
+
+<h3>4.2 合并重采样：这一节是全篇最重要的设计原则——只插值一次</h3>
+<p>朴素做法是"先把每路做畸变矫正（插值①），再搬去配准（插值②）"。<strong>不行</strong>——每次双线性插值都相当于给图像做一次小卷积：点目标的峰值下降、能量摊到邻域。SNR≈3 的目标经不起两次摊薄。</p>
+<pre>两级分开做（不好）:
+  畸变矫正(插值①) ──► 中间图 ──► 配准重采样(插值②) ──► 输出
+  效果：目标峰值被摊低两次，等效 SNR 损失
+
+合并做（好）:
+  畸变模型 + 配准参数 ──► 离线合成一个「总变换」 ──► 在线只插值一次 ──► 输出
+  效果：目标只被摊薄一次，工程上还可把「整像素部分」做成零插值
+</pre>
+<div class="callout keybox">
+<span class="tag">设计原则</span>
+"畸变矫正"和"阵列配准"在数学上是同一类操作（坐标变换 + 重采样），所以：离线把两个变换合成成一个总映射（参数化模型或稀疏 LUT），在线只保留<strong>一级重采样硬件</strong>。这一条同时省资源、保 SNR、省延迟——是"算法正确 ≠ 工程可行"之后，"工程可行 ≠ 工程最优"的例子。它和上一份材料里"中值滤波别把 1 像素目标滤没"是同一类取舍：<strong>对弱目标系统，任何"平滑"都要数次数。</strong>
+</div>
+
+<h3>4.3 光度对齐：先拉亮度，再谈融合</h3>
+<p><strong>原理一句话：</strong>融合的"权重"只决定"掺多少"，不解决"两边本来就不一样亮"。所以融合之前，必须把每一路的<strong>全局增益/偏置</strong>对齐到参考路：<code>X' = (X − o) · g</code>，每路一对 (g, o)，由标定（拍同一均匀场景，比对各路均值/方差）求出。</p>
+<p>于是全链路的辐射校正形成两级分工：<strong>NUC 管"像素与像素之间"（路内），光度对齐管"路与路之间"（路间）</strong>。两级都做完，同一目标飞过任何一路、任何位置，亮度口径都一致——跨路时空积累（TBD）才有意义。</p>
+
+<h3>4.4 羽化融合：重叠区怎么"掺"</h3>
+<p><strong>原理一句话：</strong>重叠带里，离谁近就多信谁——用一条渐变权重 <code>w(x)</code>（线性或余弦过渡）做加权：<code>out = w·A + (1−w)·B</code>。左路占比从 100% 平滑降到 0%，右路相反。</p>
+<p><strong>FPGA 映射：</strong>重叠区两路数据要"同拍到达"——用弹性 FIFO（深度=行内相位差+抖动裕量，几 KB/路）对齐；权重可以直接由列计数器算（线性函数，零存储），一行只需 2 次乘法 + 1 次加法/像素。</p>
+<div class="callout pitfall">
+<span class="tag">为什么不用更"高级"的多带（Laplacian）融合</span>
+多带融合要做金字塔分解（好几层行缓存 + 滤波），资源贵几倍，且对点目标的峰值有影响。对弱目标系统，<strong>"保峰值"比"视觉无缝"重要</strong>：固定接缝 + 羽化 + 光度对齐，已经能把接缝压到 CFAR 看不见的程度。高级融合留给离线对标，不进实时链路。
+</div>
+
+<h3>4.5 收尾话题：接缝与假目标</h3>
+<ul>
+<li><strong>接缝台阶是怎么消失的：</strong>残留的亮度差从"硬台阶"（一条直线，CFAR 敏感）变成"宽缓过渡"（横跨整个重叠带，尺度远大于 CFAR 的局部窗口）——局部统计看不见它；</li>
+<li><strong>目标正好跨在接缝上：</strong>两路各拍一半，羽化后能量近似守恒（0.5+0.5≈1）；PSF 略展宽、定位精度略降，属于可管理误差——重叠带宽 128 px 是目标尺寸（1~3 px）的几十倍，"跨缝"本来就是低频事件；</li>
+<li><strong>最关键的一条：</strong>融合之后，跨传感器的目标是<strong>同一张图里的一个连通域</strong>——如果先检测后拼接，同一目标会被两路各检一次，"一个目标变两个"，跟踪器直接懵。这就是"拼接必须发生在数据漏斗之前"的最硬理由。</li>
+</ul>
+</section>
+
+<section id="flow">
+<h2><span class="num">5</span>数据流与接口：图在 FPGA 里怎么走</h2>
+
+<p class="lead">前面的工序要连成一条真正能跑的流水线，还要回答三个工程问题：<strong>图要不要落地（缓存）？参数放哪（存储）？拼好的图往哪送（出口）？</strong></p>
+
+<h3>5.1 FPGA 内部架构：尽量不落地</h3>
+<pre> 16 路输入 ─► 每路矫正流水（并行）─► 合流引擎 ┬─► 片内直通 ─► 背景抑制/粗检（同一颗 FPGA 内）
+ （分时/多口）      （行缓存型，流水化）  （行缓存+FIFO） │
+                                                       └─► DDR3 帧缓存 ─► 出口（HDMI / 以太网 / PCIe）
+</pre>
+<p>关键认知：<strong>共光路焦平面构型下，路间几何关系接近"行对齐"</strong>——大图的每一行 = 若干路的行片段拼接而成。这样拼接可以用"行缓存 + 弹性 FIFO"流水化，<strong>不需要整帧缓存</strong>，拼好即流走、直接接下游检测。DDR3 只在三种场合出场：</p>
+<table>
+<tr><th>DDR3 的角色</th><th>什么时候用</th><th>账</th></tr>
+<tr><td>参数表（如逐像素 NUC）</td><td>只有"练手/小图"模式启用全精度表</td><td>演示图 1024² × 4 B = 4 MB / 路，轻松；全尺寸 64 MB/路 × 16 不现实（§3.2）</td></tr>
+<tr><td>测试图库</td><td>用 DDR3 预存测试图，模拟多路传感器输入（§6.4）</td><td>板载 DDR3 能装几百 MB 级测试图，够演示</td></tr>
+<tr><td>帧缓存 / 离线回放</td><td>显示通路、S5 全分辨率离线回放</td><td>512 MiB 全尺寸帧能否整存，取决于板载容量（以原理图为准）</td></tr>
+</table>
+
+<h3>5.2 出口：拼好的图往哪送</h3>
+<table>
+<tr><th>出口</th><th>带宽量级</th><th>在本项目里的角色</th></tr>
+<tr><td class="hl">片内直通（同一 FPGA）</td><td class="hl">不限（片上）</td><td class="hl">最优路径：拼接输出直接接背景抑制/粗检，大图不落地——全系统的正解</td></tr>
+<tr><td>HDMI 输出</td><td>~0.3 GB/s 级（1080p60/4K30 量级）</td><td>演示监看：把矫正/拼接效果实时显示出来，最直观的"证据"</td></tr>
+<tr><td>千兆以太网 → PC</td><td>~110 MB/s 有效</td><td>演示数据回传：缩略图、前后对比图、ROI 列表、指标统计</td></tr>
+<tr><td>PCIe → 主机/GPU</td><td>Gen2 x4 级 ≈ 1.5~2 GB/s 有效（以板卡实现为准）</td><td>演示足够的"送 GPU"通路；全系统里 ROI 流（~2 GB/s）需要更高代次/更宽链路</td></tr>
+</table>
+
+<h3>5.3 一个容易被忽略的工程点：16 路必须"同拍"</h3>
+<p>拼接和时空积累都默认各路是<strong>同一瞬间</strong>的曝光：FPGA 产生全局触发信号（同步曝光/读出），帧号与硬件时戳随数据流一起携带。哪一路慢了半帧，融合出来的"大图"就是时间里拼贴的——对静止场景看不出来，对运动目标全是鬼影。<strong>同步是"看不见但最贵"的接口需求</strong>，方案阶段就要写进接口定义。</p>
+<div class="callout note">
+<span class="tag">提前说一句</span>
+达芬奇Pro 的传感器接口数量（通常 1 路摄像头接口，可能另有 HDMI 输入）不足以同时接真·16 路——所以演示要靠"模拟流"，具体三种玩法见 §6.4。这个"接口缺口"正是"原理样机"与"全尺寸样机"分界线的具象化。
+</div>
+</section>
+
+<section id="board">
+<h2><span class="num">6</span>在达芬奇Pro上怎么做：S0–S5 演示梯子</h2>
+
+<p class="lead">先说定位，再谈做法：<strong>这块板子承载不了"全尺寸实时"（差约 50 倍），但能把"方法链"完整跑通</strong>——矫正、拼接、只插值一次、参数标定、与后端接口，一个不少。这正是立项前最值得先回答的问题："这条路走得通吗？"</p>
+
+<h3>6.1 先认门：板卡盘点</h3>
+<p>达芬奇Pro 有 <strong>XC7A35T / XC7A100T / XC7A200T</strong> 三个版本，资源差三档，能做的演示规模也不同（数字为量级，以 Xilinx 数据手册为准）：</p>
+<table>
+<tr><th>版本</th><th>逻辑资源</th><th>片上 RAM</th><th>DSP</th><th>能舒服支撑的演示规模</th></tr>
+<tr><td>XC7A35T</td><td>约 3.3 万逻辑单元</td><td>1,800 Kb</td><td>90</td><td>单路矫正链全速；2 路小图；4 路需要时分复用或简化</td></tr>
+<tr><td class="hl">XC7A100T</td><td class="hl">约 10 万</td><td class="hl">4,860 Kb</td><td class="hl">240</td><td class="hl">4 路小图并行舒适（推荐配置）；或 2 路 1080p</td></tr>
+<tr><td>XC7A200T</td><td>约 21.5 万</td><td>13,140 Kb</td><td>740</td><td>4 路 1080p 级；或 8 路小图，资源富余</td></tr>
+</table>
+<div class="callout keybox">
+<span class="tag">你的板子：已确认</span>
+<strong>XC7A200T-2FBG484I</strong>——三档里的最高配（约 21.5 万逻辑单元 / 13,140 Kb 片上 RAM / 740 DSP，工业级温度范围）。含义：① 逻辑资源不再是瓶颈，<strong>4 路并行毫无压力，8 路小图也排得下</strong>；② 演示可以直接以"进阶档（4 路 1080p 级）"为目标，1024² 稳妥档作为保底；③ 唯一要补的课是 DDR3 与视频接口的实测参数（与 FPGA 版本无关，见盘点清单②③）。
+</div>
+
+<p>板载资源（以官方资料与实物为准）：核心板 + 底板结构；板载 DDR3（MIG 控制器）；千兆以太网；HDMI 输出（部分配置含 HDMI 输入）；摄像头接口；SD 卡；USB 串口；官方有 PCIe 开发资料；光口可经扩展开槽。</p>
+<div class="callout note">
+<span class="tag">开工前 30 分钟：填一张"资源卡"</span>
+① 芯片型号：<strong>已确认 XC7A200T-2FBG484I</strong>（最高配置）；② 看 DDR3 颗粒丝印与数量（容量×位宽——决定 §6.2 与 S5 能不能整帧回放）；③ 数一数板上的视频接口：HDMI 有没有"输入"丝印；④ 摄像头模块的型号；⑤ 手头配件（屏、线、下载器）；⑥ 去正点原子资料中心下载：<strong>原理图 + 官方例程</strong>。后面所有账都用这张卡来算——这是工程师的第一个习惯。
+</div>
+
+<h3>6.2 先把差距账算清楚（汇报时的"诚实牌"）</h3>
+<table>
+<tr><th>维度</th><th>全尺寸系统（基线）</th><th>板子上的演示（稳妥档 4 路 1024²@30；你的 200T 可上探至 4 路 1080p）</th><th>差距</th></tr>
+<tr><td>输入带宽（16 路原始流）</td><td>13.4 GB/s</td><td>约 0.25 GB/s</td><td>约 53×</td></tr>
+<tr><td>拼接输出带宽</td><td>13.4 GB/s（还要加融合开销）</td><td>约 0.25 GB/s（2048²@30）</td><td>约 53×</td></tr>
+<tr><td>逐像素算术量（按 ~12 次乘加/像素估）</td><td>约 80~100 G 乘加/s</td><td>约 1.5 G 乘加/s</td><td>约 53×</td></tr>
+<tr><td>DSP 需求（量级估算）</td><td>数百~上千枚 DSP 等效（取决于流水线复用度）</td><td>70~110 枚（4 路并行）</td><td>至少一个器件档位以上</td></tr>
+<tr><td>参数/帧存储</td><td>多 GB、>10 GB/s 级</td><td>数百 MB DDR3 足够</td><td>器件档位问题</td></tr>
+</table>
+<div class="callout keybox">
+<span class="tag">一句话</span>
+<strong>达芬奇Pro ≈ 全系统的 1/50 规模。它验证的是"方法链 + 标定流程 + 时序架构"；验证不了"全分辨率实时速率"。把这条边界说清楚，本身就是匹配度的一部分——</strong>工程上最危险的不是做不大，而是假装能做大。
+</div>
+
+<h3>6.3 演示梯子：S0 → S5（每级都有可展示的"证据"）</h3>
+<div class="steps">
+  <div class="step"><b>S0 · 板卡摸底（约 1 周）</b>：按官方例程顺序跑通：LED/按键 → HDMI 输出显示 → DDR3 读写（MIG）→ 摄像头采集 → 以太网/UART 传图。验收标准：<strong>一张图能"从 PC 进板子、经 DDR3、上屏显示"</strong>。这一步不写自己的算法，只把"任督二脉"打通。</div>
+  <div class="step"><b>S1 · 单路矫正链（约 1~2 周）</b>：把 坏点 → NUC → 渐晕 → 伽马 串成一条流水。输入用 PC 生成的"带缺陷测试图"（人为注入坏点、列 FPN、渐晕）；输出经 HDMI 上屏 + 网口回传 PC，用指标验收：<strong>校正前后 FPN 标准差、坏点命中率</strong>。小图可以先用逐像素全精度参数表练手（放得下）。坑：定点位宽先定死（Q 格式，§3.2），否则增益不是爆表就是发暗。</div>
+  <div class="step"><b>S2 · 几何矫正（约 1~2 周）</b>：用摄像头拍棋盘格（或 PC 生成畸变网格图）；PC 上算畸变系数与反向映射；FPGA 实时矫正上屏。验收：<strong>靶标直线度、角点定位误差（往亚像素走）</strong>。这一步开始产出"标定流程"的可复用脚本。</div>
+  <div class="step"><b>S3 · 两路拼接（约 2 周）</b>：把一幅大图切成左右两半（带重叠带），人为给两半加不同增益/偏置/错位（模拟两路传感器），分别过两条矫正流水 → 合并重采样（<strong>只插值一次</strong>）→ 光度对齐 → 羽化融合。验收：<strong>接缝残差图上看不到竖线；跨缝注入的合成目标能量守恒（峰值前后差 &lt;10% 量级）</strong>。坑：两路"同拍到达"的行 FIFO 深度不够会撕裂——弹性缓冲按最坏相位差设计。</div>
+  <div class="step"><b>S4 · 四路 2×2 拼接 + 接下游（约 2~3 周）</b>：4 路模拟流 → 4 条矫正流水 → 2×2 拼接 → 直接接上一份文档的 <strong>Top-hat + CFAR 粗检（简化版）</strong> → ROI 列表经网口发 PC（PC 扮演 GPU）。验收：<strong>注入的 SNR≈3 合成目标被粗检命中；ROI 数据结构与上一份文档一致</strong>。这一步打通"矫正 → 拼接 → 缩减 →（GPU）"的完整叙事，是给老师演示的"高光时刻"。<strong>200T 资源富余：单路可提到 1080p 级，或扩成 8 路（2×4）让接缝更多、更接近真实阵列形态。</strong></div>
+  <div class="step"><b>S5 · 全分辨率离线回放（约 1 周，加分项）</b>：DDR3 存一整幅 16384×16384×2 B = <strong>512 MiB</strong> 测试图（容量不够就用 8192² 或分块），以 DDR3 极限速率顺序回放，<strong>全分辨率</strong>跑"矫正 → 拼接 → 粗检"流水，输出 ROI。预期等效 2~5 fps（以实测 DDR3 带宽为准）。验收：全分辨率下流水无溢出、结果与 PC 黄金模型一致。意义：<strong>"空间分辨率 1:1、时间分辨率 1/5~1/10"</strong>——直接回应"亿级像素真的能在 FPGA 里流动"这个疑问。</div>
+</div>
+<p class="small">参考节奏合计约 8~10 周（可压缩、可裁剪）；具体以老师给的时间节点重排。</p>
+
+<h3>6.4 只有一块板、一个摄像头，怎么"变出"16 路？</h3>
+<table>
+<tr><th>玩法</th><th>做法</th><th>适合验证什么</th><th>短板</th></tr>
+<tr><td class="hl">A · 图像切割模拟<br><span class="tagchip">推荐起步</span></td><td>PC 把一张大图按阵列切开（含重叠带），注入不同缺陷后存进 DDR3/SD，由 FPGA 逐路读出，当作"传感器流"</td><td class="hl">算法正确性、参数流程、指标评估；可控可复现（同图不同参数），最适合回归测试</td><td>不是真实传感器噪声模型（可用注入仿真补）</td></tr>
+<tr><td>B · 时间复用</td><td>用同一摄像头接口，按帧轮询"扮演"不同路（第 n 帧当第 n 路），在 DDR3 里攒齐一组再拼接</td><td>拼接几何正确性；单路矫正的真实性</td><td>不是同时刻曝光，运动场景不适用</td></tr>
+<tr><td>C · 真实双路（进阶）</td><td>摄像头模块 + HDMI 输入（若板支持）凑成两路真流</td><td>端到端真实性更高</td><td>仍不足 16 路；需要额外硬件</td></tr>
+</table>
+<div class="callout note">
+<span class="tag">汇报口径</span>
+对老师强调：<strong>模拟流验证的是"方法链"；接口规模属于下一阶段（全尺寸样机）的问题——而且已经用账算清（§6.2）。</strong>先用最小硬件把方法钉死，是这类项目最省钱的正序。
+</div>
+
+<h3>6.5 标定流程：PC 离线算参数，FPGA 在线用参数</h3>
+<div class="steps">
+  <div class="step"><b>暗场采集</b>（盖镜头/暗箱）→ 坏点表 + 暗场偏置。</div>
+  <div class="step"><b>亮场/均匀场</b>（积分球，或均匀天空/平板）→ 两点 NUC 参数 + 渐晕网格 + 路间光度 (g, o)。</div>
+  <div class="step"><b>靶标/自然场景</b> → 每路畸变系数 + 路间配准参数。</div>
+  <div class="step"><b>参数合成与定点化</b>：畸变 × 配准 → 合成"总映射"；全部转成 FPGA 定点格式，打包二进制。</div>
+  <div class="step"><b>上电加载</b>：SD/Flash → 片上 BRAM / DDR3；带"参数版本管理"（标定日期、温度、操作者）。</div>
+  <div class="step"><b>复标与自检</b>：定期复标；开机对参考场景复算配准残差，超阈值就告警。</div>
+</div>
+<p>注意这条流程本身就是"<strong>离线（PC/GPU）算参数、在线（FPGA）用参数</strong>"的分工示范——与两篇异构论文"按角色切分"的思想同源（§8）。</p>
+</section>
+
+<section id="match">
+<h2><span class="num">7</span>匹配度与边界：能承诺什么，不能承诺什么</h2>
+
+<p class="lead">这一节直接回答"进一步确认匹配程度"：把任务拆成能力项，对照现有准备，再把差距逐条变成"补齐路径 + 向老师确认的问题"。</p>
+
+<h3>7.1 任务要素 → 能力对照</h3>
+<table>
+<tr><th>任务要素</th><th>需要的能力</th><th>本文档给出的对应准备</th></tr>
+<tr><td>复合阵列成像链路设计</td><td>系统级算账（带宽/存储/算力）</td><td class="hl">三笔帐全量化：参数帐、重叠帐、接缝帐（§1.3）；带宽/算术量对比（§6.2）</td></tr>
+<tr><td>FPGA 端矫正</td><td>算法→定点流水的映射能力</td><td class="hl">五道工序的 FPGA 映射与资源量级（§3），含参数降档阶梯（§3.2）</td></tr>
+<tr><td>FPGA 端拼接</td><td>几何/辐射/融合的工程取舍</td><td class="hl">"只插值一次"原则（§4.2）、光度两级分工（§4.3）、固定接缝+羽化（§4.4）</td></tr>
+<tr><td>样机验证</td><td>分阶段演示与指标设计</td><td class="hl">S0–S5 梯子 + 每级验收标准 + 模拟流三玩法（§6.3–6.4）</td></tr>
+<tr><td>与后端（检测/跟踪/GPU）衔接</td><td>异构切分与接口定义</td><td class="hl">片内直通优先、四类出口对比（§5.2）、与 A-GHOST/SplitCNN 的呼应（§8）</td></tr>
+</table>
+
+<h3>7.2 能承诺 / 暂不能承诺</h3>
+<div class="grid2">
+  <div class="box"><b>✅ 现在能承诺</b>原理样机（方法链完整可演示）；全部关键参数的量化账；标定流程与脚本；与后端的接口与数据结构；全尺寸方案的放大论证（升级路径 + 成本量级）。</div>
+  <div class="box"><b>⛔ 现在不能承诺</b>全分辨率实时速率（硬件规模差约 50×）；真实 16 路传感器实测（缺传感器与接口）；真实数据驱动的性能指标（缺实测数据，先用仿真注入）。</div>
+</div>
+
+<h3>7.3 差距 → 补齐路径</h3>
+<table>
+<tr><th>差距</th><th>原因</th><th>补齐路径</th></tr>
+<tr><td>带宽规模 ~53×</td><td>板卡 IO 与 DDR3 上限</td><td>全尺寸平台选更大器件（Kintex/UltraScale 级）+ 高速接口（多路 LVDS/CoaXPress）；方案里给出升级路径与量级</td></tr>
+<tr><td>传感器路数（16 路 vs 1~2 路接口）</td><td>板载接口数量</td><td>先用模拟流验证方法链（§6.4）；与老师确认全尺寸样机的接口规划</td></tr>
+<tr><td>无实测数据</td><td>样机尚未到手</td><td>公开数据集 + 注入式仿真（与上一份文档"注入式仿真"一致）；向老师确认能否拿到样机数据</td></tr>
+<tr><td>时间不确定</td><td>老师未给节点（待确认）</td><td>按 S0–S5 排 8~10 周；可裁剪（S5 可后置，S3 是最小可演示闭环）</td></tr>
+</table>
+
+<h3>7.4 带回给老师的确认清单</h3>
+<div class="callout exam">
+<span class="tag">八个问题</span>
+① <strong>构型</strong>：共光路焦平面拼接，还是多镜头阵列？（决定视差与标定复杂度）<br>
+② <strong>阵列规格</strong>：几路？每路分辨率/位宽/帧率？黑白还是彩色？<br>
+③ <strong>重叠</strong>：设计重叠多少像素（32/64/128 列）？<br>
+④ <strong>接口</strong>：每路传感器输出什么接口（LVDS / MIPI / HDMI / CoaXPress）？<br>
+⑤ <strong>板子角色</strong>：达芬奇Pro 是"算法验证样机"吗？全尺寸平台由谁提供、什么时间？<br>
+⑥ <strong>数据</strong>：有没有传感器样机或实测数据可以先喂给算法？<br>
+⑦ <strong>后端平台</strong>：GPU 服务器配置与接口（PCIe / 万兆网）？<br>
+⑧ <strong>交付物与时间</strong>：这次要交什么（方案 / 演示 / 报告）、什么时候？
+</div>
+
+<div class="callout keybox">
+<span class="tag">结论</span>
+<strong>方向匹配、方法链完整、现有硬件够做"原理验证"；全尺寸需要方案级放大论证。</strong>这次汇报的目标不是"证明我什么都能做"，而是"<strong>把边界说清楚、把问题清单带回去</strong>"——这正是工程协作里最有价值的姿态。
+</div>
+</section>
+
+<section id="papers">
+<h2><span class="num">8</span>与两篇异构论文的呼应：同一个方法论</h2>
+
+<p class="lead">《A-GHOST × Split CNN 精读》里抽象出的六步链路（切分 / 缩减 / 整形 / 零拷贝 / 重叠 / 评估），在复合阵列的相机端<strong>逐条都有对应</strong>——这座"相机里的 FPGA"就是又一个异构切分实例。</p>
+
+<table>
+<tr><th>论文里的做法</th><th>复合阵列 FPGA 前端里的对应</th></tr>
+<tr><td>A-GHOST：前端从"判决者"改为"<strong>聚合与流式源</strong>"</td><td class="hl">相机端 FPGA 把 16 路流聚合为 1 张统一大图，再与粗检一起充当后端（GPU）的数据源——"聚合"名副其实</td></tr>
+<tr><td>A-GHOST：只传 120 B 的紧凑事件表示</td><td class="hl">出口是 ROI 流（1 万 × 64×64 ≈ 80 MB/帧、约 2 GB/s），原始 13.4 GB/s 根本不许出门（上一份文档的紧凑表示）</td></tr>
+<tr><td>A-GHOST：span packer 把变长乱序到达的数据整形为连续窗口</td><td class="hl">拼接把"16 条各自错位的流"整形为"一张行对齐的图"——这是最彻底的一次整形</td></tr>
+<tr><td>Split CNN：前 k 层放在靠近数据源的 DPU，先压小张量</td><td class="hl">矫正 / 拼接 / 粗检留在相机端（数据量最大的前段贴着数据源）</td></tr>
+<tr><td>Split CNN：跨设备 INT8 + scale 的 requantize 交接</td><td>跨芯片交接 = ROI 小块 + 元数据（坐标、时戳、局部统计量、置信度）</td></tr>
+<tr><td>Split CNN：切点取决于"模型结构 × 设备特性 × 链路带宽"</td><td>工序切点取决于"<strong>带宽 × 器件规模 × 延迟预算</strong>"——同一个方法论：切点不拍脑袋，算出来</td></tr>
+</table>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+两篇论文回答"前端该不该判决、模型从哪切开"；复合阵列前端回答"<strong>16 路传感器该在哪里汇合、汇合前各做哪些校正</strong>"——本质是同一件事：<strong>把便宜、规则、靠近数据的部分留在前端，把贵、通用、需要大内存的部分交给 GPU。</strong>
+</div>
+</section>
+
+<section id="survey">
+<h2><span class="num">9</span>主流做法调研（2024–2026）：别人最近是怎么做的</h2>
+
+<p class="lead">前面几节是从第一性原理推出来的"应该怎么做"；这一节只看<strong>最近两年</strong>——2024 年以来公开的工作（以 2025–2026 为主），看同行<strong>现在</strong>在怎么做：亿像素/阵列相机的近期动向、FPGA 端矫正与拼接的最新实现、异构流水线与检测算法的新进展。所有出处均按 DOI 核验过（核验说明见本节末尾）。</p>
+
+<h3>9.1 亿像素 / 阵列相机：2024–2026 的动向</h3>
+<table>
+<tr><th>工作（出处）</th><th>做了什么</th><th>对我们的启示</th></tr>
+<tr>
+<td><strong>阵列相机 + 分布式神经处理</strong><br><span class="small">Real-time detection and tracking by an array camera with distributed neural processing · SPIE Real-Time Image Processing and Deep Learning 2025 · DOI 10.1117/12.3054238</span></td>
+<td>把神经网络分散到阵列相机的多路前端，实时完成检测与跟踪——"分布式前端处理 + 实时跟踪"的近期代表</td>
+<td class="hl">与我们的"FPGA 前端缩减 + 后端精算"同向：算力必须往数据源推</td>
+</tr>
+<tr>
+<td><strong>多焦阵列近实时拼接</strong><br><span class="small">Near-Real Time Stitching for a Multifocal Camera Array · Optica Imaging Congress（COSI）2025 · DOI 10.1364/cosi.2025.cw4b.4</span></td>
+<td>多焦（多尺度）阵列相机的近实时拼接——把"大视场 + 高分辨"拆给不同焦距的相机，再拼起来</td>
+<td class="hl">多尺度是亿像素阵列的主流设计语言；"近实时"说明实时化仍是开放问题——我们的实时目标必须带账（§6.2）</td>
+</tr>
+<tr>
+<td><strong>亿像素拼接的 NVMe-GPU 异构框架</strong><br><span class="small">NVMe-GPU heterogeneous parallel framework for gigapixel image stitching · IPDL 2026 · DOI 10.1117/12.3115630</span></td>
+<td>亿像素级拼接用"存储 IO（NVMe）+ GPU"异构并行来啃——瓶颈被明确当成 IO 问题处理</td>
+<td class="hl">"亿像素拼接 = 存储/带宽问题 + 异构并行"是当前工程共识；我们从 FPGA 源头解决带宽，路径更彻底</td>
+</tr>
+</table>
+
+<h3>9.2 FPGA 端矫正：2024–2026 的工程侧与算法侧</h3>
+<table>
+<tr><th>工作（出处）</th><th>做了什么</th><th>对我们的启示</th></tr>
+<tr>
+<td><strong>FPGA-ARM 红外相机实时采集系统</strong><br><span class="small">Design of Real-Time Infrared Camera Image Acquisition System Based on FPGA-ARM Architecture · EIECS 2025 · DOI 10.1109/eiecs67708.2025.11283588</span></td>
+<td>FPGA 负责实时采集与预处理、ARM 负责控制的典型嵌入式架构（红外相机）</td>
+<td class="hl">"FPGA 贴传感器做实时预处理"仍是近两年系统级工作的主流形态，与 §3 一致</td>
+</tr>
+<tr>
+<td><strong>多相机立体视觉的镜头畸变测量与校正</strong><br><span class="small">Lens Distortion Measurement and Correction for Stereovision Multi-Camera System · ECSA-11（MDPI 会议）2024 · DOI 10.3390/ecsa-11-20457</span></td>
+<td>面向多相机系统的畸变测量与校正流程（标定侧）</td>
+<td>多相机畸变标定是持续活跃的方向；我们的"每路内参 + 离线标定"是标准解（§3.4、§6.5）</td>
+</tr>
+<tr>
+<td><strong>严重桶形畸变的解析逆校正</strong><br><span class="small">Inverse Analytical Formula for the Correction of Severe Barrel Lens Distortion · Sensors 2026 · DOI 10.3390/s26061896</span></td>
+<td>为严重桶形畸变推导解析逆公式——畸变建模的算法侧新进展</td>
+<td>算法侧在"更准的畸变模型"上继续推进；FPGA 侧关心"模型好不好算"——解析式正适合参数化在线计算（§3.4 路线二）</td>
+</tr>
+</table>
+<p class="small">观察：近两年"矫正"的公开工作呈"两头热"——算法侧在畸变建模上继续出论文，工程侧（FPGA）则多为具体系统的采集/预处理链路集成。这印证了 §9.5 的判断：<strong>矫正本身已是成熟环节，研究增量更多在系统集成与异构流水线</strong>。</p>
+
+<h3>9.3 FPGA 端实时拼接：2024–2026 的实现与算法</h3>
+<table>
+<tr><th>工作（出处）</th><th>做了什么</th><th>对我们的启示</th></tr>
+<tr>
+<td><strong>FPGA 实时拼接与融合电路</strong><br><span class="small">A Real-Time Image Stitching and Fusion Algorithm Circuit Design Based on FPGA · Electronics 2024 · DOI 10.3390/electronics13020271</span></td>
+<td>把拼接 + 融合做成 FPGA 电路（流水线实现）——与 §4 的架构同型</td>
+<td class="hl">"LUT 重映射 + 融合"的 FPGA 实现路线近两年没有变——我们的取舍（羽化 + 固定接缝）与主流一致</td>
+</tr>
+<tr>
+<td><strong>光照/动态目标自适应的多相机实时拼接</strong><br><span class="small">Real-Time Multi-Camera Video Stitching with Adaptive Sensing of Illumination and Dynamic Objects · ACCTCS 2024 · DOI 10.1109/acctcs61748.2024.00064</span></td>
+<td>拼接时自适应处理光照变化与动态目标——正是"光度一致性"与"鬼影"问题</td>
+<td class="hl">"路间光度差"是公认难点；我们的光度对齐（§4.3）就是这类问题的工程解</td>
+</tr>
+<tr>
+<td><strong>车载侧视实时拼接</strong><br><span class="small">Real-Time Stitching Algorithm of Vehicle Side View Image Based on Multi-Region Fast Phase Correlation · IEEE Access 2025 · DOI 10.1109/access.2024.3525181</span></td>
+<td>用多区域快速相位相关做配准，服务于车载侧视拼接</td>
+<td>相位相关是"标定后配准"的常用近作手段；刚性阵列可以离线做，在线零开销（§4.1）</td>
+</tr>
+<tr>
+<td><strong>无人机多路视频拼接框架</strong><br><span class="small">Real-Time UAV Multi-Video Image Stitching Framework for Emergency · CAIBDA 2025 · DOI 10.1109/caibda65784.2025.11182828</span></td>
+<td>应急场景的多路无人机视频实时拼接框架</td>
+<td>多路实时拼接的应用面在扩大；但规模仍是"少数几路"，亿像素级仍是空白区</td>
+</tr>
+<tr>
+<td><strong>语义感知接缝优化</strong><br><span class="small">Stabilized semantically aware seam optimization for video stitching · Real-Time Image Processing and Deep Learning 2026 · DOI 10.1117/12.3094396</span></td>
+<td>用语义信息决定"接缝该放哪"——高级接缝策略的近作</td>
+<td>接缝优化适合离线/准实时；实时弱目标场景我们选"固定接缝 + 羽化"（§4.4），路线不同但目标一致</td>
+</tr>
+</table>
+
+<h3>9.4 异构流水线与检测链：2024–2026</h3>
+<table>
+<tr><th>工作（出处）</th><th>做了什么</th><th>对我们的启示</th></tr>
+<tr>
+<td><strong>FPGA-GPU 异构实时压缩（sCMOS）</strong><br><span class="small">High-Throughput sCMOS Image Real-Time Compression System with FPGA-GPU Heterogeneous Co-processing · ISEAE 2026 · DOI 10.1109/iseae69422.2026.11544303</span></td>
+<td>FPGA 做前端实时压缩、GPU 做后端——"前端缩减 + 后端精算"的直接近作</td>
+<td class="hl">与 A-GHOST / Split CNN 的切分思想一致（§8）；"压缩/缩减放在 FPGA"是 2026 年的活跃做法</td>
+</tr>
+<tr>
+<td><strong>FPGA-GPU 异构实时处理架构（声呐）</strong><br><span class="small">An FPGA-GPU Heterogeneous Real-Time Processing Architecture for Broadband Diver Detection Sonar · ICPICS 2026 · DOI 10.1109/icpics70703.2026.11762149</span></td>
+<td>把"FPGA 前端 + GPU 后端"做成完整实时处理架构——跨模态印证</td>
+<td>异构切分不是图像独有；"近源处理 + 集中精算"是通用范式</td>
+</tr>
+<tr>
+<td><strong>CPU-GPU-FPGA 三元异构实时处理</strong><br><span class="small">Real-time data processing ... via CPU-GPU-FPGA heterogeneous computation · Biomedical Optics Express 2024 · DOI 10.1364/boe.534941</span></td>
+<td>三种芯片各管一段的实时流水（单分子定位显微）</td>
+<td>"按角色切分"可以细到三块芯片；我们的方案是它在相机端的版本（§8 六步链路的又一次落地）</td>
+</tr>
+<tr>
+<td><strong>红外小目标检测：综述</strong><br><span class="small">Summary and Outlook of Research on Infrared Small Target Detection · Springer（专著章节）2024 · DOI 10.1007/978-981-99-9799-2_7</span></td>
+<td>系统梳理红外小目标检测的方法谱系与开放问题</td>
+<td>检测端的"贵算法"仍在快速迭代——更说明必须用 ROI 把它限制在少数候选上（上一份文档的漏斗）</td>
+</tr>
+<tr>
+<td><strong>Mamba 系检测（SMILE / Mamba-ISTD）</strong><br><span class="small">SMILE: Spatial–Spectral Mamba Interactive Learning for Infrared Small Target Detection · IEEE TGRS 2025 · DOI 10.1109/tgrs.2025.3569550<br>Mamba-Infrared Small Target Detection · Engineered Science 2026 · DOI 10.30919/es2229</span></td>
+<td>2025–2026 的检测新范式：用 Mamba / 状态空间模型做红外小目标，追求更强的上下文建模</td>
+<td>检测精度在涨、算力需求也在涨——"前端缩减"的价值只增不减；精检模型可以直接选这类近作</td>
+</tr>
+</table>
+
+<h3>9.5 对照小结：近作 vs 我们的方案</h3>
+<table>
+<tr><th>维度</th><th>2024–2026 近作的做法</th><th>本方案</th><th>判断</th></tr>
+<tr><td>阵列相机实时化</td><td>分布式神经处理上阵列（2025）；多焦阵列近实时拼接（2025）；亿像素拼接靠 NVMe-GPU（2026）</td><td>FPGA 前端矫正/拼接/粗检 + GPU 后端精算</td><td class="hl">同一方向，我们的分工更靠"数据源头"</td></tr>
+<tr><td>FPGA 拼接实现</td><td>LUT 重映射 + 融合电路（2024–2026 仍是主流）</td><td>合并重采样 + 羽化 + 光度对齐</td><td class="hl">一致；"只插值一次"是我们加的优化，需用数据论证</td></tr>
+<tr><td>矫正</td><td>算法侧：畸变建模继续出论文；工程侧：系统集成（FPGA-ARM 采集等）</td><td>五道工序 + 参数降档</td><td class="hl">矫正已是成熟环节——增量在系统与流水线，不在单点算法</td></tr>
+<tr><td>检测链</td><td>Mamba 等新模型持续推高精度与算力需求</td><td>ROI 精检，模型可替换</td><td class="hl">"前端缩减"是容纳更强模型的前提，不是权宜之计</td></tr>
+<tr><td>异构切分</td><td>FPGA-GPU / CPU-GPU-FPGA 多元异构是活跃范式</td><td>相机端异构切分（§8）</td><td class="hl">趋势一致；"亿像素 + 弱目标"是尚未被覆盖的空白</td></tr>
+</table>
+
+<div class="callout note">
+<span class="tag">引用说明</span>
+本节只收 <strong>2024 年以来</strong>公开发表的工作（17 项中 2025–2026 占 12 项）；会议论文与预印本已在出处中如实标注；全部 DOI 于 2026-12 经 Crossref 核验。更早的奠基性系统与算法不在本表范围（需要时可按经典文献另行补充）。
+</div>
+</section>
+
+<section id="glossary">
+<h2><span class="num">10</span>术语速查（完整版 · 含基础概念）</h2>
+
+<p class="lead">这一版按"从基础到实现"补全：<strong>最常被追问的 FPN、NUC、PSF 这类概念都从零写起</strong>，并附前几份文档术语的一句话回顾——这份文档可以单独读懂，任何一个词看不懂，回这张表找。</p>
+
+<h3>10.1 基础概念（成像与信号）</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>像素 / 位深</strong></td><td>像素是成像的最小单位；位深是每个像素用多少比特记录明暗（12/14/16 bit，本文全链路按 16 bit 推演）</td></tr>
+<tr><td><strong>灰度值</strong></td><td>像素的亮度读数（整数）。16 bit 下范围 0~65535；"目标只比背景亮一点点"指的就是灰度差很小</td></tr>
+<tr><td><strong>SNR（信噪比）</strong></td><td>目标信号强度 ÷ 噪声强度。SNR≈3 意味着"目标只比背景起伏高出一点点"——本系列全部设计取舍的出发点</td></tr>
+<tr><td><strong>PSF（点扩散函数）</strong></td><td>一个理想点目标经过光学系统 + 插值后"摊开"成的光斑形状。<strong>插值＝再摊一次 PSF</strong>：PSF 越宽，1 像素目标的峰值越低——所以"只插值一次"（§4.2）</td></tr>
+<tr><td><strong>亚像素</strong></td><td>比 1 个像素还精细的定位/配准精度（如 0.2 像素）；多帧积累（TBD）对几何精度的硬要求（§3.4）</td></tr>
+<tr><td><strong>带宽 / 数据率</strong></td><td>单位时间流过的数据量（GB/s）。全系统原始流 13.4 GB/s、演示板约 0.25 GB/s——所有架构决策的第一约束</td></tr>
+<tr><td><strong>全局触发（同步）</strong></td><td>FPGA 给所有传感器发同一时刻的曝光指令；16 路必须"同拍"，否则拼出来的图是"在时间里拼贴"的（§5.3）</td></tr>
+<tr><td><strong>标定</strong></td><td>用已知条件的拍摄（暗场/平场/靶标）把系统参数"测出来"的全过程；本方案参数全部来自标定，离线做、在线用（§6.5）</td></tr>
+</table>
+
+<h3>10.2 辐射校正（坏点 / FPN / NUC / 平场……）</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>坏点</strong></td><td>制造缺陷导致永远输出 0 或最大值的像素；像"永远亮/暗的假目标"，用黑名单 + 邻域中值替换（§3.1）</td></tr>
+<tr><td><strong>FPN（Fixed Pattern Noise，固定图案噪声）</strong></td><td>即使对着<strong>完全均匀</strong>的场景，每个像素的读数也略有差异；这个"位置固定、每帧长得一模一样"的差异图案就是 FPN。<br><strong>为什么致命：</strong>① 它像一层"假纹理"，SNR≈3 的真实目标会被它淹没；② 它是<strong>固定的</strong>——随机噪声可以靠多帧平均按 √n 压下去，<strong>FPN 平均不掉，只能"校正"掉</strong>。来源：像素与读出电路的灵敏度差异</td></tr>
+<tr><td><strong>NUC（Non-Uniformity Correction，非均匀性校正）</strong></td><td>把"每个像素灵敏度不一致"校正成一致的那套运算（对付 FPN 的手段）。最常用<strong>两点校正</strong>：<code>Y = (X − B) · G</code>，每个像素一对偏置 B 和增益 G。<br><strong>记忆锚点：</strong>NUC 管"像素与像素之间"（路内），光度对齐管"路与路之间"（路间）——两级辐射校正分工（§3.2、§4.3）</td></tr>
+<tr><td><strong>两点校正 / 多点校正</strong></td><td>NUC 的具体做法：两点＝拍暗场求 B + 拍均匀亮场求 G（直线拟合）；多点＝对多个亮度点分段拟合，更准但参数更多</td></tr>
+<tr><td><strong>暗场</strong></td><td>盖住镜头（零输入）拍到的图：读数即每个像素的"零点偏移"，是偏置 B 的来源</td></tr>
+<tr><td><strong>平场</strong></td><td>对着均匀光源拍到的图：反映"哪里亮哪里暗"（渐晕、低频非均匀性），是增益 G 与渐晕网格的来源</td></tr>
+<tr><td><strong>渐晕</strong></td><td>镜头照度从中心向边缘的衰减（cos⁴ 律为主）；用低频网格 + 双线性插值补回来（§3.3）</td></tr>
+<tr><td><strong>列 FPN / 坏列 / 行噪声</strong></td><td>CMOS 特有的三种"结构性缺陷"：整列增益偏差（列 FPN，最显著）、整列失效（坏列，邻列插值）、每行偏置（行噪声，行消隐期更新）——都用"少量参数 + 片上存储"就能修（§3.2、§3.5）</td></tr>
+<tr><td><strong>场景自适应 NUC（SBNUC）</strong></td><td>不依赖标定、直接根据场景内容在线更新 NUC 参数（红外领域常用）；主流工程做法＝出厂两点表打底 + 运行时自适应微调</td></tr>
+</table>
+
+<h3>10.3 阵列与几何（阵列形态 / 标定 / 重采样）</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>复合阵列</strong></td><td>用多片传感器拼出超大画幅的相机形态；总画幅 = 各路有效区之和（含重叠）</td></tr>
+<tr><td><strong>焦平面拼接</strong></td><td>共光路构型：传感器平铺在一个大镜头的焦平面上，无视差（天文相机的标准做法）</td></tr>
+<tr><td><strong>复眼（多镜头）阵列</strong></td><td>每路传感器配独立镜头；存在视差，需完整的内参 + 外参标定</td></tr>
+<tr><td><strong>视差</strong></td><td>不同入瞳位置导致的"看到的位置不一样"；随物距变化，是构型属性（§1.2）</td></tr>
+<tr><td><strong>重叠带 / 接缝</strong></td><td>相邻传感器共同覆盖的条带＝重叠带（配准与融合的工作区）；融合后两路数据的交接线＝接缝（固定接缝 + 羽化是实时系统主流做法）</td></tr>
+<tr><td><strong>内参 / 外参</strong></td><td>内参＝每路相机自身的参数（焦距、主点、畸变系数）；外参＝路与路之间的位姿关系（旋转、平移）——标定的两类产物</td></tr>
+<tr><td><strong>单应（Homography）</strong></td><td>描述两个平面之间投影关系的 3×3 矩阵；对齐同一场景的两路图像常用它（刚性阵列下可简化为平移 + 微旋转 + 微缩放）</td></tr>
+<tr><td><strong>配准（Registration）</strong></td><td>求各路之间几何变换的过程/结果；本方案离线标定一次、长期使用，不做在线动态配准（§4.1）</td></tr>
+<tr><td><strong>反向映射</strong></td><td>"输出像素 → 回查源坐标"的变换方式；配合插值完成几何矫正/重采样（正向映射会产生空洞，工程上一律用反向）</td></tr>
+<tr><td><strong>重采样 / 双线性 / 双三次插值</strong></td><td>重采样＝按变换重新取像素值；双线性＝4 点加权（FPGA 标配）；双三次＝16 点（更平滑但贵约 4 倍）。每次插值都摊薄点目标峰值——"只插值一次"（§4.2）</td></tr>
+<tr><td><strong>合并重采样</strong></td><td>把畸变模型与配准参数离线合成"总映射"，在线只做一级重采样——本方案的核心设计原则</td></tr>
+<tr><td><strong>LUT（查找表，图像）</strong></td><td>预先算好、运行时直接查的表（坏点表、反向映射坐标表、伽马表……）；用存储换计算的标准手段</td></tr>
+</table>
+
+<h3>10.4 拼接融合与实现（FPGA 工程词汇）</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>羽化（alpha）融合</strong></td><td>重叠带内按渐变权重加权平均：<code>out = w·A + (1−w)·B</code>（§4.4）</td></tr>
+<tr><td><strong>多带（Laplacian）融合</strong></td><td>按频率分层融合的高级做法；效果最好但资源重，实时系统一般不用（§4.4）</td></tr>
+<tr><td><strong>光度一致性 / 光度对齐</strong></td><td>路间增益/偏置对齐（g, o）；接缝台阶的根治手段，与 NUC 形成两级分工（§4.3）</td></tr>
+<tr><td><strong>行对齐 / 行缓存 / 帧缓存</strong></td><td>焦平面构型下大图逐行＝各路行片段拼接（行对齐）→ 只需缓存几行（行缓存）即可流式拼接；整帧存内存（帧缓存）只在显示/DDR3 回放时需要（§5.1）</td></tr>
+<tr><td><strong>弹性 FIFO</strong></td><td>对齐两路"同拍到达"的小缓冲；深度按最坏相位差 + 抖动裕量设计（§4.4）</td></tr>
+<tr><td><strong>流水线（Pipeline）</strong></td><td>把运算拆成若干级、每级每时钟处理一批数据；FPGA 的基本工作方式——延迟固定、吞吐可算</td></tr>
+<tr><td><strong>定点数（Q 格式）</strong></td><td>用整数表示小数：Q1.15＝1 位整数 + 15 位小数；全链路统一约定，避免增益爆表/发暗（§3.2）</td></tr>
+<tr><td><strong>DSP48 / BRAM</strong></td><td>FPGA 的两种硬核资源：DSP48＝乘法累加单元（算）；BRAM＝片上存储块（存行缓存/参数表）。§6.1 的"资源账"就是数它们够不够</td></tr>
+<tr><td><strong>LUT（FPGA 逻辑）</strong></td><td>注意与"图像 LUT"区分：这里指 FPGA 里实现小逻辑函数的查找表单元，芯片"逻辑资源"主要数它和触发器（§6.1 表中的"逻辑单元"）</td></tr>
+<tr><td><strong>旁路（Bypass）/ 时分复用（TDM）</strong></td><td>旁路＝参数正常时让数据直接流过、不耗运算（省资源 + 便于对比演示）；TDM＝一套硬件按时间轮流服务多路（路数多于资源时的扩展手段，§6.1）</td></tr>
+<tr><td><strong>MIG / DDR3</strong></td><td>MIG＝Xilinx 的 DDR3 控制器 IP；DDR3＝板载内存，负责参数表、测试图库、帧缓存（§5.1），带宽以实测为准</td></tr>
+<tr><td><strong>DMA / PCIe / 千兆以太网 / HDMI</strong></td><td>四个"数据出入口"：DMA＝不经 CPU 直接搬内存；PCIe＝板卡到主机/GPU 的高速总线；千兆网≈110 MB/s 有效；HDMI＝显示输出（§5.2）</td></tr>
+<tr><td><strong>LVDS / MIPI / CoaXPress / DVP</strong></td><td>传感器/摄像头的四种常见接口：LVDS＝并行差分（工业相机常用）、MIPI＝移动端串行（带宽高）、CoaXPress＝高速工业标准（每路上至数 Gbps）、DVP＝并口（老式/低端）——全尺寸样机选型的必答题（§7.4）</td></tr>
+</table>
+
+<h3>10.5 检测链回顾（一句话版，详见第一份文档）</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>背景抑制 / Top-hat</strong></td><td>减掉大片背景、只留"和周围不一样"的小目标；Top-hat＝原图 − 开运算，输出残差图（不做判决）</td></tr>
+<tr><td><strong>粗检测 / CFAR</strong></td><td>用局部均值和波动定阈值（T＝μ+kσ），"宁可错杀"地标出可疑点；恒虚警率＝阈值随背景自适应</td></tr>
+<tr><td><strong>ROI 生成 / CCL</strong></td><td>把掩码里相邻的可疑点聚成连通域（CCL），裁成 64×64 小图打包——数据漏斗的闸口</td></tr>
+<tr><td><strong>精检测 / 时空积累（TBD）</strong></td><td>轻量 CNN 对小图二审（精检测）；多帧沿运动轨迹叠加提升 SNR（TBD，增益≈√n）</td></tr>
+<tr><td><strong>虚警 / 漏检</strong></td><td>检测器的两个核心指标：虚警＝把噪声当目标（多了压垮后端）；漏检＝把目标当噪声（丢了找不回来）。两份文档的全部取舍都在平衡这两者</td></tr>
+</table>
+</section>
+
+<section id="qa">
+<h2><span class="num">11</span>老师可能追问（8 问，先自己想）</h2>
+
+<div class="callout exam">
+<span class="tag">Q1</span><strong>为什么拼接不放到 GPU 做？</strong><br>
+① 拼接之前不存在"一张图"，是 16 路各 0.84 GB/s 的流，全传 GPU 意味着 13.4 GB/s 进 + 13.4 GB/s 出，总线直接吃满；② 逐像素规则运算+固定延迟是 FPGA 甜点区，GPU 该留给"贵算法"（精检/TBD）；③ 分工正解：PC/GPU 离线算标定参数（一次性重活），FPGA 在线用参数跑流水。
+</div>
+<div class="callout exam">
+<span class="tag">Q2</span><strong>为什么反复强调"只插值一次"？</strong><br>
+每次插值都等价于给图像做一次小卷积：点目标峰值下降、能量摊到邻域。SNR≈3 的目标经不起两次摊薄。做法：把畸变矫正与配准在数学上先合成一个总映射，在线只保留一级重采样硬件。与"中值滤波别把 1 像素目标滤没"是同一类取舍。
+</div>
+<div class="callout exam">
+<span class="tag">Q3</span><strong>逐像素 NUC 参数表到底多大？最终怎么做？</strong><br>
+64 MB/路、16 路合计 1 GB，且要多读 27 GB/s——直接出局。工程阶梯：传感器内置校正打底 → 列向校正（16 KB/路，修列 FPN，收益最大）→ 块式低频（16 KB/路/参数，修块状非均匀性）→ 组合后"零外存、零附加带宽"。逐像素全精度表只在小图演示时练手用。
+</div>
+<div class="callout exam">
+<span class="tag">Q4</span><strong>重叠区能不能省掉？目标正好跨接缝怎么办？</strong><br>
+不能省：安装公差需要共同视野才能求配准、渐晕需要过渡区、接缝要落在两边都有效的区域。目标跨缝时：光度对齐+羽化下能量近似守恒（0.5+0.5），PSF 略展宽属于可管理误差；且重叠带宽（128 px）远大于目标尺寸（1~3 px），跨缝是低频事件。真正的灾难是"不拼接"：同一目标被两路各检一次。
+</div>
+<div class="callout exam">
+<span class="tag">Q5</span><strong>视差怎么处理？</strong><br>
+视差是构型属性：共光路焦平面构型没有视差；多镜头构型有、随物距变化。远距追踪优先共光路；若必须多镜头，用一个标定距离作基准，把残余视差当作检测端的误差预算管理——这是要向老师确认构型的首要原因。
+</div>
+<div class="callout exam">
+<span class="tag">Q6</span><strong>标定一次能用多久？</strong><br>
+刚性结构+温度稳定 → 出厂标定长期有效；漂移主因是温度（尤其焦平面）与振动。管理手段：定期复标 + 开机自检（对参考场景复算配准残差，超阈值告警）+ 参数版本管理。周期由"实测漂移速率"决定——先测，再定周期。
+</div>
+<div class="callout exam">
+<span class="tag">Q7</span><strong>拼接伪影会不会造成虚警？</strong><br>
+会——如果只做融合不做光度对齐：亮度台阶是直线、稳定，正是 CFAR 最敏感的边缘。治理链条：渐晕校正（消除照度差）→ 光度对齐（消除路间增益差）→ 羽化（把残余台阶拉宽成缓变过渡，局部窗口看不见）。三层做完，接缝对检测端近似"不存在"。
+</div>
+<div class="callout exam">
+<span class="tag">Q8</span><strong>这块板子到底够不够用？差在哪？</strong><br>
+差约 50 倍规模：带宽（13.4 GB/s vs 0.25 GB/s）、IO 接口数量、DDR3 容量/带宽、器件资源，四个维度都差。但它足够把"方法链+标定流程+时序架构"完整验证——原理样机的正确用法。全尺寸需更大的器件与接口方案，升级路径已量化（§6.2、§7.3）。
+</div>
+</section>
+
+<section id="summary">
+<h2><span class="num">12</span>一页纸记忆卡</h2>
+
+<div class="mnemonic">
+  <div><div class="m-num">STEP 1</div><div class="m-word">修坏点</div><div class="m-desc">邻域中值替换<br>命中才动</div></div>
+  <div><div class="m-num">STEP 2</div><div class="m-word">校增益</div><div class="m-desc">Y=(X−B)·G<br>降档到列向/块式</div></div>
+  <div><div class="m-num">STEP 3</div><div class="m-word">平渐晕</div><div class="m-desc">网格+双线性<br>cos⁴ 补回来</div></div>
+  <div><div class="m-num">STEP 4</div><div class="m-word">正畸变</div><div class="m-desc">r² 多项式<br>增量计算到亚像素</div></div>
+  <div><div class="m-num">STEP 5</div><div class="m-word">配错位</div><div class="m-desc">重叠带求变换<br>残差 &lt;0.2 px</div></div>
+  <div><div class="m-num">STEP 6</div><div class="m-word">只插值</div><div class="m-desc">畸变×配准合并<br>一次重采样</div></div>
+  <div><div class="m-num">STEP 7</div><div class="m-word">对光度</div><div class="m-desc">路间 (g,o) 拉齐<br>接缝台阶的根</div></div>
+  <div><div class="m-num">STEP 8</div><div class="m-word">融接缝</div><div class="m-desc">羽化 0.5+0.5<br>跨缝能量守恒</div></div>
+</div>
+<p style="text-align:center;color:var(--gray-500);font-size:13px;margin-top:-4px">逐路：<strong>修 · 校 · 平 · 正</strong>　|　合流：<strong>配 · 合 · 对 · 融</strong></p>
+
+<h3>给老师汇报时这样讲（一条主线，五句话）</h3>
+<ol>
+<li><strong>先讲账：</strong>16 路 × 0.84 GB/s = 13.4 GB/s；拼接完成之前"没有一张图"——所以矫正+拼接必须贴传感器、做在 FPGA 里。</li>
+<li><strong>再讲链：</strong>逐路五道矫正 → 合流四步拼接；两个关键取舍——<strong>只插值一次</strong>、<strong>参数分级降档</strong>。</li>
+<li><strong>然后讲板子：</strong>达芬奇Pro 做原理样机（S0–S5 梯子），单相机模拟多传感器起步；全分辨率离线回放证明"亿级像素能在 FPGA 里流动"。</li>
+<li><strong>接着讲边界：</strong>规模差约 50×——差在哪、怎么补、需要什么资源，全部量化成方案级放大论证。</li>
+<li><strong>最后讲呼应：</strong>与 A-GHOST / Split CNN 同一方法论——FPGA 聚合与缩减、GPU 精算；离线标定与在线流水按角色切分。</li>
+</ol>
+
+<div class="callout keybox">
+<span class="tag">如果老师问"哪里最容易翻车"</span>
+三个点：① 参数降档没做，逐像素表把 DDR3 带宽吃爆；② 矫正和拼接分成两级插值，弱目标峰值被摊薄两次；③ 只做融合、不做光度对齐，接缝台阶变成 CFAR 的"直线虚警制造机"。能主动说出这三个坑，说明不是背概念，是真算过账。
+</div>
+</section>
+
+<footer>
+<p>📅 编写日期：2026-12 · 系列第 3 份：承接《亿级像素·微弱目标追踪》（八阶段讲解）与《两篇 FPGA+GPU 异构论文精读（A-GHOST × Split CNN）》。</p>
+<p>⚠️ 本文数字基于一组自洽基线假设（16384×16384、16 bit、25 fps、4×4 阵列 × 4096²、重叠约 128 列），用于讲清原理与算账方法；实际项目请按传感器与构型参数重算。达芬奇Pro 板载资源（DDR3 容量/位宽、视频接口、外设）以<strong>实物丝印与官方原理图</strong>为准；本文涉及的演示规模均为量级估算。</p>
+<p>📚 文献：§9 只收 2024 年以来公开工作（以 2025–2026 为主），出处均经 Crossref 按 DOI 核验（2026-12）；A-GHOST 与 Split CNN 为 arXiv 预印本（引用时注明）。</p>
+</footer>
+
+</main>
+
+<aside>
+  <div class="toc">
+    <div class="toc-title">📑 目录</div>
+    <a href="#overview">0. 30 秒速览</a>
+    <a href="#array">1. 相机变成"一组"</a>
+    <a class="sub" href="#array">单片做不到 · 两种构型 · 三笔帐</a>
+    <a href="#pano">2. 预处理全景</a>
+    <a class="sub" href="#pano">16 路流水线 · 与八阶段的关系</a>
+    <a href="#fix">3. 矫正（逐路）</a>
+    <a class="sub" href="#fix">坏点 · NUC · 渐晕 · 几何</a>
+    <a href="#stitch">4. 拼接（合流）</a>
+    <a class="sub" href="#stitch">配准 · 重采样 · 光度 · 融合</a>
+    <a href="#flow">5. 数据流与接口</a>
+    <a class="sub" href="#flow">片内直通 · DDR3 · 出口</a>
+    <a href="#board">6. 达芬奇Pro 怎么做</a>
+    <a class="sub" href="#board">盘点 · S0–S5 · 标定 · 离线回放</a>
+    <a href="#match">7. 匹配度与边界</a>
+    <a class="sub" href="#match">能承诺什么 · 确认清单</a>
+    <a href="#papers">8. 与两篇异构论文的呼应</a>
+    <a href="#survey">9. 主流做法调研</a>
+    <a class="sub" href="#survey">2024–2026 近作 · 矫正/拼接/异构 · 引用清单</a>
+    <a href="#glossary">10. 术语速查（完整版）</a>
+    <a href="#qa">11. 老师可能追问</a>
+    <a href="#summary">12. 一页纸记忆卡</a>
+  </div>
+</aside>
+</div>
+</body>
+</html>

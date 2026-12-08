@@ -1,0 +1,246 @@
+{
+  "methods": [
+    {
+      "name": "M0 固定曝光/手动（基线）",
+      "principle": "曝光时间与增益由寄存器固定，不做闭环；工业机器视觉常以稳定光照加固定参数保证可重复性。",
+      "pros": "零逻辑、确定性、可复现；无收敛与振荡问题；作为 A/B 对照与回退方案。",
+      "cons": "光照变化、场景切换、云层或灯光扰动下失效；无人值守不可用；不构成 3A。",
+      "rtl_cost": "0 LUT/DSP/BRAM；无帧延迟；仅 CSR 寄存器与 I2C 写寄存器（有相机时）。",
+      "source": "工业（机器视觉/GenICam ExposureAuto=Off；Basler 等相机手动模式）"
+    },
+    {
+      "name": "M1 全画面平均+阻尼步进（现状 RTL）",
+      "principle": "sum/count 得帧均值，与 target（0x7333≈0.45 FS）比较；误差大时增益 ±25%、小时 ±6.25%；死区 1/64≈1.56%；增益 Q4.12 限幅 0.25–8.0。",
+      "pros": "逻辑极小（约 200–300 LUT、1 DSP）、易验证、已仿真/实现（未上板）；2025 野外 AE benchmark 中经典平均 AE（AE50）在 8 种方法里表现最好；适合作保底。",
+      "cons": "均值被大面积亮天空或暗地面带偏；clip_cnt 未接入、无高光保护；固定步长加 1 帧延迟易过冲或振荡；线性误差使不同 EV 下步长不一致。",
+      "rtl_cost": "≈200–300 LUT、1 DSP、0 BRAM、4 拍/帧、1 帧延迟；现状 py/rtl/ae_stats.v 与 ae_ctrl.v。",
+      "source": "工业（当前实现；AE50 类）；学术 benchmark arXiv:2506.18844"
+    },
+    {
+      "name": "M2 中心加权/点测光",
+      "principle": "中心区域权重高、边缘低，或用小 ROI/点窗口；以加权和与加权计数作为测光值。",
+      "pros": "主体优先、成本低；适合目标在画面中心的跟踪与监控；可与平均测光混合。",
+      "cons": "主体偏离中心失效；点测光易被局部极值或噪声欺骗；需 ROI/权重配置；对阵列接缝一致性无直接帮助。",
+      "rtl_cost": "+1 DSP（16×8 权重乘）或移位加；ROI 行列计数器 ≈50–100 LUT；0 BRAM；1 帧延迟；总计 ≈300–500 LUT。",
+      "source": "工业/摄影（Canon/Nikon 测光模式；Basler AutoFunctionROI）"
+    },
+    {
+      "name": "M3 分区/矩阵评价测光",
+      "principle": "画面分 N×M 区（16×16 或 35 区等），各区均值或峰值，按逆光、聚光、平均等场景分类加权；工业 evaluative/matrix 算法多为 proprietary。",
+      "pros": "逆光和高对比比全局均值稳；可做场景自适应；分区统计可复用于阵列多路一致性。",
+      "cons": "权重与阈值多，需大量标注场景调参；行为不易解释与认证；分类误判会引入突变；区域累加占 BRAM。",
+      "rtl_cost": "区域累加 256×32b≈8 Kb（1 BRAM18）+1–2 DSP+200–400 LUT；场景分类 LUT 或决策树 100–300 LUT；1 帧延迟；调参成本高。",
+      "source": "工业（Canon Evaluative/Nikon Matrix；Basler 多区 AutoFunctionROI）"
+    },
+    {
+      "name": "M4 直方图测光（均值/中位数/百分位）",
+      "principle": "256 bin 亮度直方图；帧末算均值、p50、p95/p99、clip 与 under 比例；以 p50 或分区加权目标做控制。",
+      "pros": "抗小面积亮暗干扰；一次拿到分布、百分位与饱和比例；是高光约束的基础；1 块 BRAM。",
+      "cons": "直方图读改写需 2 拍/像素或双 bank；高像素率吞吐压力；无空间信息；中位数与百分位需 256 拍扫描。",
+      "rtl_cost": "1 BRAM36（256×18/32）+100–200 LUT、0 DSP；2 拍/像素（100 MHz、15.7 Mpx/s 余量 6.4× 可节流）；帧末 256 拍；1 帧延迟。",
+      "source": "工业 ISP（OmniVision/海思/安霸类 3A）；学术（直方图均衡/熵 AE，较早 IEEE TCE 文献）"
+    },
+    {
+      "name": "M5 百分位+高光约束（highlight-priority）",
+      "principle": "以 p50 命中目标，同时约束 p99 与 clip_ratio≤阈值；clip 超限时优先降 EV 保高光，再在暗部容忍范围内取中灰；可用均值加 clip 加 under 三条件仲裁。",
+      "pros": "直接量化饱和风险；适合亮背景弱目标；与文档均值加饱和加欠曝口径一致；避免平均达标但 30% 过曝。",
+      "cons": "可能为保高光压暗主体；阈值场景相关；需直方图；与均值目标冲突时需明确优先级。",
+      "rtl_cost": "复用 M4 直方图；+50–100 LUT（累计/比较）、0 DSP；256 拍扫描；1 帧延迟。",
+      "source": "工业（Canon Highlight Tone Priority/Zebra；机器视觉 AE limit）+ 计算摄影（HDR+ 类）"
+    },
+    {
+      "name": "M6 梯度/熵/噪声感知测光（学术搜索型）",
+      "principle": "不追中灰而追下游特征：梯度能量、Tenengrad、熵或噪声感知质量；Shim 用局部梯度决定曝光；Kim 用 Nelder–Mead 搜索 exposure/gain 最大化梯度、熵与噪声指标。",
+      "pros": "直接优化 VO/SLAM/检测所需特征；2025 benchmark 纳入 Shim/Wang/Kim；对低纹理与过曝有针对性。",
+      "cons": "需多帧搜索与评价，收敛慢；指标场景相关；可能过曝平滑天空；RTL 需 3×3 梯度与行缓存，成本高；不适合单帧闭环。",
+      "rtl_cost": "梯度需 3×3 窗口与行缓存（TAP1 后需另建）；累加 2 DSP；搜索控制器 1–2 BRAM；多帧延迟；粗估 1–2k LUT。",
+      "source": "学术（Shim arXiv:1708.07338；Kim arXiv:1907.12646；benchmark arXiv:2506.18844）"
+    },
+    {
+      "name": "M7 对数域比例（P）控制",
+      "principle": "e=log2(Yt)−log2(Ym)；ΔEV=Kp·e；g=2^EV；把乘性曝光变成加性 EV，步长按 stop 一致。",
+      "pros": "0.1×–10× 场景收敛行为一致；无积分 windup；比 PI 简单；是 M1 的最低成本升级。",
+      "cons": "无积分存在稳态误差（受死区与量化限制）；log/exp 近似误差；暗部与黑电平敏感；需 target 与 mean 都取 log。",
+      "rtl_cost": "log2/exp2 LUT（256×12≈3 Kb，1 BRAM18）或分段线性 100–200 LUT；1–2 DSP；8–16 拍/帧；1 帧延迟；总计 500–800 LUT。",
+      "source": "工业 ISP（EV/log 域 AE 常见）+ 学术（log-domain exposure control）"
+    },
+    {
+      "name": "M8 PI/PID 控制",
+      "principle": "u=Kp·e+Ki∫e+Kd·de；积分消稳态误差，微分阻尼；配抗 windup、条件积分与增益调度。",
+      "pros": "稳态误差可到 0；阻尼可调；控制理论成熟；可显式处理执行器限幅。",
+      "cons": "积分 windup；微分放大均值噪声与闪烁；1 帧延迟降低稳定裕度；参数需按传感器与场景整定；量化死区限制精度。",
+      "rtl_cost": "+1–2 DSP（Kp/Ki/Kd）+100–200 LUT；积分器 40–48b；0 BRAM；8–16 拍；1 帧延迟；总计 700–1,000 LUT。",
+      "source": "工业（ISP 固件 PI/PID）+ 学术（控制论移植；AE 专门论文较少）"
+    },
+    {
+      "name": "M9 前馈+反馈",
+      "principle": "检测场景变化（帧均值差、直方图距离或照度传感器），查表或按比例直接给 ΔEV 前馈；反馈 PI 修残差。",
+      "pros": "场景切换与灯光突变收敛快；避免积分慢慢爬；成本低；可与 M7/M8 任意组合。",
+      "cons": "运动物体或闪烁误触发；前馈表需标定；模型错时过冲；需 scene-change 检测。",
+      "rtl_cost": "帧间均值差或直方图距离 +100–200 LUT、1 DSP；0 BRAM；1 帧延迟；可与 M7/M8 共用。",
+      "source": "工业（AE 前馈表/照度前馈）+ 学术（predictive exposure）"
+    },
+    {
+      "name": "M10 MPC（模型预测控制）",
+      "principle": "建立曝光响应模型（一阶惯性加 1 帧延迟），预测 N 帧，在线解约束优化（跟踪误差加控制代价，约束曝光、增益、斜率与 clip）；滚动优化。",
+      "pros": "显式处理延迟、约束与多执行器；理论最优；适合 MIMO（时间、增益、多路）。",
+      "cons": "在线 QP/LP 计算大；植物模型（传感器与场景）不确定；AE 专门文献少、无标准 benchmark；单积分器加 1 帧延迟用 MPC 性价比低；验证与认证难。",
+      "rtl_cost": "N=8、2 状态：4–8 DSP、1–2 BRAM 系数、200–500 拍/帧、1,500–3,000 LUT；设计与调参 2–4 周；不建议一周 RTL。",
+      "source": "学术/高级工业（控制理论；AE 专门文献稀少）"
+    },
+    {
+      "name": "M11 曝光三要素分配/优先级",
+      "principle": "目标 ΔEV 先给曝光时间（到帧周期减读出、运动模糊上限），再给模拟增益（传感器），最后数字增益（ISP）；光圈固定；到限幅报告 AE_SAT。",
+      "pros": "画质最优（时间不放大噪声，模拟增益优于数字）；符合工业 ExposureAuto/GainAuto/AutoFunctionProfile；可解释。",
+      "cons": "时间受 fps、运动与闪烁限制；模拟增益有噪声；数字增益最差；需 I2C/group hold 与寄存器生效时机。",
+      "rtl_cost": "分配 FSM 200–400 LUT+1 DSP；I2C master 500–1,000 LUT（相机分支）；0 BRAM；1 帧延迟；L1 无传感器时退化为数字增益。",
+      "source": "工业（Basler/GenICam SFNC ExposureAuto/GainAuto/AutoFunctionProfile；OV5640 内置 AEC/AGC）"
+    },
+    {
+      "name": "M12 防闪烁（50/60 Hz）",
+      "principle": "50 Hz 电网产生 100 Hz 光 ripple，曝光取 10 ms 整数倍；60 Hz 取 8.33 ms；或检测 ripple 频率后选曝光；全局快门无行带，但帧均值仍有拍频。",
+      "pros": "消除视频亮度 beat 与阵列路间闪烁；工业与消费标配；逻辑小。",
+      "cons": "量化曝光限制暗光；与运动模糊冲突；需市电频率配置或检测；L1 数字增益无法真正改变积分时间，只能模拟。",
+      "rtl_cost": "量化/舍入加频率检测 ≈100–200 LUT；0 DSP；0 BRAM；1 帧延迟。",
+      "source": "工业（消费/机器视觉 anti-flicker；50/60 Hz 标准做法）"
+    },
+    {
+      "name": "M13 高光保护/裁剪控制",
+      "principle": "clip_cnt（≥0xF000）或 p99；clip_ratio>1% 强制降 EV，优先于均值；可加 knee/compression；源硬饱和不可恢复。",
+      "pros": "防止不可逆饱和；亮背景弱目标时保高光；实现极小；现有 clip_cnt 已存在但未接。",
+      "cons": "可能压暗主体；阈值与目标冲突；需与均值或百分位仲裁；只保护不恢复。",
+      "rtl_cost": "+50–100 LUT（比较/覆盖）、0 DSP、0 BRAM；1 帧延迟；复用 ae_stats clip_cnt。",
+      "source": "工业（Canon Highlight Tone Priority/Zebra；机器视觉 AE limit）+ 计算摄影"
+    },
+    {
+      "name": "M14 HDR/曝光包围",
+      "principle": "2–3 档曝光（短/中/长），Debevec 辐射度合并或 Mertens 曝光融合；AE 控制包围中心与比例；传感器 DCG、分割像素或 staggered HDR 在片内完成。",
+      "pros": "扩展动态范围；逆光与高光；下游检测更稳；车载已量产。",
+      "cons": "运动鬼影；多帧延迟与带宽；融合金字塔 RTL 成本巨大；帧缓存 BRAM 不够；本周不现实。",
+      "rtl_cost": "包围序列器 300–500 LUT；每帧 512²×16=4 Mb，2–3 帧 8–12 Mb，已超当前剩余 BRAM（2 帧回放占 62.5%）；融合另需多尺度行缓存与大量 DSP；仅降分辨率或离线可行。",
+      "source": "工业（Sony/OmniVision DCG/staggered HDR）+ 学术（Debevec 1997；Mertens 2007；EBSNet arXiv:2005.12536）"
+    },
+    {
+      "name": "M15 学习型 AE（RL/CNN）",
+      "principle": "策略网络从图像或统计特征预测曝光与增益；RL 奖励亮度、clip、闪烁与下游特征；或用 VO/SLAM 自监督训练 gain/exposure；代表工作见来源。",
+      "pros": "可优化感知与下游目标；2024 DRL 报告 CPU 1.58 ms/帧、约 5 步收敛；能预测光照变化；学术前沿。",
+      "cons": "需仿真与训练数据；sim2real gap；无稳定性保证；难认证；2025 野外 benchmark 中经典方法仍最好；RTL 推理、权重与验证成本高；本周不做。",
+      "rtl_cost": "小 MLP 策略 500–1,000 LUT、2–4 DSP、1 BRAM（权重）、≈100 拍；CNN 3k–15k LUT、50–200 DSP、4–8 BRAM、10k–1M MAC/帧；训练离线。",
+      "source": "学术（arXiv:1803.02269；2404.01636；2408.17005；2102.04341）"
+    },
+    {
+      "name": "M16 事件相机 AE",
+      "principle": "事件传感器输出亮度变化事件；调曝光使事件率或对比度在目标带；可 per-pixel 或 global；高时间分辨率与 HDR。",
+      "pros": "无帧率限制、低延迟、高动态；适合高速。",
+      "cons": "需事件传感器；我们的阵列是帧式全局快门，无事件接口；事件率控制指标与数据集不成熟；本任务不适用。",
+      "rtl_cost": "事件率计数加控制器 ≈200 LUT；但无传感器接口；N/A；若未来加事件相机另算。",
+      "source": "学术/新兴（事件视觉；未检索到专门 arXiv AE 论文，结论：不成熟）"
+    },
+    {
+      "name": "M17 阵列多路全局 AE",
+      "principle": "逐路 TAP1 统计后做全局决策（参考路、中位数或一致性约束），统一曝光或逐路微调；全局触发加帧号时戳加 group hold；避免逐路独立 AE 造成接缝台阶。",
+      "pros": "拼接亮度一致；单路对太阳或暗地面不带偏全局；工业多相机主从 AE 做法。",
+      "cons": "局部过曝或欠曝；仲裁复杂；需同步与时戳；逐路 trim 范围有限；当前 RTL 只统计左路。",
+      "rtl_cost": "16 路聚合（均值或中位数排序网络）≈1–2k LUT、1–2 DSP、0 BRAM；1 帧延迟；若逐路复制统计引擎成本×16，可时分复用。",
+      "source": "工业（多相机 master/slave AE、group hold）+ 学术（Shim 多相机亮度一致性 arXiv:1708.07338）"
+    }
+  ],
+  "datasets": [
+    {
+      "name": "本项目合成曝光序列（py/golden + BRAM 回放）",
+      "type": "合成/可控：16-bit 线性场景，可注入 6× 阶跃、噪声、100 Hz 闪烁、5% 高光、SNR≈3 目标",
+      "availability": "本地已有（C01–C10 可扩展）；无授权与网络问题；一周主路径",
+      "metrics": "全部控制指标（收敛、超调、稳态、振荡、clip、under、SNR、闪烁）；可与整数黄金逐帧对比；完全可复现"
+    },
+    {
+      "name": "SICE 多曝光数据集",
+      "type": "真实 LDR 多曝光序列：589 序列、4,413 图（室内外）",
+      "availability": "公开（GitHub csjcai/SICE 的 Google Drive 与 Baidu 分卷）；页面未标 license，按研究用途；需下载数 GB",
+      "metrics": "静态场景阶跃与回放收敛、稳态、振荡；无校准 EV，适合相对曝光与 CRF 反演；不适合真实传感器噪声"
+    },
+    {
+      "name": "Kalantari & Ramamoorthi SIGGRAPH17 HDR",
+      "type": "真实多曝光 LDR 加 HDR GT（3 档）",
+      "availability": "公开（UCSD 项目页；test 405 MB、train 1.95 GB）；license 未标",
+      "metrics": "高光与 clip、HDR 重建 PSNR/SSIM、曝光选择；适合 M5/M14"
+    },
+    {
+      "name": "HDR+ Burst Photography Dataset",
+      "type": "真实 RAW burst：3,640 bursts、28,461 图，带曝光与增益元数据",
+      "availability": "公开（GCS；curated 37 GiB、full 765 GiB；CC BY-SA 4.0）；需 Google Cloud SDK，浏览需账号",
+      "metrics": "低照噪声与 SNR 对 gain、真实传感器响应、AE 包围；用于校准合成噪声模型"
+    },
+    {
+      "name": "MIT-Adobe FiveK",
+      "type": "5,000 RAW/DNG 加 5 位专家修图（单曝光）",
+      "availability": "公开（约 50 GB；Adobe 研究 license；MIT 与 Adobe 文件分区）",
+      "metrics": "场景多样性、感知中灰与曝光偏好、收敛；需用 raw 线性缩放自行合成曝光序列"
+    },
+    {
+      "name": "MEFB 多曝光融合 benchmark",
+      "type": "多曝光融合：100 组图对、21 算法、20 指标、2,100 融合图（静态）",
+      "availability": "公开 GitHub（xingchenzhang/MEFB；license 未标；含 input、输出与指标）",
+      "metrics": "融合质量（PSNR/SSIM/MEF-SSIM）、曝光选择；适合 HDR 与包围离线评价"
+    },
+    {
+      "name": "BorealHDR + TFR24 AE benchmark",
+      "type": "真实野外多曝光 stereo/liDAR 加 AE 仿真器；59 轨迹、13.4 km、约 3.5 TB",
+      "availability": "公开 GitHub（norlab-ulaval/TFR24_BorealHDR、BorealHDR）；license 未标；全量太大，仅 sample 与代码；2025 唯一专门 AE benchmark",
+      "metrics": "下游 VO（keypoint、匹配、RTE/RRE）、emulator RMSE<1.78%、鲁棒性；不适合一周全量"
+    },
+    {
+      "name": "ISO/Imatest/Image Engineering 测试图卡",
+      "type": "物理图卡：ISO 14524 OECF、ISO 15739 噪声、ISO 18844 眩光；TE42/Imatest charts",
+      "availability": "需购买或实验室；ISO 标准付费；本地无；相机到货后可用",
+      "metrics": "OECF 线性度、SNR 与噪声、shading/flare、白平衡；用于传感器标定与验收，不是 AE 序列"
+    },
+    {
+      "name": "EMVA 1288 + OpenISP",
+      "type": "传感器测量标准加开源 ISP 参考（MIT）",
+      "availability": "EMVA 1288 标准付费、摘要公开；OpenISP 公开 GitHub（MIT；Kria KV260 加 AR1335）",
+      "metrics": "灵敏度、噪声、SNR、暗电流模型；OpenISP 可对照工业 3A 统计与 daemon 实现；非数据集"
+    },
+    {
+      "name": "NTIRE 2021 HDR Challenge",
+      "type": "多帧 HDR 挑战数据（Track 1/2）",
+      "availability": "公开但需 CodaLab 注册与参赛协议；下载可能受限",
+      "metrics": "HDR PSNR/SSIM、对齐与融合；作为 M14 离线评测"
+    }
+  ],
+  "metrics": [
+    "收敛帧数 N_settle：阶跃后首次进入 |log2(Y/Yt)|≤0.05 并保持 10 帧的帧号；首轮目标 ≤15 帧，stretch ≤8–10 帧",
+    "超调 OS：阶跃后 max(Y−Yt)/Yt 或最大 EV 偏差；目标 ≤10%，stretch ≤5%",
+    "稳态误差 SSE：末 30 帧 mean |Y−Yt|/Yt；目标 ≤±2%，stretch ≤±1%",
+    "振荡指数：末 30 帧 log2(g) 标准差加 Δg 符号翻转次数与总变化 TV；目标 σ≤0.01、翻转≤2 次",
+    "饱和比例 clip%：≥0xF000 像素占总像素比例；目标 ≤1%（源未硬饱和），高光场景 ≤0.5%",
+    "欠曝比例 under%：≤0x0400 像素占比；目标 ≤5%（按场景冻结）",
+    "百分位误差：|p50−p50_target|/FS 与 p99 超阈值比例；用于 M4/M5",
+    "闪烁指标：稳定光照下帧均值 ripple 的 std/mean 或 10 Hz beat FFT 幅值；目标 ≤2%，并记录 50/60 Hz 量化成功率",
+    "SNR：平坦块 20log10(mean/std)；或目标峰值 SNR；记录 gain 与曝光曲线；目标不低于固定曝光基线 3 dB",
+    "响应延迟：阶跃到首帧输出变化的帧数；理论 2 帧（统计 1 加生效 1），需实测记录",
+    "控制代价：每帧 mean |ΔEV|、最大步长、方向反转次数；防止大幅来回",
+    "下游任务：keypoint 数与匹配率、RTE/RRE（VO）；或 SNR≈3 目标在 Pfa=1e-3 下的 Pd；证明 AE 对任务有益",
+    "资源与时序：LUT/FF/DSP/BRAM36、WNS/fmax、控制拍数、帧延迟；目标 AE ≤1% LUT、≤4 DSP、≤2 BRAM36、100 MHz WNS≥0",
+    "数据集聚合：median/IQR、worst-case、pass rate（达阈值场景比例）；Wilcoxon 或 Mann–Whitney 加 Bonferroni",
+    "曝光分配质量：时间、模拟增益、数字增益占比；数字增益使用率越低越好；AE_SAT 报告正确率"
+  ],
+  "recommendation": "结论先说：AE 没有公认的学术最优方法；目前最接近标准 benchmark 的 2025 野外 AE 评测（arXiv:2506.18844，BorealHDR/TFR24，8 种方法）显示经典平均测光 AE（AE50）仍是最好，学习型与搜索型未在野外胜出。因此本项目不应把 MPC/RL 作为一周 RTL 目标；最优路线是经典可验证控制加针对弱目标与高光的百分位增强，并用同协议 bake-off 决定是否值得增加复杂度。推荐三个 RTL 候选：R1 保底，均值加 clip 统计、对数域 P 或阻尼步进、前馈、死区与限速、高光覆盖、时间到模拟增益到数字增益分配，约 700–1,000 LUT、2 DSP、0–1 BRAM18、1 帧延迟，在现有 ae_stats/ae_ctrl 上增量最小，预期 ≤15 帧、OS≤10%、SSE≤2%、clip≤1%。R2 主推，256-bin 直方图、p50 目标、p99 与 clip 约束、对数域 PI（抗 windup）、前馈、防闪烁量化、分配器，约 1,000–1,500 LUT、3–4 DSP、1–2 BRAM36，比 R1 多约 0.3–0.5% 资源，优势是抗亮背景与高光、百分位稳健；必须证明相对 R1 有 ≥20% 收敛帧或 ≥50% clip 违规改善，否则回退 R1。R3 stretch 或工业对照，16×16 分区/矩阵加权加 PI 加场景分类 LUT，约 1–2k LUT、2–3 DSP、1–2 BRAM18，调参与标注成本高，只在逆光场景证明均值失效时采用。量化对比矩阵（粗估，综合后冻结）：M0 固定 0/0/0；M1 均值步进 0.25k LUT/1 DSP/0 BRAM/1 帧；M2 对数 P 0.7k/2/0–1/1 帧；M3 直方图百分位 1.2k/3–4/1–2/1 帧；M4 分区 1.1k/3/1–2/1 帧；M5 MPC 2.5k/6–8/1–2/1 帧；M6 RL-MLP 0.8k/2–4/1/1 帧；HDR 包围 0.4k 加 8–12 Mb/1 帧。实验设计：同一 60 序列（20 合成、20 SICE、10 Kalantari、10 HDR+ 子集）、7 场景（6× 阶跃上下、斜坡、5% 高光、低照噪声、100 Hz 闪烁、场景切换、HDR 包围）、3 seed；指标为收敛帧、超调、稳态误差、振荡指数、clip、under、闪烁 ripple、SNR、控制代价、下游目标 SNR 或 Pd；先冻结阈值再跑，用 Wilcoxon 与 Mann–Whitney 加 Bonferroni；R2 仅在预设 margin 胜出时采用。一周分阶段：D0–D1 协议、数据集与整数黄金；D2 R1 RTL 与 xsim；D3 R2 直方图与百分位 xsim；D4 上板 R1/R2 阶跃、高光、噪声、闪烁；D5 数据集回放、对比与冻结；D6–D7 证据与报告。资源目标：AE ≤1% LUT（约 1.3k）、≤4 DSP、≤2 BRAM36、100 MHz WNS≥0；指标目标：≤10 帧、OS≤10%、SSE≤2%、clip≤1%、flicker ripple≤2%。不推荐一周 RTL：MPC、RL/CNN、事件 AE、HDR 融合；它们只做 Python 离线上界或未来工作。数据集策略：本地合成是唯一一周保证路径，SICE 与 Kalantari 用于真实纹理与高光泛化，HDR+ 子集用于真实噪声模型，BorealHDR 只用其 emulator 与协议（全量 3.5 TB 不可行），ISO 图卡与 EMVA 1288 留给相机到货后的 L2 标定。所有报告按 L1（回放与数字增益）与 L2（真实传感器 I2C）分级，不混指标。",
+  "rtl_notes": [
+    "统计点与 TAP：主环固定在 TAP1（坏点加列 NUC 后、渐晕/几何/拼接前）；TAP0 只诊断，TAP2 只做接缝健康；当前 chain_top 只统计左路 l_nuc_valid，阵列需左右或 16 路逐路统计后聚合，否则右路饱和而左路控不住。",
+    "直方图吞吐：双口 BRAM 256×18/32 的读改写需 2 拍/像素；100 MHz、15.7 Mpx/s 有 6.4× 余量，可用 ready/valid 节流；全尺寸 419 Mpx/s 需双 bank、4 px/clk 或抽样直方图。",
+    "帧边界与延迟：frame_end 锁存 sum/count/clip/hist 快照，控制 FSM 在消隐期计算；下一帧生效；总响应 2 帧（统计 1 加生效 1），30 fps 下 66.7 ms，控制律必须按此延迟设计。",
+    "定点契约：像素 U16.0；sum 40b；count 18b；hist 18b；log2 与 EV Q4.12（±8 EV，1/4096 EV）；Kp/Ki Q1.15；gain Q4.12（0.25–8.0）；exp2 用 LUT 或分段线性；统一 round-half-up 与饱和。",
+    "对数域实现：log2 用 256 项 LUT 加线性插值（1 BRAM18）或 4 段折线（约 100–200 LUT）；exp2 同；量化误差目标小于 0.5% 或 0.01 EV；上板前用 OOC 综合核对 LUT/DSP。",
+    "控制 FSM：LATCH→METRIC→LOG→PI 加 FF→LIMIT→ALLOC→COMMIT；死区 ±0.03 EV、斜率 ±0.32 EV/帧（25%）、积分限幅与条件积分；高光覆盖优先于均值；状态机约 4–8 拍，帧消隐期内完成。",
+    "曝光分配器：EV_total 先给曝光时间（上限为帧周期减读出、运动模糊、10 ms 或 8.33 ms 量化），再模拟增益（传感器），最后数字增益；到限幅置 AE_SAT；相机分支用 I2C 与 group hold，L1 无传感器时全落到数字增益并标注。",
+    "防闪烁：50/60 Hz 可配；曝光量化 10 ms 或 8.33 ms；全局快门无行带，但仍需测帧均值 ripple；L1 数字增益无法真正改变积分时间，必须在合成数据中注入 100 Hz 光调制，否则会高估防闪烁效果。",
+    "高光保护：ae_stats 已有 clip_cnt 但 chain_top 未连接；接入后 clip_ratio>1% 强制降 EV，p99 由直方图累计；注意源硬饱和（≥0xFFFF）不可恢复，指标要区分源饱和与增益造成饱和。",
+    "NUC 与增益耦合：当前 sim_exposure 在 BPC/NUC 之前，NUC 的暗场 B 不随 gain 缩放，AE 改增益会留残差；用 B_eff=B×g 或按增益换表；AE 测试可旁路 NUC，但报告中要说明。",
+    "多路聚合：16 路 per-lane 统计后取中位数、参考路或一致性约束；中位数排序网络约 1–2k LUT 或均值近似；统一曝光加逐路 trim；帧号、时戳与 group hold 是接缝一致的前提。",
+    "资源预算：AE 全功能目标小于 1% LUT（约 1.3k）、3–4 DSP、1–2 BRAM36；当前 BRAM 62.5%（228/365，2 帧回放），加 1–2 块 BRAM36 仍低于 63%，有余量但需复核行缓存与 ILA。",
+    "验证链：Python 整数黄金逐帧对齐→xsim 合成统计序列加整链回放→上板 UART CSV（mean、p50、p99、clip、gain、EV、state）加 ILA；L1（回放与数字增益）与 L2（真实传感器 I2C）分级，不混指标。",
+    "数据集回放：BRAM 用 16-bit 线性帧；SICE 与 FiveK 是 8-bit LDR，需 CRF 反演或相对曝光，不能把 tone-mapping 当传感器响应；噪声在增益后注入 shot 加 read，否则 L1 会高估 SNR。",
+    "明确不做：HDR 融合（512² 三帧 8–12 Mb 超 BRAM）、MPC 与 RL 的 RTL、事件 AE；保留 CSR 与接口以及 Python 离线证明，作为下一阶段。",
+    "对比矩阵补充（粗估，综合后冻结）：R1 均值加对数 P 约 0.7–1k LUT、2 DSP、0–1 BRAM18、1 帧；R2 直方图百分位加 PI 约 1–1.5k LUT、3–4 DSP、1–2 BRAM36、1 帧；R3 分区加 PI 约 1–2k LUT、2–3 DSP、1–2 BRAM18、1 帧；M5 MPC 约 2.5k LUT、6–8 DSP、1–2 BRAM、1 帧；M6 RL-MLP 约 0.8k LUT、2–4 DSP、1 BRAM、1 帧；HDR 包围另需 8–12 Mb 帧缓存。"
+  ]
+}

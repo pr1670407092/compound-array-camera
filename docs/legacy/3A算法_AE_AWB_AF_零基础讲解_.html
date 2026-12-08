@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3A 算法：AE × AWB × AF —— 相机如何"自己调好"（零基础讲解）</title>
+<style>
+:root{
+  --primary:#0f766e; --primary-light:#ccfbf1; --primary-dark:#134e4a;
+  --accent:#7c3aed; --accent-light:#ede9fe;
+  --amber:#d97706; --amber-light:#fef3c7;
+  --rose:#e11d48; --rose-light:#ffe4e6;
+  --cyan:#0891b2; --cyan-light:#cffafe;
+  --green:#15803d; --green-light:#dcfce7;
+  --blue:#2563eb; --blue-light:#eff6ff;
+  --gray-50:#f8fafc; --gray-100:#f1f5f9; --gray-200:#e2e8f0;
+  --gray-300:#cbd5e1; --gray-500:#64748b; --gray-700:#334155; --gray-900:#0f172a;
+  --code-bg:#1e293b; --radius:12px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.10),0 2px 4px -2px rgba(0,0,0,.10);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--gray-50); color:var(--gray-900);
+  font-size:15px; line-height:1.8; -webkit-font-smoothing:antialiased;
+}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+code{background:var(--gray-100);border:1px solid var(--gray-200);border-radius:5px;padding:1px 5px;font-size:.88em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{
+  background:var(--code-bg);color:#e2e8f0;border-radius:var(--radius);
+  padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.6;margin:14px 0;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+strong{color:var(--gray-900)}
+.wrapper{display:flex;max-width:1240px;margin:0 auto;padding:0 24px;gap:48px;align-items:flex-start}
+main{flex:0 1 840px;width:100%;max-width:840px;min-width:0;margin:0 auto;padding:40px 0 80px}
+aside{width:250px;flex:0 0 250px;order:-1;padding:40px 0;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+.toc{font-size:13px;padding-right:6px}
+@media(min-width:1440px){
+  .wrapper{display:block;max-width:none;padding:0}
+  main{padding:40px 24px 80px}
+  aside{position:fixed;left:24px;top:0;width:250px;height:100vh;overflow-y:auto;padding:40px 0;max-height:none;order:0}
+}
+.toc-title{font-weight:700;font-size:13px;letter-spacing:.5px;color:var(--gray-500);margin-bottom:12px}
+.toc a{display:block;padding:3.5px 0 3.5px 12px;border-left:2px solid var(--gray-200);color:var(--gray-700);transition:.15s;margin-bottom:1px}
+.toc a:hover{border-color:var(--primary);color:var(--primary);text-decoration:none}
+.toc a.sub{padding-left:24px;font-size:12px;color:var(--gray-500)}
+
+.hero{margin-bottom:28px;padding:34px 34px 30px;background:linear-gradient(135deg,#0f766e 0%,#134e4a 60%,#1e3a5f 100%);border-radius:16px;color:#fff;box-shadow:var(--shadow-md)}
+.hero h1{font-size:26px;line-height:1.4;margin-bottom:10px;font-weight:800;letter-spacing:.3px}
+.hero .subtitle{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hero .subtitle span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);padding:3px 10px;border-radius:999px;font-size:12px}
+.hero .desc{margin-top:16px;font-size:14px;color:rgba(255,255,255,.88);line-height:1.8}
+
+section{margin-bottom:52px}
+h2{font-size:21px;margin:0 0 16px;padding-bottom:12px;border-bottom:2px solid var(--gray-200);display:flex;align-items:center;gap:10px;scroll-margin-top:20px}
+h2 .num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:var(--primary);color:#fff;font-size:15px;flex-shrink:0}
+h3{font-size:16.5px;margin:26px 0 10px;color:var(--gray-900)}
+h3::before{content:"";display:inline-block;width:4px;height:15px;background:var(--primary);border-radius:2px;margin-right:9px;vertical-align:-2px}
+h4{font-size:14.5px;margin:18px 0 8px;color:var(--primary-dark)}
+p{margin:9px 0}
+ul,ol{margin:10px 0 10px 24px}
+li{margin:5px 0}
+.lead{font-size:16px;color:var(--gray-700);margin:6px 0 16px;line-height:1.85}
+
+.callout{border-radius:var(--radius);padding:14px 18px;margin:16px 0;border-left:4px solid;font-size:14px;line-height:1.8}
+.callout .tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.4px;padding:1px 9px;border-radius:999px;margin-right:8px;vertical-align:1px}
+.analogy{background:var(--cyan-light);border-color:var(--cyan)}
+.analogy .tag{background:var(--cyan);color:#fff}
+.pitfall{background:var(--amber-light);border-color:var(--amber)}
+.pitfall .tag{background:var(--amber);color:#fff}
+.exam{background:var(--rose-light);border-color:var(--rose)}
+.exam .tag{background:var(--rose);color:#fff}
+.keybox{background:var(--primary-light);border-color:var(--primary)}
+.keybox .tag{background:var(--primary);color:#fff}
+.note{background:var(--gray-100);border-color:var(--gray-300)}
+.note .tag{background:var(--gray-500);color:#fff}
+.why{background:var(--blue-light);border-color:var(--blue)}
+.why .tag{background:var(--blue);color:#fff}
+
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+th{background:var(--primary-dark);color:#fff;text-align:left;padding:9px 12px;font-weight:600;font-size:13px}
+td{padding:9px 12px;border-top:1px solid var(--gray-200);vertical-align:top;line-height:1.7}
+tr:nth-child(even) td{background:var(--gray-50)}
+td.hl{background:var(--primary-light)!important;font-weight:600;color:var(--primary-dark)}
+
+.io{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.io div{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:11px 14px;font-size:13.5px;box-shadow:var(--shadow)}
+.io b{display:block;font-size:12px;color:var(--gray-500);letter-spacing:.5px;margin-bottom:3px}
+
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0;font-size:13px}
+.flow .step{background:#fff;border:1px solid var(--gray-300);border-radius:8px;padding:5px 11px;box-shadow:var(--shadow)}
+.flow .step.cam{border-color:var(--accent);background:var(--accent-light)}
+.flow .step.fpga{border-color:var(--cyan);background:var(--cyan-light)}
+.flow .step.gpu{border-color:var(--green);background:var(--green-light)}
+.flow .step.cpu{border-color:var(--gray-300);background:var(--gray-100)}
+.flow .arrow{color:var(--gray-500)}
+
+.terms{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.term{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);font-size:13px;line-height:1.7}
+.term .t-name{font-weight:700;color:var(--primary-dark);font-size:13.5px;margin-bottom:3px}
+.term .t-en{color:var(--gray-500);font-weight:400;font-size:11.5px;margin-left:4px}
+
+.steps{counter-reset:s;margin:14px 0}
+.steps>.step{position:relative;padding:10px 0 10px 44px;border-bottom:1px dashed var(--gray-300);font-size:13.8px}
+.steps>.step:last-child{border-bottom:none}
+.steps>.step::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:12px;width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.step b{color:var(--primary-dark)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.stat{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:13px 14px;box-shadow:var(--shadow)}
+.stat .v{font-size:21px;font-weight:800;line-height:1.2}
+.stat .l{font-size:11.5px;color:var(--gray-500);margin-top:3px}
+.g{color:var(--primary)} .b{color:var(--blue)} .o{color:var(--amber)} .p{color:var(--accent)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.box{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:14px 16px;font-size:13.2px;line-height:1.75;box-shadow:var(--shadow)}
+.box b{display:block;font-size:13.5px;margin-bottom:4px}
+
+details{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:12px 16px;margin:10px 0;box-shadow:var(--shadow)}
+details summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--gray-900);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"▸";color:var(--primary);margin-right:8px;display:inline-block;transition:.15s}
+details[open] summary::before{transform:rotate(90deg)}
+details .ans{margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-300);font-size:13.5px;color:var(--gray-700)}
+
+.mnemonic{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.mnemonic div{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:12px 10px;text-align:center;box-shadow:var(--shadow)}
+.mnemonic .m-num{font-size:11px;color:var(--gray-500);letter-spacing:1px}
+.mnemonic .m-word{font-weight:800;color:var(--primary-dark);font-size:15px;margin:2px 0 2px}
+.mnemonic .m-desc{font-size:11.5px;color:var(--gray-500);line-height:1.5}
+
+footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--gray-200);color:var(--gray-500);font-size:12.5px;line-height:1.8}
+.small{font-size:12.5px;color:var(--gray-500)}
+.tagchip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--gray-100);border:1px solid var(--gray-200);color:var(--gray-700);margin-left:6px;vertical-align:1px}
+
+@media(max-width:1000px){
+  .wrapper{flex-direction:column;padding:0 14px;gap:0}
+  aside{width:auto;flex:0 0 auto;order:-1;padding:20px 0 0;position:static;max-height:none;overflow:visible}
+  .toc{display:flex;flex-wrap:wrap;gap:2px 14px;border-bottom:1px solid var(--gray-200);padding-bottom:12px}
+  .toc-title{width:100%;margin-bottom:6px}
+  .toc a{border-left:none;padding:2px 0;font-size:12.5px}
+  .toc a.sub{display:none}
+  main{max-width:100%;padding-top:24px}
+  .hero{padding:24px 20px}
+  .hero h1{font-size:21px}
+  .terms,.io,.grid2{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .mnemonic{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrapper">
+<main>
+
+<div class="hero">
+  <h1>3A 算法：AE × AWB × AF<br>相机如何"自己调好"——零基础讲解</h1>
+  <div class="subtitle">
+    <span>📅 2026-12</span>
+    <span>🎯 复合阵列超高分辨率相机</span>
+    <span>🧩 AE · AWB · AF</span>
+    <span>🛠 FPGA 端实现视角</span>
+    <span>📚 承接《复合阵列相机》《亿级像素》</span>
+  </div>
+  <div class="desc">这份文档假设你<strong>没接触过相机 ISP</strong>。读完你应该能回答三个问题：3A 到底是哪三个"自动"、每一路相机内部怎么闭环、为什么到了 16 路复合阵列里 3A 会变成一个全新的问题——以及，一周实验里我们怎么在达芬奇Pro 上把 3A 演示出来。</div>
+</div>
+
+<section id="overview">
+<h2><span class="num">0</span>30 秒速览</h2>
+<p class="lead">三个问题，三句话。后面每一节都是这三句话的展开。</p>
+<table>
+<tr><th>问题</th><th>一句话答案</th><th>展开</th></tr>
+<tr>
+  <td><strong>3A 是什么？</strong></td>
+  <td>相机在拍照前做的三次<strong>自适应调节</strong>：<strong>AE 管亮度、AWB 管颜色、AF 管清晰度</strong>。它们不改变世界，只改变相机自己的参数。</td>
+  <td>§1–§4</td>
+</tr>
+<tr>
+  <td><strong>每一路相机内部怎么闭环？</strong></td>
+  <td>都是"<strong>统计 → 决策 → 执行 → 下一帧再统计</strong>"的反馈环：AE 看画面亮度调曝光/增益，AWB 看颜色调 R/B 增益，AF 看对焦评价函数调镜片位置。</td>
+  <td>§2–§4、§6</td>
+</tr>
+<tr>
+  <td><strong>为什么 16 路阵列里 3A 是新问题？</strong></td>
+  <td>每路各自 3A 会"各调各的"——接缝处亮度/颜色不一致；必须<strong>逐路统计、全局决策、同步曝光</strong>，还要和 NUC、光度对齐分工，避免"你调我也调"。</td>
+  <td>§5</td>
+</tr>
+</table>
+
+<table>
+<tr><th>3A</th><th>全称</th><th>解决什么问题</th><th>调什么</th><th>怎么算"调好了"</th></tr>
+<tr><td class="hl">AE</td><td>Auto Exposure<br>自动曝光</td><td>画面太黑、太亮、忽明忽暗</td><td>曝光时间、模拟增益、数字增益</td><td>平均亮度接近目标值；过曝/欠曝比例可接受；收敛且不振荡</td></tr>
+<tr><td class="hl">AWB</td><td>Auto White Balance<br>自动白平衡</td><td>白色物体偏黄 / 偏蓝（色温变化）</td><td>R / B 通道增益</td><td>白点回到中性；色差 ΔE 下降</td></tr>
+<tr><td class="hl">AF</td><td>Auto Focus<br>自动对焦</td><td>画面发虚、目标边缘不锐利</td><td>镜头对焦位置（对焦马达）</td><td>对焦评价函数达到峰值；对焦点回到目标上</td></tr>
+</table>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+<strong>AE 让画面"不黑不白"，AWB 让白色"真的是白"，AF 让画面"不虚"。</strong>三者都是闭环控制——相机每一帧都在"看自己拍得怎么样，然后调整自己"。
+</div>
+</section>
+
+<section id="why">
+<h2><span class="num">1</span>为什么相机需要"自己调"：先建立直觉</h2>
+
+<p class="lead">人眼天生就会这三件事，所以我们很少意识到它们有多难。相机没有大脑，只能靠算法把这三件事"补"回来。</p>
+
+<h3>1.1 人眼的三次自动调节</h3>
+<div class="terms">
+  <div class="term">
+    <div class="t-name">从电影院走到阳光下<span class="t-en">≈ AE</span></div>
+    刚出门觉得刺眼，几秒钟后瞳孔缩小、画面不再白花花——你的眼睛在自动"调曝光"。相机不会，固定曝光在暗处全黑、在亮处全白。
+  </div>
+  <div class="term">
+    <div class="t-name">一张白纸永远是"白"的<span class="t-en">≈ AWB</span></div>
+    黄昏的暖光、办公室的日光灯、阴天的冷光——白纸反射的光其实颜色完全不同，但你的大脑把它"校正"成白色。相机会老老实实拍成偏黄或偏蓝。
+  </div>
+  <div class="term">
+    <div class="t-name">眯起眼睛看远处招牌<span class="t-en">≈ AF</span></div>
+    眯眼会减少弥散、让成像更清楚；相机靠移动镜片（或改变镜组位置）把目标"对实"。对不准，边缘就发虚。
+  </div>
+  <div class="term">
+    <div class="t-name">无人值守的系统<span class="t-en">为什么必须自动</span></div>
+    监控、遥感、工业检测不会有人每帧手调参数；云层飘过、灯光变化、目标远近变化，参数必须自己跟着变——这就是 3A 存在的工程理由。
+  </div>
+</div>
+
+<h3>1.2 曝光三角：AE 手里的三个旋钮</h3>
+<p>相机决定"一张照片有多亮"，靠的是进光量。进光量由三个因素共同决定，俗称<strong>曝光三角</strong>：</p>
+<table>
+<tr><th>旋钮</th><th>作用</th><th>加大它的副作用</th><th>在相机里通常谁控制</th></tr>
+<tr><td><strong>曝光时间</strong><span class="tagchip">快门</span></td><td>感光的时间越长，收的光越多</td><td>运动目标拖影、手持抖动模糊</td><td>传感器寄存器（行/帧级）</td></tr>
+<tr><td><strong>光圈</strong></td><td>镜头开孔越大，进光越多</td><td>景深变浅；工业镜头常常固定光圈</td><td>镜头（多为手动/固定）</td></tr>
+<tr><td><strong>增益</strong><span class="tagchip">ISO</span></td><td>把电信号"放大"</td><td>噪声一起放大，画质变差</td><td>模拟增益在传感器；数字增益在 ISP</td></tr>
+</table>
+<div class="callout note">
+<span class="tag">工业相机里</span>
+光圈通常固定，所以 AE 实际只动两个旋钮：<strong>曝光时间</strong>和<strong>增益</strong>（模拟增益为主，数字增益兜底）。这也是我们后面讲 AE 控制环时默认的两个执行量。
+</div>
+
+<h3>1.3 色温：AWB 要对付的那个"看不见的变量"</h3>
+<p>同一个白色物体，在不同光源下反射出来的光，颜色其实不一样。物理上用<strong>色温</strong>（单位 K）描述：</p>
+<table>
+<tr><th>光源</th><th>大致色温</th><th>肉眼感觉</th><th>相机不校正时会怎样</th></tr>
+<tr><td>烛光 / 白炽灯</td><td>约 2000–3000 K</td><td>偏黄、偏暖</td><td>白纸拍成"黄纸"</td></tr>
+<tr><td>日光（正午）</td><td>约 5500–6500 K</td><td>接近中性</td><td>基本正常</td></tr>
+<tr><td>阴天 / 阴影</td><td>约 7000–10000 K</td><td>偏蓝、偏冷</td><td>白纸拍成"蓝纸"</td></tr>
+</table>
+<p>传感器的 R/G/B 三个通道对光谱的响应不同，色温一变，三个通道的读数比例就变。AWB 的任务就是<strong>把 R、G、B 的比例拉回"白色应该是 1:1:1"</strong>。</p>
+
+<h3>1.4 对焦：清晰度是可以"打分"的</h3>
+<p>镜头对焦不准时，一个点会在传感器上摊成一个"圆斑"（弥散圆），边缘变糊。对焦准确时，边缘最锐利、高频细节最多。所以 AF 的本质是：<strong>找一个对焦位置，让画面的"锐利程度"最高</strong>。而"锐利程度"是可以算出来的——这就是下一节的对焦评价函数。</p>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+<strong>3A = 三个闭环：AE 看亮度、AWB 看颜色、AF 看清晰度。</strong>每个闭环都是"测一测 → 算一算 → 调一调 → 下一帧再看"。
+</div>
+</section>
+
+<section id="ae">
+<h2><span class="num">2</span>AE 自动曝光：让画面"不黑不白"</h2>
+
+<p class="lead">AE 是 3A 里最常用、也最重要的一环。它决定后面所有算法"能不能看见目标"——曝光错了，NUC、背景抑制、检测全都白做。</p>
+
+<h3>2.1 原理一句话</h3>
+<p><strong>AE 每帧统计画面的亮度，和目标亮度比一比，差多少就调多少曝光参数，让下一帧更接近目标。</strong>目标亮度通常取"中灰"附近（例如 8 bit 下的 118/255，约 18% 反射率），既给高光留余量，也给暗部留余量。</p>
+
+<pre>一帧图像 ─► [统计] 均值 / 直方图 / 饱和比例
+        ─► [误差] e = 目标亮度 − 当前亮度
+        ─► [控制器] 步进 / P / PI / PID
+        ─► [执行] 新的曝光时间 / 模拟增益 / 数字增益
+        ─► 下一帧生效 ──────────────┐
+                                     │
+        ┌────────────────────────────┘
+        └─► 回到统计（闭环）</pre>
+
+<h3>2.2 测光：亮度到底怎么统计</h3>
+<table>
+<tr><th>测光方式</th><th>做法</th><th>优点</th><th>缺点 / 适用</th></tr>
+<tr><td><strong>全画面平均</strong></td><td>所有像素求均值</td><td>简单、稳定</td><td>大面积亮天空/暗地面会带偏</td></tr>
+<tr><td><strong>中心加权</strong></td><td>中心区域权重大、边缘权重小</td><td>符合"主体在中间"的假设</td><td>目标不在中心时不准</td></tr>
+<tr><td><strong>点测光</strong></td><td>只看画面中一小块</td><td>能锁住特定目标</td><td>容易受局部极值影响</td></tr>
+<tr><td><strong>分区/矩阵测光</strong></td><td>把画面分成若干块，各自统计再加权</td><td>兼顾亮暗区域</td><td>参数多，需要调</td></tr>
+<tr><td class="hl"><strong>直方图统计</strong></td><td>统计亮度分布，看均值、中位数、过曝/欠曝像素比例</td><td>信息最全；能同时防过曝与欠曝</td><td>存储/逻辑稍多（256 个 bin 就够）</td></tr>
+</table>
+<div class="callout pitfall">
+<span class="tag">坑</span>
+只用"平均亮度"会被极端场景骗：一个亮着灯的夜晚画面，平均亮度可能刚好达标，但 30% 像素已经过曝。工程上通常<strong>均值 + 饱和比例 + 欠曝比例</strong>一起看，任何一项越界都触发调整。
+</div>
+
+<h3>2.3 执行：先动曝光时间，再动增益</h3>
+<p>AE 算出的"要变亮/变暗多少"，最终落到两个执行量上。工程上的优先级几乎总是：</p>
+<div class="steps">
+  <div class="step"><b>先调曝光时间。</b>曝光时间变长只会增加信号，不放大噪声，画质最好。但受帧周期限制：25 fps 下帧周期 40 ms，曝光时间最多约 40 ms（还要留读出时间）。</div>
+  <div class="step"><b>曝光时间到上限/下限后，再调模拟增益。</b>模拟增益在传感器内部放大信号，噪声增加相对可控；数字增益在 ISP 里乘系数，噪声和量化损失都会被放大，是最后手段。</div>
+  <div class="step"><b>两者都有上下限。</b>到极限还调不动，就接受过曝或欠曝，并在状态寄存器里报告"AE 饱和"——让上层知道当前画面不可信。</div>
+</div>
+
+<h3>2.4 控制回路：别调过头</h3>
+<p>最朴素的做法是"一步到位"：算出目标/当前的比值，直接把曝光参数乘上去。但真实系统里更常用<strong>带阻尼的步进控制</strong>或 <strong>PI/PID</strong>，因为：</p>
+<ul>
+<li>传感器响应不是严格线性（有暗电平、饱和、gamma）；</li>
+<li>一步到位容易在目标值附近来回振荡（画面忽明忽暗）；</li>
+<li>场景本身在变，控制器要"跟得上但别过冲"。</li>
+</ul>
+<p>工程上三个常用小技巧：</p>
+<table>
+<tr><th>技巧</th><th>做法</th><th>解决什么</th></tr>
+<tr><td><strong>死区</strong></td><td>误差小于 ±3% 就不调</td><td>防止在目标附近抖</td></tr>
+<tr><td><strong>限速</strong></td><td>每帧最多把曝光参数变 ±20%</td><td>防止一个虚警/闪光把画面拉爆</td></tr>
+<tr><td><strong>滞回</strong></td><td>变亮和变暗用不同阈值</td><td>防止临界点反复切换</td></tr>
+</table>
+
+<h3>2.5 高速相机下，AE 多了三条硬约束</h3>
+<table>
+<tr><th>约束</th><th>为什么</th><th>对 AE 的影响</th></tr>
+<tr><td><strong>帧周期</strong></td><td>25 fps → 每帧只有 40 ms</td><td>曝光时间上限被帧周期锁死；暗场景只能靠增益</td></tr>
+<tr><td><strong>运动模糊</strong></td><td>目标在动，曝光越长拖影越重</td><td>高速目标要求短曝光 → 信号弱 → 更依赖增益 → 噪声上升</td></tr>
+<tr><td><strong>频闪</strong></td><td>日光灯以 100 Hz（50 Hz 电网）闪烁</td><td>曝光时间取 10 ms 的整数倍，避免每帧亮度不同（工频闪烁）</td></tr>
+</table>
+<div class="callout why">
+<span class="tag">为什么和全局快门有关</span>
+卷帘快门逐行曝光，画面不同行曝光时刻不同——运动目标会"歪"，多路拼接时更难对齐。全局快门所有像素同一时刻曝光，<strong>3A 的"同一曝光时刻"假设才成立</strong>，多路同步也才简单。所以阵列相机几乎必然选全局快门，AE 的同步也依赖它。
+</div>
+
+<h3>2.6 FPGA 映射与验收指标</h3>
+<ul>
+<li><strong>统计引擎</strong>：行流式累加（sum、sum²）、256 bin 直方图（1–2 块 BRAM）、过曝/欠曝计数器、ROI 窗口计数器；每帧结束时锁存一份统计快照。</li>
+<li><strong>控制环</strong>：定点 PI/PID 或步进状态机，每帧更新一次；输出曝光时间与增益寄存器值。</li>
+<li><strong>执行</strong>：有相机时通过 I2C/SPI 写传感器寄存器（曝光/增益）；纯数字链路时在 ISP 里乘数字增益。</li>
+<li><strong>指标</strong>：收敛帧数（如 ≤10 帧）、超调（&lt;10%）、稳态误差（&lt;5%）、不振荡；过曝像素比例低于阈值。</li>
+</ul>
+<div class="callout exam">
+<span class="tag">算一笔账</span>
+AE 本身<strong>不增加多少带宽</strong>：统计只读像素流、写几个寄存器，代价是"每帧一次的累加 + 一个控制状态机"。真正的成本在<strong>和传感器的交互</strong>（I2C 时序、寄存器生效时机、多路同步），以及<strong>控制策略的调参</strong>。所以 FPGA 实现 AE 的关键不是算力，而是"统计点选在哪、增益在哪一级生效、和 sensor 的时序怎么对齐"。
+</div>
+</section>
+
+<section id="awb">
+<h2><span class="num">3</span>AWB 自动白平衡：让白色"真的是白"</h2>
+
+<p class="lead">AWB 只对彩色相机有意义。它解决的是"光源色温变化导致颜色偏"的问题——但注意，它<strong>不改变真实颜色</strong>，只把"白色"锚定回中性。</p>
+
+<h3>3.1 原理一句话</h3>
+<p><strong>AWB 假设画面里"应该有一块中性色"（通常假设整体平均反射率是灰的，或最亮处是白的），据此估计 R、G、B 三个通道需要乘多少增益，让白色回到 1:1:1。</strong></p>
+
+<h3>3.2 三种经典算法</h3>
+<table>
+<tr><th>算法</th><th>核心假设</th><th>做法</th><th>优点</th><th>缺点</th></tr>
+<tr><td><strong>灰世界</strong><span class="tagchip">Gray World</span></td><td>整幅画面的平均颜色是灰色</td><td>R/B 增益 = G 均值 ÷ R 均值（B 同理）</td><td>简单、便宜、FPGA 极易实现</td><td>画面大面积单色（草地、蓝天）会偏</td></tr>
+<tr><td><strong>白点 / Max-RGB</strong><span class="tagchip">White Patch</span></td><td>画面最亮的点应该是白色</td><td>用 R/G/B 各自最大值估计光源</td><td>对高光白物体有效</td><td>噪声/饱和点会误导</td></tr>
+<tr><td><strong>色温曲线 / 预设</strong></td><td>已知光源类型</td><td>按色温查表给固定增益；或与灰世界混合</td><td>稳定、可控</td><td>需要标定；场景变化要切换</td></tr>
+</table>
+<pre>灰世界（最常用、最容易上 FPGA）:
+  R_gain = mean(G) / mean(R)
+  B_gain = mean(G) / mean(B)
+  输出: R' = R × R_gain,  G' = G,  B' = B × B_gain</pre>
+
+<h3>3.3 怎么评价"白平衡调好了"</h3>
+<ul>
+<li><strong>白点误差</strong>：拍摄标准白板，校正后 R/G/B 的平均值应接近 1:1:1；</li>
+<li><strong>色差 ΔE</strong>：校正前后与参考色的 CIELAB 色差，ΔE 越小越好（工程上常看下降比例）；</li>
+<li><strong>主观检查</strong>：白纸、灰卡、肤色是否自然（工业检测里以客观指标为主）。</li>
+</ul>
+
+<h3>3.4 彩色 / 红外两个分支</h3>
+<div class="grid2">
+  <div class="box"><b>彩色相机（可见光 + Bayer）</b>AWB 全套适用：灰世界/白点估计 R/B 增益；Bayer 域统计要注意对 R/G/B 分别取样；校正要在去马赛克（demosaic）之前或线性域里做，避免 gamma 破坏比例。</div>
+  <div class="box"><b>红外 / 灰度相机</b>单通道，<strong>没有"颜色"可校</strong>——AWB 不适用（或退化为"通道增益一致性"）。此时 3A 实际只剩 AE（+ 视镜头的 AF）。这正是一周实验里"红外分支裁掉 AWB"的原因。</div>
+</div>
+
+<h3>3.5 AWB 与"光度对齐"不是一回事</h3>
+<div class="callout keybox">
+<span class="tag">关键分工</span>
+<strong>AWB 管"颜色"（通道与通道之间，R/B 相对 G），光度对齐管"亮度"（路与路之间，整体增益/偏置 g,o）。</strong>两者都在做"增益"，但作用域和目的完全不同：AWB 让同一路里的白色不变色；光度对齐让 16 路拼在一起时没有亮度台阶。混淆这两者，就会"按亮度对齐把颜色也拉歪"。
+</div>
+</section>
+
+<section id="af">
+<h2><span class="num">4</span>AF 自动对焦：让画面"不虚"</h2>
+
+<p class="lead">AF 在消费相机里是标配，但在工业/科研相机里要分情况：固定工作距离、大景深、远距成像的系统，往往<strong>根本不需要实时 AF</strong>。所以这一节既要讲原理，也要讲"什么时候可以不做"。</p>
+
+<h3>4.1 原理一句话</h3>
+<p><strong>AF 用某个"对焦评价函数"给画面清晰度打分，然后调整镜片位置，找到分数最高的那个位置。</strong></p>
+
+<h3>4.2 对比度 AF：爬山找峰值</h3>
+<p>把画面（或 ROI）里的高频成分累加起来——比如相邻像素梯度的绝对值之和、拉普拉斯响应能量——就得到"对焦评价函数值"。它随镜片位置变化通常呈<strong>单峰曲线</strong>：</p>
+<pre>对焦评价值
+   ▲
+   │            ╱╲
+   │          ╱    ╲
+   │        ╱        ╲
+   │      ╱            ╲
+   └────┴──────────────┴──────► 镜片位置
+        远焦      最佳焦点      近焦</pre>
+<ul>
+<li><strong>搜索策略</strong>：从当前位置出发，比较前后两个方向的分数，往分数变大的方向走（爬山）；跨过峰值后回退并缩小步长，直到精度足够。</li>
+<li><strong>窗口选择</strong>：只对目标所在 ROI 打分，避免背景干扰；窗口太小会被噪声带偏。</li>
+<li><strong>速度</strong>：一次完整搜索要移动镜片多次，消费相机靠预测和相位信息加速；工业场景若需快速对焦，常用"预标定 + 少量微调"。</li>
+</ul>
+
+<h3>4.3 相位 AF：一步算出"差多远"</h3>
+<p>在传感器上放特殊像素（或分光），把一束光分成两半，比较两个"像"的错位量，直接反推出离焦距离和方向。优点是<strong>不用来回搜索</strong>，一次就能算出往哪调、调多少；缺点是需要传感器/光学支持。手机上的"双核对焦"就是这类。</p>
+
+<h3>4.4 阵列相机怎么对焦：先问构型</h3>
+<table>
+<tr><th>构型</th><th>对焦方式</th><th>说明</th></tr>
+<tr><td><strong>共光路焦平面拼接</strong><span class="tagchip">优先</span></td><td>一个镜头、一个焦平面——<strong>全局对焦</strong></td><td>所有传感器共享同一个像面，调一次镜片全体一起清晰；不需要逐路 AF</td></tr>
+<tr><td><strong>多镜头复眼阵列</strong></td><td>每路内参不同——逐镜 AF 或主从 AF</td><td>各镜头独立对焦，还要保证路间一致性；标定和机械复杂度都高</td></tr>
+<tr><td><strong>固定工作距离 / 大景深</strong></td><td>固定焦距，<strong>不需要 AF</strong></td><td>远距遥感、工业定距检测常见；把景深设计够即可</td></tr>
+</table>
+<div class="callout note">
+<span class="tag">对我们项目</span>
+复合阵列远距弱目标追踪大概率是<strong>共光路焦平面 + 固定焦距</strong>：AF 可能根本不在任务范围内。但老师既然把 3A 作为重点，文档里必须把 AF 的原理、阵列适用性和"何时不需要"讲清楚——这是"理解深度"的体现。是否真要做 AF，列入向老师确认的问题（§7.5）。
+</div>
+</section>
+
+<section id="array">
+<h2><span class="num">5</span>阵列相机里的 3A：从"三个自动"到"十六路一致"</h2>
+
+<p class="lead">单路相机的 3A 是三个独立闭环；到了 16 路复合阵列，3A 多出一个<strong>全局一致性</strong>问题——这是本份文档最重要的部分。</p>
+
+<h3>5.1 逐路 3A 会"各调各的"</h3>
+<p>假设 16 路各自独立做 AE：同一天空下，有的路对着亮云、有的路对着暗地面，各自收敛到自己的"目标亮度"。结果拼起来：<strong>接缝两边亮度不一样，出现台阶</strong>。AWB 同理：不同镜头的镀膜/传感器响应略有差异，逐路自动调整会让接缝两边颜色不同。</p>
+<table>
+<tr><th>策略</th><th>做法</th><th>优点</th><th>缺点</th></tr>
+<tr><td><strong>完全逐路</strong></td><td>每路独立 AE/AWB</td><td>每路都"局部最亮/最准"</td><td>接缝亮度/颜色不一致，拼接质量差</td></tr>
+<tr><td><strong>全局统一</strong></td><td>所有路共用一个曝光/增益</td><td>路间绝对一致</td><td>局部过曝/欠曝（某路对着太阳）</td></tr>
+<tr><td class="hl"><strong>主从 + 一致性约束</strong></td><td>选参考路（或统计中位数）定全局目标，逐路增益在允许范围内微调</td><td>整体一致、局部可救</td><td>控制逻辑复杂，需要仲裁</td></tr>
+</table>
+
+<h3>5.2 同步：3A 的"同一时刻"假设</h3>
+<p>AE 假设"这一帧的曝光参数对应这一帧的画面"。16 路如果不同步曝光：</p>
+<ul>
+<li>同一时刻各路的亮度不同 → 全局 AE 统计失真；</li>
+<li>运动目标在不同路的成像时刻不同 → 拼接出现"鬼影"；</li>
+<li>高速场景下，几毫秒的相位差就足以让目标跨过接缝时对不上。</li>
+</ul>
+<p><strong>做法</strong>：FPGA 产生全局触发（同步曝光/读出），帧号与硬件时戳随数据流携带；AE/AWB 的寄存器更新也在帧边界统一生效（有些传感器支持 group hold，可一次写多路、同一帧生效）。</p>
+
+<h3>5.3 三层辐射账：3A / NUC / 光度对齐各管什么</h3>
+<p>这是阵列相机最容易"打架"的地方。工程上要明确分成三层，各自的作用域、更新频率和目的：</p>
+<table>
+<tr><th>层</th><th>作用域</th><th>更新频率</th><th>典型手段</th><th>管什么</th><th>和别层的关系</th></tr>
+<tr><td class="hl"><strong>3A 增益</strong></td><td>通道级 / 路级</td><td>每帧或每几十帧（快）</td><td>AE 曝光/增益；AWB R/B 增益</td><td>场景亮度、光源色温</td><td>快变；会随场景漂</td></tr>
+<tr><td class="hl"><strong>NUC</strong></td><td>像素级（路内）</td><td>标定 / 慢速</td><td>两点校正 Y=(X−B)·G</td><td>像素间灵敏度差异（FPN）</td><td>NUC 参数在固定 3A 增益下标定，否则要归一化</td></tr>
+<tr><td class="hl"><strong>光度对齐</strong></td><td>路级（路间）</td><td>标定 / 慢速</td><td>每路 (g, o)</td><td>路与路的亮度一致性</td><td>在 AWB 之后做，只对齐亮度，不碰颜色</td></tr>
+</table>
+<div class="callout pitfall">
+<span class="tag">坑：三层互相抵消</span>
+① NUC 用某一曝光增益下拍的平场标定，AE 后来把增益改了——NUC 参数就不再匹配，需要"增益归一"或定期复标；② 光度对齐若按通道各自对齐，会把 AWB 的颜色校正抵消掉——所以光度对齐只对齐亮度（或用同一个 g 作用到 R/G/B）；③ AWB 调 R/B 增益会改变通道均值，让 AE 的亮度统计跟着变——两个环路的<strong>时间常数</strong>要错开（AWB 通常比 AE 慢）。
+</div>
+
+<h3>5.4 ISP 里的先后顺序</h3>
+<pre>Sensor ─► [坏点] ─► [NUC] ─► [渐晕] ─► [3A 统计] ─► AE/AWB 决策
+       ─► [3A 增益应用] ─► [几何/重采样] ─► [拼接：光度对齐+羽化] ─► 输出
+             │                │                  │
+          统计点：坏点/NUC 后更干净      增益作用点：线性域     光度对齐：只在路间、慢速
+</pre>
+<p>说明：不同实现的顺序可能不同，但两条原则不变——<strong>统计点固定</strong>（每帧都从同一位置取数，控制环才稳定）、<strong>增益作用点明确</strong>（AWB 在 gamma 前的线性域，否则比例被非线性破坏）。</p>
+
+<div class="callout keybox">
+<span class="tag">一句话</span>
+单路 3A 是"三个自动"；阵列 3A 是"<strong>逐路测、全局定、慢对齐</strong>"——快环（AE/AWB）负责适应场景，慢环（NUC/光度对齐）负责保持 16 路一致。
+</div>
+</section>
+
+<section id="fpga">
+<h2><span class="num">6</span>FPGA 怎么实现 3A：统计引擎 + 控制环</h2>
+
+<p class="lead">3A 在 FPGA 里的实现其实不重：<strong>统计是流式的，控制是每帧一次的</strong>。难的是和传感器/阵列的时序配合。</p>
+
+<h3>6.1 统计引擎（AE / AWB 共用）</h3>
+<table>
+<tr><th>统计量</th><th>实现</th><th>资源</th><th>用途</th></tr>
+<tr><td>亮度和 / 均值</td><td>行流式累加器，帧末除法（或移位近似）</td><td>几个加法器 + 一个除法/乘法</td><td>AE 主指标</td></tr>
+<tr><td>亮度平方和</td><td>与均值一起算，得方差/标准差</td><td>1 个乘法器</td><td>判断画面波动、噪声</td></tr>
+<tr><td>直方图（256 bin）</td><td>双口 BRAM，像素值作地址 +1</td><td>1–2 块 BRAM</td><td>过曝/欠曝比例、中位数</td></tr>
+<tr><td>饱和/欠曝计数</td><td>比较器 + 计数器</td><td>很少</td><td>高光保护</td></tr>
+<tr><td>ROI 统计（可选）</td><td>行列窗口计数器 + 累加使能</td><td>几个计数器</td><td>点测光/主体测光</td></tr>
+<tr><td>R/G/B 通道和（彩色）</td><td>按 Bayer 相位分三路累加</td><td>3 个累加器</td><td>AWB 灰世界</td></tr>
+</table>
+
+<h3>6.2 控制环</h3>
+<ul>
+<li><strong>每帧一次</strong>：帧结束时锁存统计快照，控制状态机在帧消隐期算新参数，下一帧生效（延迟 = 1 帧）。</li>
+<li><strong>定点化</strong>：误差、增益、步长都用 Q 格式定点；PI 的积分项要限幅，防止"积到饱和"。死区 + 限速 + 滞回（§2.4）都在这一级实现。</li>
+<li><strong>多路仲裁</strong>：16 路时，先把各路统计汇总（均值/中位数/参考路），再做一次全局决策，最后把增益分发回各路。</li>
+</ul>
+
+<h3>6.3 和传感器的接口</h3>
+<ul>
+<li><strong>I2C / SPI 主机</strong>：写曝光时间、模拟增益等寄存器；要处理"写生效时机"（多数传感器在帧边界生效）。</li>
+<li><strong>Group hold（组保持）</strong>：支持的话，可把多路传感器的寄存器更新"锁"在同一帧生效——阵列同步的关键。</li>
+<li><strong>纯数字链路</strong>（例如测试图回放）：没有真实传感器，AE 的"执行"就变成在 ISP 里乘一个数字增益——这正是我们一周实验里"模拟曝光"的做法。</li>
+</ul>
+
+<h3>6.4 资源量级</h3>
+<div class="stats">
+  <div class="stat"><div class="v g">&lt;2–3%</div><div class="l">LUT/FF（统计+控制）</div></div>
+  <div class="stat"><div class="v b">1–2 块</div><div class="l">BRAM（直方图/缓冲）</div></div>
+  <div class="stat"><div class="v o">2–4 个</div><div class="l">DSP（乘加/除法近似）</div></div>
+  <div class="stat"><div class="v p">1 帧</div><div class="l">控制延迟（帧级）</div></div>
+</div>
+<p class="small">以上为演示/单路量级的粗估；16 路主要增加的是统计汇总逻辑，不是每路一份完整控制环。</p>
+
+<h3>6.5 FPGA 和 CPU 怎么分工</h3>
+<p>3A 天然适合"<strong>FPGA 做统计与确定性控制，CPU 做策略与界面</strong>"：FPGA 每帧雷打不动地出统计数据、执行控制；CPU 负责模式切换、参数整定、把 AE 曲线画给人看。复杂策略（多分区权重、场景识别）可以放 CPU，通过寄存器读写。这与两篇异构论文的"按角色切分"是同一方法论。</p>
+</section>
+
+<section id="demo">
+<h2><span class="num">7</span>我们的一周实验怎么演示 3A</h2>
+
+<p class="lead">板子明天才到，且摄像头模块不一定随板。所以实验按两个分支设计：<strong>无相机分支（必做）</strong>和<strong>有相机分支（加分）</strong>。核心思路是：3A 的算法级闭环可以在没有真实传感器的情况下完整演示。</p>
+
+<div class="flow">
+  <span class="step cam">BRAM 测试图</span><span class="arrow">→</span>
+  <span class="step fpga">3A 统计</span><span class="arrow">→</span>
+  <span class="step fpga">AE/AWB 决策</span><span class="arrow">→</span>
+  <span class="step fpga">模拟增益</span><span class="arrow">→</span>
+  <span class="step fpga">矫正 × 拼接</span><span class="arrow">→</span>
+  <span class="step fpga">UART / ILA / HDMI</span>
+</div>
+
+<h3>7.1 无相机分支：用测试图"模拟曝光"</h3>
+<p>做法：PC 生成一组亮度不同的测试帧（或对同一帧乘不同系数，模拟"曝光不足/正常/过曝"），存进 BRAM 按帧序列回放。AE 统计引擎照常工作，控制器算出的增益<strong>乘到下一帧上</strong>——闭环就成立了，只是"曝光"是模拟的。</p>
+<pre>测试图序列: 暗(×0.25) → 偏暗(×0.5) → 正常(×1.0) → 过曝(×2.0)
+AE 闭环:    统计均值 → 误差 → 控制器 → 增益 → 作用于下一帧
+证据:       UART 打印每帧 mean/gain/状态；ILA 抓统计与增益波形；
+            曝光收敛曲线（帧号 vs 亮度）</pre>
+<div class="callout note">
+<span class="tag">诚实口径</span>
+这是<strong>"算法级闭环"</strong>：验证了统计、控制律、增益应用、时序与资源；它<strong>不等同于</strong>"真实传感器闭环"（需要相机调曝光寄存器）。汇报时要把这条边界说清楚——这正是"匹配度"的一部分。
+</div>
+
+<h3>7.2 有相机分支：真实 AE（加分项）</h3>
+<ul>
+<li>摄像头（如 OV5640）DVP 采集 → FPGA 统计 → I2C 写传感器曝光/增益寄存器 → 下一帧更亮/更暗；</li>
+<li>风险：寄存器映射与生效时机、DVP 时序、镜头固定焦距（AF 不可做）；</li>
+<li>定位：如果随板有摄像头且时间允许，作为 stretch；否则如实说明"依赖硬件到货情况"。</li>
+</ul>
+
+<h3>7.3 AWB / AF 分支</h3>
+<table>
+<tr><th>模块</th><th>无相机（必做）</th><th>有相机（可选）</th></tr>
+<tr><td><strong>AWB（彩色）</strong></td><td>彩色测试图（人为加色偏）→ 灰世界增益 → ΔE 前后对比；上板输出 R/B 增益与校正图</td><td>真实彩色画面下闭环；注意线性域与 Bayer 统计</td></tr>
+<tr><td><strong>AWB（红外/灰度）</strong></td><td>不适用，明确裁掉；文档说明原因</td><td>同左</td></tr>
+<tr><td><strong>AF</strong></td><td>PC 仿真：对清晰/模糊图算对焦评价函数，画单峰曲线；FPGA 可选做评价函数统计模块</td><td>镜头若固定焦距则不做，如实说明</td></tr>
+</table>
+
+<h3>7.4 验收指标与证据</h3>
+<table>
+<tr><th>指标</th><th>目标（建议值）</th><th>证据</th></tr>
+<tr><td>AE 收敛帧数</td><td>≤10 帧（30 fps 下 &lt;0.33 s）</td><td>UART 日志 / ILA 波形 / 收敛曲线</td></tr>
+<tr><td>AE 超调</td><td>&lt;10%</td><td>收敛曲线</td></tr>
+<tr><td>AE 稳态误差</td><td>&lt;5%</td><td>稳态帧统计</td></tr>
+<tr><td>AWB 色差改善</td><td>ΔE 下降 ≥50%（彩色分支）</td><td>校正前后对比图 + ΔE 数值</td></tr>
+<tr><td>资源开销</td><td>3A 逻辑 &lt;5% LUT、≤2 块 BRAM</td><td>Vivado 利用率报告</td></tr>
+<tr><td>控制延迟</td><td>1 帧（帧级）</td><td>ILA 时序 / 状态机说明</td></tr>
+</table>
+
+<h3>7.5 向老师确认的四个问题</h3>
+<div class="callout exam">
+<span class="tag">确认清单</span>
+① <strong>相机形态</strong>：可见光彩色，还是红外/灰度？（决定 AWB 是否存在）<br>
+② <strong>AF 是否在范围内</strong>：固定焦距/大景深系统可以不做实时 AF——本任务要不要？<br>
+③ <strong>3A 的位置</strong>：ISP 内部自研，还是传感器自带 3A（我们只做配合/验证）？<br>
+④ <strong>曝光同步方式</strong>：全局触发 + group hold，还是各路独立曝光后再光度对齐？
+</div>
+</section>
+
+<section id="qa">
+<h2><span class="num">8</span>老师可能追问（8 问，先自己想）</h2>
+
+<div class="callout exam">
+<span class="tag">Q1</span><strong>3A 为什么放在 FPGA，不放在 CPU/GPU？</strong><br>
+① 统计贴着像素流做，不需要把原图搬出去；② 每帧一次的确定性控制，延迟可数；③ 和矫正/拼接在同一像素流上，统计点固定、增益作用点明确。复杂策略（场景识别、参数整定）可以放 CPU，但"统计 + 执行"留在 FPGA 最省带宽、最确定。
+</div>
+<div class="callout exam">
+<span class="tag">Q2</span><strong>AE 和 AWB 会不会互相干扰？</strong><br>
+会，但可以管理：时间常数错开（AWB 慢于 AE）；统计域分开（亮度 vs 通道比例）；增益分级（AE 先动曝光/模拟增益，AWB 只动 R/B）；仲裁器保证同一帧不出现"你调亮、我调色"的大幅叠加。
+</div>
+<div class="callout exam">
+<span class="tag">Q3</span><strong>AWB 和光度对齐是不是重复劳动？</strong><br>
+不是。AWB 是路内通道级（R/B 相对 G），目的是白色不变色；光度对齐是路间整路级（g,o），目的是拼接无缝。作用域、快慢、目的都不同——三层辐射账（3A / NUC / 光度对齐）就是为此分的。
+</div>
+<div class="callout exam">
+<span class="tag">Q4</span><strong>红外相机为什么基本只有 AE？</strong><br>
+红外/灰度只有一个亮度通道，没有"颜色"可言，AWB 没有校正对象；AF 取决于镜头与工作距离（固定焦距系统也不需要）。所以红外相机的 3A 往往退化成"AE + 固定焦距"。
+</div>
+<div class="callout exam">
+<span class="tag">Q5</span><strong>全局快门对 3A 为什么重要？</strong><br>
+它保证所有像素（以及 16 路）在同一时刻曝光，AE 统计的"这一帧亮度"才有统一含义；拼接时运动目标才不会因各行/各路曝光时刻不同而错位。卷帘快门下，3A 和拼接都要额外补偿。
+</div>
+<div class="callout exam">
+<span class="tag">Q6</span><strong>一周实验没有相机，怎么证明 3A 做对了？</strong><br>
+分两层：算法级闭环（测试图序列 + 统计 + 控制 + 模拟增益，UART/ILA 证据，收敛曲线）+ 黄金模型比对（PC 端 numpy 实现同一控制律，逐帧对齐）。这与"真实传感器闭环"是两回事，汇报时明确边界——有相机再补真实闭环。
+</div>
+<div class="callout exam">
+<span class="tag">Q7</span><strong>3A 在拼接前还是拼接后？</strong><br>
+统计在每路矫正之后、拼接之前（数据干净、每路独立）；增益应用也在每路；路间一致性由"全局决策/仲裁"保证，残余亮度差交给拼接后的光度对齐兜底。绝不能"拼接后再对 16 路各自做 AE"——那会把接缝变成亮度台阶。
+</div>
+<div class="callout exam">
+<span class="tag">Q8</span><strong>共光路焦平面构型需要 AF 吗？</strong><br>
+不需要逐路 AF：一个镜头一个焦平面，调一次全体清晰。如果工作距离固定、景深够大，甚至可以完全不做实时 AF。多镜头复眼构型才需要逐镜对焦与一致性管理。
+</div>
+</section>
+
+<section id="quiz">
+<h2><span class="num">9</span>自测 8 题（先自己答，再点开）</h2>
+
+<details>
+<summary>1. 3A 分别指什么？各自的一句话目标是什么？</summary>
+<div class="ans">AE（自动曝光）管亮度，AWB（自动白平衡）管颜色，AF（自动对焦）管清晰度。三者都是"统计→决策→执行→下一帧再统计"的闭环控制。</div>
+</details>
+<details>
+<summary>2. 曝光三角是哪三个量？工业相机里 AE 通常实际调哪两个？</summary>
+<div class="ans">曝光时间、光圈、增益。工业镜头常固定光圈，所以 AE 实际调曝光时间与增益（先曝光时间、后模拟增益、数字增益兜底）。</div>
+</details>
+<details>
+<summary>3. 为什么 AE 不能只看平均亮度？</summary>
+<div class="ans">平均亮度会掩盖局部过曝/欠曝：夜景平均亮度可能达标但大量像素过曝。工程上同时看均值、过曝比例、欠曝比例，任何一项越界都调整。</div>
+</details>
+<details>
+<summary>4. 灰世界白平衡的核心假设和公式是什么？</summary>
+<div class="ans">假设整幅画面平均反射率是灰色：R_gain = mean(G)/mean(R)，B_gain = mean(G)/mean(B)，G 保持不变。简单便宜，但大面积单色场景会失准。</div>
+</details>
+<details>
+<summary>5. 对焦评价函数为什么能用来对焦？它的曲线通常长什么样？</summary>
+<div class="ans">对焦越准，边缘越锐、高频细节越多，梯度/拉普拉斯能量越大。评价值随镜片位置通常呈单峰曲线，AF 通过爬山搜索找峰值。</div>
+</details>
+<details>
+<summary>6. 16 路各自做 AE 会带来什么问题？工程上怎么折中？</summary>
+<div class="ans">各路收敛到各自的局部目标，拼接处亮度不一致、出现台阶。折中：逐路统计、全局决策（参考路/中位数/一致性约束），增益在允许范围内微调。</div>
+</details>
+<details>
+<summary>7. 3A、NUC、光度对齐各自管什么？为什么说它们会"打架"？</summary>
+<div class="ans">3A 管场景亮度/色温（快变），NUC 管像素级灵敏度（慢/标定），光度对齐管路间亮度一致性（慢/标定）。打架：AE 改增益会让 NUC 参数失配；AWB 改通道会改变亮度统计；光度对齐若按通道对齐会抵消 AWB 颜色——所以顺序、作用域、时间常数要设计。</div>
+</details>
+<details>
+<summary>8. 没有真实相机时，怎么在一周内演示 3A？边界是什么？</summary>
+<div class="ans">用 BRAM 测试图序列模拟曝光变化，AE 统计/控制/增益照常闭环，UART/ILA 记录收敛曲线，PC 黄金模型逐帧比对；AWB 用彩色测试图做灰世界演示；AF 用清晰/模糊图做对焦评价函数曲线。边界：这是算法级闭环，不是真实传感器闭环，汇报时明确说明。</div>
+</details>
+</section>
+
+<section id="summary">
+<h2><span class="num">10</span>一页纸记忆卡</h2>
+
+<div class="mnemonic">
+  <div><div class="m-num">AE</div><div class="m-word">管亮度</div><div class="m-desc">测光→目标→调曝光/增益<br>每帧闭环</div></div>
+  <div><div class="m-num">AWB</div><div class="m-word">管颜色</div><div class="m-desc">灰世界/白点<br>R/B 增益，ΔE 验收</div></div>
+  <div><div class="m-num">AF</div><div class="m-word">管清晰</div><div class="m-desc">评价函数→爬山/相位<br>找峰值</div></div>
+  <div><div class="m-num">阵列</div><div class="m-word">管一致</div><div class="m-desc">逐路测·全局定·慢对齐<br>3A/NUC/光度三层账</div></div>
+</div>
+<p style="text-align:center;color:var(--gray-500);font-size:13px;margin-top:-4px">单路：<strong>亮 · 色 · 清</strong>　|　阵列：<strong>逐路测 · 全局定 · 慢对齐</strong></p>
+
+<h3>给老师汇报时这样讲（一条主线，五句话）</h3>
+<ol>
+<li><strong>先定义：</strong>3A = AE 管亮度、AWB 管颜色、AF 管清晰度，三个"统计→决策→执行"的每帧闭环。</li>
+<li><strong>再讲实现：</strong>FPGA 做流式统计（均值/直方图/饱和计数）+ 每帧一次的控制环 + 增益执行；传感器通过 I2C 写曝光/增益，纯数字链路用数字增益模拟。</li>
+<li><strong>然后讲阵列：</strong>16 路不能各调各的——逐路统计、全局决策、同步曝光；3A 快环与 NUC/光度对齐慢环分工，避免互相抵消。</li>
+<li><strong>接着讲实验：</strong>无相机用测试图序列演示 AE 算法级闭环 + AWB 灰世界 + AF 评价函数仿真，UART/ILA/收敛曲线取证；有相机再补真实闭环。</li>
+<li><strong>最后讲边界：</strong>一周交付的是"方法链 + 指标"，不是全尺寸实时；真实 16 路 3A 属于全尺寸样机阶段，参数已按账算清。</li>
+</ol>
+
+<h3>术语速查</h3>
+<table>
+<tr><th>术语</th><th>解释</th></tr>
+<tr><td><strong>AE / AWB / AF</strong></td><td>自动曝光 / 自动白平衡 / 自动对焦，合称 3A</td></tr>
+<tr><td><strong>曝光三角</strong></td><td>曝光时间、光圈、增益共同决定画面亮度</td></tr>
+<tr><td><strong>模拟增益 / 数字增益</strong></td><td>传感器内放大电信号 / ISP 内数字乘系数；后者噪声与量化损失更大</td></tr>
+<tr><td><strong>测光</strong></td><td>统计画面亮度以判断曝光是否合适的方式（平均/中心/点/分区/直方图）</td></tr>
+<tr><td><strong>直方图</strong></td><td>亮度分布统计（256 个 bin 足够），可看过曝/欠曝比例与中位数</td></tr>
+<tr><td><strong>死区 / 限速 / 滞回</strong></td><td>控制环里防振荡的三个常用手段</td></tr>
+<tr><td><strong>频闪（工频闪烁）</strong></td><td>50 Hz 电网下灯光以 100 Hz 波动；曝光取 10 ms 整数倍可避免亮度起伏</td></tr>
+<tr><td><strong>全局快门 / 卷帘快门</strong></td><td>全像素同时曝光 / 逐行曝光；阵列同步与 3A 都偏好全局快门</td></tr>
+<tr><td><strong>灰世界 / 白点</strong></td><td>AWB 两种经典假设：画面平均为灰 / 最亮处为白</td></tr>
+<tr><td><strong>色温</strong></td><td>光源偏暖/偏冷的物理量（K）；AWB 据此估计 R/B 增益</td></tr>
+<tr><td><strong>ΔE</strong></td><td>CIELAB 色差指标，越小越接近参考色；AWB 常用它验收</td></tr>
+<tr><td><strong>对焦评价函数</strong></td><td>衡量画面锐利度的数值（梯度/拉普拉斯能量），对焦曲线通常单峰</td></tr>
+<tr><td><strong>相位对焦</strong></td><td>用分光/掩膜直接测离焦量，一次算出对焦方向与距离</td></tr>
+<tr><td><strong>ISP</strong></td><td>图像信号处理器：坏点/NUC/去马赛克/3A/伽马等处理链的统称</td></tr>
+<tr><td><strong>I2C / group hold</strong></td><td>写传感器寄存器的慢速总线 / 多路寄存器"同帧生效"的机制</td></tr>
+</table>
+
+<footer>
+<p>📅 编写日期：2026-12 · 系列第 4 份（教学篇）：承接《亿级像素·微弱目标追踪》（八阶段）、《两篇 FPGA+GPU 异构论文精读》、《复合阵列相机·FPGA 端预处理（矫正 × 拼接）》。</p>
+<p>⚠️ 本文用于建立 3A 的直觉与工程框架；具体传感器寄存器、曝光策略、色温曲线以实际选型与标定为准。一周实验的具体安排见后续《达芬奇Pro 一周实验设计》文档。</p>
+</footer>
+
+</section>
+
+</main>
+
+<aside>
+  <div class="toc">
+    <div class="toc-title">📑 目录</div>
+    <a href="#overview">0. 30 秒速览</a>
+    <a href="#why">1. 为什么需要 3A</a>
+    <a class="sub" href="#why">人眼类比 · 曝光三角 · 色温 · 对焦</a>
+    <a href="#ae">2. AE 自动曝光</a>
+    <a class="sub" href="#ae">测光 · 执行 · 控制环 · 高速约束</a>
+    <a href="#awb">3. AWB 自动白平衡</a>
+    <a class="sub" href="#awb">灰世界 · 白点 · 彩色/红外</a>
+    <a href="#af">4. AF 自动对焦</a>
+    <a class="sub" href="#af">评价函数 · 相位 · 阵列构型</a>
+    <a href="#array">5. 阵列相机的 3A</a>
+    <a class="sub" href="#array">逐路/全局 · 同步 · 三层辐射账</a>
+    <a href="#fpga">6. FPGA 实现</a>
+    <a class="sub" href="#fpga">统计引擎 · 控制环 · I2C</a>
+    <a href="#demo">7. 一周实验怎么演示</a>
+    <a href="#qa">8. 老师可能追问</a>
+    <a href="#quiz">9. 自测 8 题</a>
+    <a href="#summary">10. 记忆卡与术语</a>
+  </div>
+</aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+[project]
+name = "photo-fpga"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "openpyxl>=3.1.5",
+    "pillow>=13.0.0",
+    "pypdf>=7.2.0",
+    "pypng>=0.20220715.0",
+    "pyserial>=3.5",
+    "scipy>=1.18.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

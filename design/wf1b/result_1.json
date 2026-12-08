@@ -1,0 +1,147 @@
+{
+  "demo_config": "演示配置（一周最小闭环档）：2 路传感器 A/B，各 512×512、16 bit、30 fps；相邻重叠 64 列；输出 960×512（512+512−64）、16 bit、30 fps；目标器件 XC7A200T-2FBG484I，Vivado 2025.2。像素/系统时钟 125 MHz 标称（100–150 MHz 可选），1 pixel/clk。A 占输出 x=0..511，B 占 x=448..959，重叠区 x=448..511 做羽化。该配置是系列文档 S3 两路拼接的最小可闭环子集：像素量为文档 4 路 1024² 稳妥档的 1/8、全尺寸 16×4096²@25 的 1/427；一周内以“仿真为主 + 上板最小闭环”完成。验证策略：PC 切割/注入坏点、列 FPN、渐晕、畸变与合成目标 → Python 黄金模型 → xsim 逐像素自检 → 上板 BRAM 回放 + UART CRC/ILA；HDMI 可选。上板回放预算：两路 512²×16 bit 测试图 8.39 Mb + 处理链 0.885 Mb ≈9.28 Mb（70.6% BRAM）；改 8 bit 回放图则 5.08 Mb（38.6%），精度验收用 xsim 16 bit；HDMI 整帧缓存另需 7.86 Mb，不推荐。板载 DDR3/HDMI/摄像头接口未确认，按裸板设计，参数与接口细节待核实（丝印/原理图）。",
+  "modules": [
+    {
+      "name": "axis_input_capture",
+      "function": "双路 AXI4-Stream 16 bit 像素采集与行/帧时序重建；2 级 skid buffer 实现 valid/ready 反压；产生行号、列号、帧同步与 TUSER 时戳；支持 BRAM 回放源，预留真实传感器接口。",
+      "interface": "2× AXI4-Stream slave（16 bit，tdata/tvalid/tready/tlast/tuser），sideband hsync/vsync；125 MHz；状态/控制在 CSR。",
+      "fixed_point": "像素 U16.0；行/列计数器 10 bit；无算术舍入。",
+      "bram_kb": "0",
+      "dsp": "0",
+      "latency_cycles": "2",
+      "notes": "约 800 LUT / 1.2K FF；上板测试源为 BRAM 回放器（2×512²×16 bit=8.39 Mb，不计入处理链；改 8 bit 则 4.19 Mb）；摄像头接口/位宽待核实（丝印/原理图）。"
+    },
+    {
+      "name": "line_buffer_bank",
+      "function": "行缓存组：BPC 每路 2 行（3×3 窗口）+ 合并重采样每路 8 行（双线性 2×2 窗口，覆盖 ±4 px 垂直位移/行内畸变变化）；真双口 BRAM，按行奇偶与读写指针管理；BPC 2 读/时钟、重采样 2 读/时钟（2×2 窗口移位）。",
+      "interface": "像素写端口 + 2 读端口/路；16 bit；行地址/行有效；125 MHz。",
+      "fixed_point": "像素 U16.0；地址 9 bit/行；无算术。",
+      "bram_kb": "216（6×36 Kb：BPC 2 块 + 重采样 4 块；若畸变限制在 ±2 px，可降到 4 行/路，省 72 Kb）",
+      "dsp": "0",
+      "latency_cycles": "0（空间延迟：BPC 2 行 + 重采样 8 行 = 10 行）",
+      "notes": "约 600 LUT / 800 FF；每行 512×16 bit；重采样按 2×2 窗口移位，2 读/时钟；u/v 跳变 >1 px 时插等待，valid/ready 兜底；全尺寸按 4096×16 bit×4–8 行/路扩展（4 行约 4.2 Mb，8 行约 8.4 Mb，需按 BRAM 预算取舍）。"
+    },
+    {
+      "name": "bad_pixel_correct",
+      "function": "3×3 邻域中值坏点校正：经典 19 比较交换 median-of-9 网络；按行坏点表（每行最多 8 个 x 坐标 + 计数）命中时用中值替换中心像素，未命中直接旁路；每路独立行表与旁路开关。",
+      "interface": "AXI4-Stream 16 bit in/out；坏点行表 BRAM 写端口（CSR/UART 加载）；per-channel bypass。",
+      "fixed_point": "像素 U16.0；中值为整数比较，无舍入；替换为精确中值。",
+      "bram_kb": "72（2×512 行×8 项×9 bit + 4 bit 计数/行，1 块 36 Kb/路；行内 >8 个坏点时加第二银行或位图回退）",
+      "dsp": "0",
+      "latency_cycles": "5",
+      "notes": "约 1.4–1.8K LUT / 1.5K FF；19 个 16 bit 比较器 + 排序 mux，约 700–900 LUT/路；中值网络按 2–3 级流水保证 125 MHz；‘命中才替换’保住 1 像素真目标；边界复制/钳位，与 Python 模型同口径；按行表比 512² 位图省 504 Kb；全尺寸按 4096 行×16 项×12 bit≈786 Kb/路，16 路 12.6 Mb，需压缩/只存非空行。"
+    },
+    {
+      "name": "column_nuc",
+      "function": "列向两点非均匀性校正：每列一对偏置 B 与增益 G，Y=(X−B)·G；列号由行内计数器给出；参数帧同步双缓冲加载。",
+      "interface": "AXI4-Stream 16 bit in/out；512×33 bit 参数 BRAM/路；CSR 写端口；bypass。",
+      "fixed_point": "B：s16 整数 LSB；G：UQ1.16（17 bit，0..1.99998，步长 1.53e-5；文档基线 Q1.15，本设计加 1 位小数以压低量化误差）；乘积 33 bit，加 2^15 后右移 16，饱和 U16；误差 ≤1 LSB（按 Q1.15 则 ≤2 LSB）。",
+      "bram_kb": "72（2×512×33 bit，1 块 36 Kb/路）",
+      "dsp": "2（1/路）",
+      "latency_cycles": "4",
+      "notes": "约 600 LUT / 800 FF；列 FPN 是 CMOS 最显著固定图案，列向校正是‘90% 收益’；全尺寸 4096 列×33 bit≈16.5 KB/路，16 路 264 KB，仍可片上。"
+    },
+    {
+      "name": "vignetting_correct",
+      "function": "渐晕/低频非均匀性校正：64×64 节点增益网格，按像素坐标双线性插值出 G(x,y)，再 Y=X·G；网格与列 NUC 可共用参数加载/插值器。",
+      "interface": "AXI4-Stream 16 bit in/out；64×64×17 bit 网格/路；CSR 写端口；bypass。",
+      "fixed_point": "G：UQ1.16（17 bit）；双线性权重 UQ0.8（和 256）；可分离插值 3 次乘加 + 1 次像素乘；33 bit 中间值，四舍五入，饱和 U16；误差 ≤1.5 LSB。",
+      "bram_kb": "144（2×64×64×17 bit，2 块 36 Kb/路）",
+      "dsp": "8（4/路：3 次网格插值 + 1 次像素乘）",
+      "latency_cycles": "8",
+      "notes": "约 2.4K LUT / 2K FF；每格 8×8 像素；按行把两条 64 节点网格行缓存到寄存器（64×17×2≈2.2 Kb），避免 4 读/像素；网格边界钳位；cos⁴ 衰减是低频，64×64 足够；与列 NUC 增益可进一步合并为单次像素乘（DSP 数量不变，少一级舍入）；渐晕残差是接缝台阶的前置来源。"
+    },
+    {
+      "name": "geom_reg_resample",
+      "function": "几何+配准合并重采样：输出驱动反向映射；两种映射源——(a) 解析模式：r² 增量 + 径向多项式 s=1+k1r²+k2r⁴ + 双线性；(b) 拼接模式：离线 Python 把畸变与路间配准合成总映射，存 16×16 tile 网格（u0,v0,du/dx,dv/dx,du/dy,dv/dy），在线增量更新 u,v，只做一次双线性；支持整像素平移零插值旁路。",
+      "interface": "源像素 AXI4-Stream 16 bit（经行缓存）+ 输出坐标 (x,y)；mesh/系数 BRAM 读端口；AXI4-Stream out；valid/ready；per-channel bypass。",
+      "fixed_point": "u,v：s19，10 整数+8 小数（±512，1/256 px）；mesh 基值 s20 Q10.8；增量 s16 Q2.14（±2，6.1e-5）；双线性权重 UQ0.8；像素 U16；乘积 24 bit、和 26 bit，四舍五入，饱和 U16；解析模式 r² UQ2.16、k1/k2 s18 Q1.16；误差 ≤2 LSB（映射残差目标 <0.2 px）。",
+      "bram_kb": "288（mesh 2×32×32 tile×112 bit = 2×4 块 36 Kb；行缓存计入 line_buffer_bank）",
+      "dsp": "8（mesh 模式 4/路：可分离双线性 3 + 行首增量 1；解析模式约 8/路，可切换）",
+      "latency_cycles": "12",
+      "notes": "约 5K LUT / 6K FF；全篇最关键模块：只插值一次，避免畸变+配准两级插值把 1 px 目标峰值摊薄两次；整像素部分用地址偏移，零插值；每路 32×32 tile（512×512 输出区，16×16 px/tile），约 14.3 KB/路，远小于逐像素映射 1.97 MB/路；每 16 像素换 tile 时读一次 mesh，tile 内只做增量加法；u/v 越界钳位/复制边缘，与 Python 模型同口径；mesh 16×16 仿射残差由 Python 校验，目标 <0.05 px；全尺寸不可用平坦 mesh（16384²/16²×112 bit≈117 Mb，约 8.9× 全部 BRAM），应改解析 r²+多项式或分层 mesh。"
+    },
+    {
+      "name": "photometric_align",
+      "function": "路间光度对齐：每路一对 (g,o)，X'=(X−o)·g；把两路拉到同一亮度标尺，消除接缝台阶的根源；参数由均匀场标定。",
+      "interface": "AXI4-Stream 16 bit in/out；g/o 寄存器（帧同步双缓冲）；bypass。",
+      "fixed_point": "g：UQ2.16（18 bit，0..3.99998，步长 1.53e-5）；o：s24，12 整数+12 小数（±2048 LSB，1/4096 LSB）；先减后乘，34 bit 乘积，四舍五入，饱和 U16；误差 ≤1 LSB。",
+      "bram_kb": "0（寄存器）",
+      "dsp": "2（1/路）",
+      "latency_cycles": "3",
+      "notes": "约 400 LUT / 600 FF；NUC 管‘像素与像素之间’，光度对齐管‘路与路之间’；实现时可将 (g,o) 折叠进羽化系数（仅 64 列重叠区），把 2 次乘法并入融合的 2 次乘法。"
+    },
+    {
+      "name": "feather_blend",
+      "function": "重叠区羽化融合：64 列 alpha 斜坡 w(x)（线性/余弦可选），out=w·A+(1−w)·B；非重叠区选通；可选把光度 (g,o) 折叠进逐列系数（仅重叠 64 列，非重叠仍走 M07），把 2 次乘法并入融合的 2 次乘法。",
+      "interface": "2× AXI4-Stream 16 bit in + 输出列号 x；1× AXI4-Stream 16 bit out；valid/ready；alpha/系数 LUT 可写。",
+      "fixed_point": "w：UQ0.16（0..0.99998）；乘积 32 bit、和 33 bit；加 2^15 后右移 16；饱和 U16；误差 ≤1 LSB；跨缝能量 0.5+0.5≈1。",
+      "bram_kb": "5（alpha 64×16 bit + 可选重叠系数 64×4×18 bit，分布式 RAM）",
+      "dsp": "2（两路乘加；若光度独立则 4）",
+      "latency_cycles": "4",
+      "notes": "约 600 LUT / 800 FF；固定接缝 + 羽化，不用 Laplacian 多带（资源贵、伤点目标峰值）；64 列重叠对 1~3 px 目标是几十倍尺度，跨缝是低频事件。"
+    },
+    {
+      "name": "elastic_fifo",
+      "function": "弹性 FIFO：每路 1024×16 bit 异步 FIFO，gray 码指针、almost-full/empty；吸收两路传感器/回放的相位差、行起始抖动与下游反压；深度约 2 行。",
+      "interface": "写时钟/读时钟双域；AXI4-Stream 风格 valid/ready；almost-full 反压到上游；125 MHz 主时钟。",
+      "fixed_point": "像素 U16.0；指针 gray 码；无算术。",
+      "bram_kb": "72（2×1024×16 bit，1 块 36 Kb/路）",
+      "dsp": "0",
+      "latency_cycles": "3（另加缓冲深度）",
+      "notes": "约 800 LUT / 1K FF；深度按最坏相位差+抖动裕量设计；全尺寸按 4096×16 bit×2 行/路×16 路≈2.1 Mb 扩展；‘同拍’靠全局触发/帧号时戳，FIFO 只修相位不修曝光。"
+    },
+    {
+      "name": "output_pack",
+      "function": "输出整形：16 bit 像素打包、帧/行计数器、CRC16/校验和、UART 上传、ILA 抓取触发；可选 HDMI/DDR3 显示通路。",
+      "interface": "AXI4-Stream master 16 bit；UART 115200；ILA probe；可选 video out（待核实）。",
+      "fixed_point": "像素 U16.0；CRC16/累加和；无图像算术。",
+      "bram_kb": "0（ILA 采样缓冲另计，可选约 288 Kb）",
+      "dsp": "0",
+      "latency_cycles": "2",
+      "notes": "约 800 LUT / 1K FF；裸板优先：UART 只传校验和/统计，不传全帧，避免反压停流水；ILA 抓行/帧作为上板证据；整帧 960×512×16=7.86 Mb，若全放 BRAM 约占 60%，不推荐；HDMI 走 DDR3 帧缓存（容量/位宽待核实）或只显示 960×64 条带。"
+    },
+    {
+      "name": "csr_param_loader",
+      "function": "参数与 CSR：UART/AXI-Lite 寄存器文件；加载坏点行表、列 NUC、渐晕网格、mesh、g/o；影子寄存器双缓冲，帧起始统一 commit；参数版本/CRC 校验。",
+      "interface": "UART 115200 或 AXI4-Lite；各参数 BRAM 写端口；frame-sync 输入。",
+      "fixed_point": "按各模块参数格式打包；加载时不做算术，仅搬运/校验。",
+      "bram_kb": "16（staging/影子，分布式或小 BRAM）",
+      "dsp": "0",
+      "latency_cycles": "0（配置时间，不在像素流水）",
+      "notes": "约 1.2K LUT / 1.5K FF；避免帧内改参数造成撕裂；参数带标定日期/温度/版本；UART 115200 全量约 12–15 s（上电一次，可接受），坏点行表小、可 <1 s；上电从 SD/Flash 或 PC 加载。"
+    },
+    {
+      "name": "video_timing_ctrl",
+      "function": "时序与控制：行/帧计数器、输出 x/y 生成、各模块 bypass mux、FIFO 水位/溢出/坏点命中/CRC 状态计数、ILA 触发；保证 1 px/clk 全流水。",
+      "interface": "寄存器/状态；ILA；125 MHz；与 CSR 和输出模块互联。",
+      "fixed_point": "计数器 10/9 bit；状态 32 bit；无图像算术。",
+      "bram_kb": "0",
+      "dsp": "0",
+      "latency_cycles": "1",
+      "notes": "约 800 LUT / 1.2K FF；全链路确定性延迟；旁路模式用于 S0/S1 上板对比与故障隔离；溢出/水位计数器是汇报证据。"
+    }
+  ],
+  "resource_totals": {
+    "bram_kb": "≈885 Kb（24×36 Kb 块=864 Kb + 约 21 Kb 分布式；含 10% 余量约 974 Kb；加 ILA 采样缓冲约 +288 Kb→1,173 Kb）",
+    "bram_pct_of_200t": "≈6.7%（885/13,140；含 10% 余量 ≈7.4%；含 ILA ≈8.9%）",
+    "dsp": "22（2 列 NUC + 8 渐晕 + 8 重采样 + 2 光度 + 2 融合；峰值并行；光度折叠后可降到 20，时分复用可至 ~14；文档 §6.2 对 4 路 1024² 估 70–110，按像素率折算本档约 9–14，22 含双路并行与模块裕量）",
+    "dsp_pct_of_200t": "≈3.0%（22/740）",
+    "lut_ff_est": "≈18–22K LUT（13–16% of 134.6K LUT；约 8–10% of 215K 逻辑单元）、≈22–26K FF（8–10% of 269K）；含 CSR/ILA 与布线余量；不含 DDR3/HDMI 帧缓存通路。"
+  },
+  "throughput": "像素率：标称 125 MHz × 1 px/clk = 125 Mpx/s/引擎，双引擎 250 Mpx/s 聚合；演示输入 2×512×512×30=15.73 Mpx/s（31.5 MB/s），输出 960×512×30=14.75 Mpx/s（29.5 MB/s）；输入占单引擎 6.3%、输出占 11.8%，30 fps 下余量 >8×。行时间：输入有效行 512/125 MHz=4.096 µs，输出有效行 960/125 MHz=7.68 µs；帧有效时间输入 2.10 ms、输出 3.93 ms；30 fps 帧周期 33.33 ms，占空比 6.3%/11.8%。100 MHz 时行时间 5.12/9.6 µs，占空 <15%。全流水 1 px/clk，无内部帧级 stall，仅 FIFO 反压；背靠背回放时输出受限约 254 fps（960×512@125 MHz），演示 30 fps 远未饱和；150 MHz 需对中值网络/重采样加法树再压一级流水。",
+  "latency": "固定流水线：2+5+4+8+12+3+4+3+2+1=44 cycles；125 MHz 下 352 ns（100 MHz 下 440 ns）。空间行缓存：BPC 2 行 + 重采样 8 行 = 10 行；30 fps 行周期 65.1 µs → 首像素约 0.65 ms；背靠背 125 MHz 有效行 4.096 µs → 约 41 µs；加固定流水约 0.35 µs。流式通路不做整帧缓存；若 HDMI/DDR3 帧缓存显示，另加约 1 帧 33.3 ms（端到端约 33–66 ms）。输出行 7.68 µs、帧有效 3.93 ms。",
+  "key_techniques": [
+    "只插值一次：Python 离线把几何畸变与路间配准合成总映射（mesh 或解析式），在线只保留一级双线性；避免两级插值把 1 px 目标峰值摊薄两次，省一套重采样硬件。",
+    "整像素平移零插值：配准的整数部分做成源地址偏移/行起点偏移，只有亚像素残差走双线性；纯整像素时权重为 0/1，乘法器可旁路，既省 DSP 又保峰值。",
+    "增益合并：列 NUC 增益 × 渐晕网格增益（× 光度增益）先合成一个逐列/逐像素系数，再做一次像素乘法；减少一级像素乘法与一次舍入，DSP 数量不增（合成系数本身需 1–2 次乘）；光度 (g,o) 可选折叠进羽化系数（仅 64 列重叠区）。",
+    "逐级旁路与 A/B 对比：每个模块有 bypass 和 per-channel enable；S0/S1 可 raw→output 直通，便于上板 bring-up、定位坏模块、给老师看‘校正前/后’对比。",
+    "参数影子加载 + 帧同步 commit：所有表（坏点/列 NUC/渐晕/mesh/g,o）双缓冲，帧起始统一生效，带 CRC/版本；避免帧内改参数造成撕裂。",
+    "valid/ready + skid + 弹性 FIFO：每级 skid buffer，跨时钟 FIFO gray 指针，almost-full 反压；FIFO 深度按最坏相位差+抖动设计，保证不丢数。",
+    "行缓存流式拼接：BPC 2 行、重采样 8 行，共 10 行/路；共光路焦平面构型下行对齐，不需要整帧缓存，拼好即流走；演示把畸变限制在 ±4 px 以匹配 8 行缓存，超过则加行或改块式缓存。",
+    "定点统一约定：像素 U16；增益 UQ1.16/Q2.16；坐标 s19 Q10.8；权重 UQ0.8/Q0.16；一律 round-half-up + 饱和；误差预算 RSS ≈3 LSB，验收 max ≤8 LSB / RMSE ≤3 LSB（PSNR ≥85 dB vs float 黄金模型）。",
+    "取舍：演示选双路并行（简单、时序裕量）而非时分复用；mesh 选 16×16 tile（精度/BRAM 平衡）而非逐像素表；坏点选按行表（省 504 Kb）而非 512² 位图；融合选固定接缝+羽化而非 Laplacian；全尺寸再按资源账切换。",
+    "测试闭环：Python 黄金模型生成切割图/缺陷/合成目标与期望输出；xsim 自检逐像素比对；上板 BRAM 回放 + UART CRC/ILA 抓行，形成可复现证据链。"
+  ],
+  "scaling_to_full": "演示≠全尺寸。演示 2×512²@30：15.73 Mpx/s、31.5 MB/s、输出 960×512；全尺寸 16×4096²@25：6.71 Gpx/s、13.4 GB/s、输出 16384²；聚合像素率差 426.7×，单路差 53.3×，单帧像素差 512×。1 px/clk 下全尺寸单路需约 420 MHz（Artix-7 -2 不可行），应改 4 px/clk@105 MHz 或 8 px/clk@52 MHz；7A200T 150 MHz×4 px/clk=600 Mpx/s 仅够 1 路 419 Mpx/s，16 路需 ≥12 个这样的引擎，工程上约 6–8 片 FPGA（8 px/clk、参数分级）或 1 片 UltraScale+/Versal（16–32 px/clk + HBM）。资源不能 naive 乘 426：平坦 mesh 全尺寸≈117 Mb（13,140 Kb 的 8.9 倍），坏点全位图 4096²×16 路≈268 Mb，均不可行；必须改解析 r²+多项式/分层 mesh、按行坏点表（4096 行×8 项×12 bit≈384 Kb/路，16 路 6.1 Mb，仍需只存非空行/压缩）、DDR3/HBM 参数与帧缓存、CoaXPress/Aurora 多路高速接口。可保留的片上账：16 路行缓存 4.2 Mb（按 4 行/路）、弹性 FIFO 2.1 Mb、列 NUC 2.1 Mb、渐晕 1.05 Mb，合计约 9.5 Mb，已占 72% BRAM，所以全尺寸必须换更大器件或压缩参数/行缓存。DSP 账：740×150 MHz≈111 G MAC/s，与全尺寸 80–100 G MAC/s 同量级，说明算力不是唯一墙，I/O、BRAM、功耗与多路同步才是。这正是 A-GHOST/SplitCNN 的分工：FPGA 贴源做确定性矫正/拼接/缩减，GPU 做全局精算与跟踪。匹配度结论：这套设计匹配‘方法链 + 定点实现 + 流式时序 + 参数流程’的验证，不匹配‘全尺寸实时吞吐’；汇报时把 426.7× 差距、必须改的架构点和可复用模块讲清楚，比承诺‘能做全尺寸’更可信。"
+}

@@ -1,0 +1,163 @@
+{
+  "datasets": [
+    {
+      "name": "Gehler-Shi（Color Checker，568 张）",
+      "type": "线性 RAW 基准：SFU 页面为几乎原始 12-bit PNG、gamma=1，Canon 5D/1D 两机，568 张室内外场景，含色卡与实测光源 GT；颜色恒常性标准评测集。",
+      "availability": "SFU Colour Data 免费下载（Shi 重处理版，附新 GT；需按 process_568.m 减黑电平）：http://www.cs.sfu.ca/~colour/data/shi_gehler/ 。无明示 license，学术使用需引用 Gehler 等 2008 与 Shi 重处理版；文件 GB 级，网络受限需提前离线缓存，且不得再分发。",
+      "metrics": "光源角误差（mean/median/tri-mean/25–75–95 分位/max，主榜）、白点 Δu′v′、色卡 ΔE00（需固定 CCM/gamma）；可直接做 Bayer 四相统计，是 RTL 方法对比的首选公开集。"
+    },
+    {
+      "name": "NUS-8（8 相机，约 1,730 张）",
+      "type": "8 种相机、约 1,730 张（CLCC 论文口径 1,736）室内外场景，含灰卡 GT；跨相机颜色恒常性标准集。不同论文会做线性化/预处理，使用前必须固定版本与预处理脚本。",
+      "availability": "NUS 项目页/作者主页学术下载，研究用途；原 cvil.eecs.nus.edu.sg 域名 2026-12 实测 DNS 不可达，链接可能迁移，建议提前找镜像并记录 SHA256；不得再分发。",
+      "metrics": "跨相机光源角误差与 ΔE00（8 机同场景/同光源）、每相机增益离散度、白点 Δu′v′；用于验证“逐路统计+全局决策+per-camera trim”，也是 C5 类跨相机方法的训练/评测集。"
+    },
+    {
+      "name": "Cube+（1,707 张，Canon EOS 550D）",
+      "type": "单相机标定线性图像（论文称 calibrated linear images，黑电平 2048、近饱和像素剔除；具体容器/位深以项目页为准），1,365 张 Cube + 342 张暖色扩展，SpyderCube 18% 灰面 GT，室内外/昼夜。",
+      "availability": "论文（Banić 等 2017，arXiv:1712.00436）资源页/FER 项目页提供数据与代码：http://www.fer.unizg.hr/ipg/resources/color_constancy/ （可能 403/需浏览器）；GitHub 镜像不完整；研究用途，建议提前缓存。",
+      "metrics": "光源角误差、单色/暖色鲁棒性（GW 7.71/4.29° vs SoG 2.59/1.73°，mean/median）、学习方法训练/测试；是“GW 在暖色/单色场景失效”的量化证据集。"
+    },
+    {
+      "name": "MIT-Adobe FiveK（5,000 张）",
+      "type": "5,000 张 RAW DNG 输入 + 5 位专家 Lightroom 修图（sRGB TIFF16 输出）；无实测光源 GT，面向白平衡编辑与感知质量。",
+      "availability": "Adobe/MIT 研究许可（LicenseAdobe.txt / LicenseAdobeMIT.txt），约 50 GB，可分卷下载：https://data.csail.mit.edu/graphics/fivek/ 。网络受限只取子集；不得再分发。",
+      "metrics": "与专家修图的 ΔE00（mean/max/P95）、WB 编辑主观一致性；不做光源角误差主榜（无 GT），适合端到端“校正后好不好看”的补充证据。"
+    },
+    {
+      "name": "多光照数据集（Murmann 等，ICCV 2019）",
+      "type": "1,000+ 真实场景 ×25 种光照条件（arXiv:1910.08131），含混合光源白平衡任务；适合多光源/分区 AWB。",
+      "availability": "论文与项目页发布，体量大；下载方式与许可条款以项目页为准；网络受限时用合成双光源场景替代。",
+      "metrics": "混合光源角误差/光照图误差、局部 ΔE00、光源边界伪影；是分区 AWB 的主评测集，也是“全局 AWB 在混合光下失效”的量化来源。"
+    },
+    {
+      "name": "合成 Bayer/Spectral 场景（py/golden 扩展 C11+）",
+      "type": "本地生成线性 Bayer RAW：Planckian 2800–7500K 与自定义 SPD、Macbeth 色卡、单色/多色、双光源、饱和/噪声/坏点/列 FPN、可配 CFA 与光谱响应（跨相机模拟），GT 已知。",
+      "availability": "零网络、固定 seed/manifest/SHA256、完全可复现；是网络受限时的主评测路径，也是 RTL 与定点/浮点黄金逐位比对的唯一可控源；需在现有灰度 golden 上新增彩色场景/光源/CFA 生成。",
+      "metrics": "全部指标：角误差、ΔE00、Δu′v′、单色鲁棒性、跨相机一致性、时序收敛、Bayer 相位/Gr-Gb 诊断、IR 分支 N/A，以及 RTL vs 定点/浮点黄金的增益与色差偏差。"
+    }
+  ],
+  "methods": [
+    {
+      "name": "灰度世界（Gray World, GW；工业基线/学术经典）",
+      "principle": "假设整幅场景的平均反射率为中性灰：对 Bayer 四相 R/Gr/Gb/B 分别流式累加，帧末取均值（mean_G 取 Gr/Gb 合并或分别归一后平均），令 g_G=1、g_R=mean_G/mean_R、g_B=mean_G/mean_B，在去马赛克前的线性 RAW 域乘回。",
+      "pros": "极简、全流式、无行缓存；RTL 成本最低；对多数自然场景稳定；可作兜底与其它方法的归一化基准；与现有 TAP1 统计框架最易复用。",
+      "cons": "大面积单色（草地、蓝天、红墙）系统性偏色；对饱和/暗像素与坏点敏感；不能处理多光源；公开基准明显弱于 SoG/GE/学习法：Gehler-Shi 6.36/6.28°、NUS-8 4.14/3.20°、Cube+ 7.71/4.29°（mean/median；CLCC CVPR 2021 表与 Banić 等 2017）。",
+      "rtl_cost": "低：4×40-bit 累加器（4096² 四相也够）+ 帧末 2 次 24-bit 除法（共享多周期除法器或倒数 LUT+Newton）+ 2 个 16×16 增益乘法；约 6–8 DSP、<1 BRAM36、1–2k LUT；像素路径 2 级流水，100 MHz 无压力。",
+      "source": "Buchsbaum 1980, J. Franklin Inst. 310(1):1–26；Adams/Parulski/Spaulding 1998, IEEE Micro 18(6):20–30；项目《3A 零基础》§3.2。"
+    },
+    {
+      "name": "白点 / Max-RGB（White Patch, WP；工业兜底分支）",
+      "principle": "假设画面最亮处（高光/白卡）是白色：每相取最大值或 99% 分位作为光源响应，g_R=max_G/max_R、g_B=max_G/max_B；分位版需先剔除饱和/坏点，仅作高光置信分支而非唯一估计。",
+      "pros": "对含白卡/镜面高光的场景有效；与 GW 互补；max 版本几乎零成本；可作为混合 AWB 的“高光可信”权重来源。",
+      "cons": "噪声、坏点、饱和点会抬高 max；无白场时失准；单色/大面积高饱和场景失效；公开基准误差大：Gehler-Shi 7.55/5.68°、NUS-8 10.62/10.58°（mean/median，CLCC 2021 表）；必须配分位/裁剪才有工程价值。",
+      "rtl_cost": "低到中：max 版仅 4×16-bit 比较器（约 200 LUT）；99% 分位版需 4 相 256-bin 直方图（18/24-bit 计数）约 1–2 BRAM36 + 帧末扫描 FSM；无 DSP（除法共享）；约 2–3k LUT。",
+      "source": "Land 1971, Scientific American 225(6):108–128；Land & McCann 1971, JOSA 61(1):1–11；项目《3A 零基础》§3.2。"
+    },
+    {
+      "name": "Shades-of-Gray（SoG，Minkowski p-范数；学术经典，RTL 首选）",
+      "principle": "光源 e_c=((1/N)Σ I_c(x)^p)^(1/p)；p=1 退化为 GW，p→∞ 为 Max-RGB，常用 p=6；帧末归一化得 g_R=e_G/e_R、g_B=e_G/e_B；可加饱和剔除与分位裁剪。",
+      "pros": "一个参数在 GW 与 WP 之间连续调节；p=6 在三个公开集上远好于 GW、接近 Gray-Edge：Gehler-Shi 4.93/4.01°、NUS-8 3.40/2.57°、Cube+ 2.59/1.73°（mean/median；CLCC 2021、Banić 等 2017）；无需行缓存，RTL 只比 GW 多幂运算，是精度/成本比最好的经典法。",
+      "cons": "p=6 需 x^6 与 6 次根，定点动态范围大；直接 3 乘法器/相会到 12 DSP，需 log 域或分块归一化；对饱和/噪声仍敏感；单色场景仍可能偏（但远好于 GW）；p 与裁剪阈值需按传感器调。",
+      "rtl_cost": "中低：推荐 log 域（log2 LUT 256 项尾数+指数约 2–4 Kb → ×6 移位加 → 4×24–32-bit 累加 → 帧末 exp2/6 次根），约 2–4 DSP、1–2 BRAM36、3–4k LUT；直接幂版 4 相×3 乘法=12 DSP（可时分复用降到 4 DSP），累加器 48–56-bit。",
+      "source": "Finlayson & Trezzi 2004, IS&T/SID 12th Color Imaging Conference:37–41；基准数字：Lo 等 2021, CLCC, CVPR 2021（arXiv:2106.04989）；Banić/Koščević/Lončarić 2017（arXiv:1712.00436）。"
+    },
+    {
+      "name": "Gray-Edge（GE，一阶/二阶灰度边缘；学术经典，单色最稳）",
+      "principle": "假设场景反射率空间导数的均值是中性的：e_c=((1/N)Σ(|∂I_c/∂x|^p+|∂I_c/∂y|^p))^(1/p)；一阶用水平/垂直差分，二阶用 Laplacian；p 常取 6，RTL 可用 p=1（L1）近似。",
+      "pros": "对大面积单色/均匀区域最稳健（均匀区导数为零、不投票，边缘仍提供信息）；经典法中公开精度最高之一：NUS-8 3.20/2.22°、Cube+ 2.41/1.52°（一阶，CLCC/Banić 表）；与 SoG 同族，算法/硬件可复用。",
+      "cons": "需要行缓存/窗口（Bayer 同色相邻至少 5×5，约 4 行缓存/路）；差分放大噪声，弱目标/低照度下退化；p=6 幂运算与 SoG 同贵；阈值/裁剪难调；RTL 比 SoG 贵。",
+      "rtl_cost": "中：4 行缓存（512 宽×16 bit 约 32 Kb/路≈1 BRAM36；全尺寸按路复制/TDM）+ 8 个 abs-diff（p=1）或平方 + 8×40–48-bit 累加 + 帧末根；约 4–8 DSP（p=1 可 0）、3–5 BRAM36、4–6k LUT；16 路时是主要放大项。",
+      "source": "van de Weijer/Gevers/Gijsenij 2007, IEEE TIP 16(9):2207–2214；基准数字见 CLCC 2021、Banić 等 2017。"
+    },
+    {
+      "name": "色温曲线 / CCT 先验（工业 ISP 标配）",
+      "principle": "由 R/G、B/G 或色度估计相关色温 CCT（McCamy 多项式或二维查表），再按标定的“CCT→R/B 增益”曲线取增益；常与 GW/SoG 估计按置信度混合并做上下限幅。",
+      "pros": "稳定、有界、可解释；工业 ISP 标配；对单色场景是强先验/兜底；标定一次长期有效；RTL 极便宜；可作为学习法/统计法异常输出的安全网。",
+      "cons": "需要多光源下标定（色卡/积分球）；只覆盖标定过的色温范围；混合光源、窄带 LED/荧光会偏；曲线外推有风险；单独使用精度有限（本质是先验，不是估计器）。",
+      "rtl_cost": "低：以 r/b 比值查 256 项或 17–33 节点增益 LUT（<2 Kb ROM/BRAM）+ 线性插值 2 DSP；若需 CCT 数值，帧末 McCamy 多项式 4–5 乘法（可共享）；约 2–5 DSP、<1 BRAM36、1–2k LUT。",
+      "source": "McCamy 1992, Color Research & Application 17(2):142–144；工业 ISP/DNG 常规；项目《3A 零基础》§3.2/§14.3。"
+    },
+    {
+      "name": "CCM 颜色校正矩阵（工业标配，非光源估计）",
+      "principle": "AWB 增益之后、gamma 之前，用 3×3 矩阵把传感器 RGB 线性变换到目标色彩空间（sRGB/XYZ），补偿光谱响应；通常与 AWB、gamma 组成完整色彩链；可用最小二乘或根多项式标定。",
+      "pros": "决定最终 ΔE00、肤色与色域准确性；工业/DNG 标准；与 AWB 解耦（AWB 管白点，CCM 管色域）；可用色卡一次标定；3×3 结构规则、易流水化。",
+      "cons": "不是光源估计方法，不能替代 AWB；需要色卡标定；9 乘加/像素；强色偏/混合光下线性矩阵有残差；在 8-bit sRGB 数据集上无法准确复现 RAW 域 CCM。",
+      "rtl_cost": "中：3×3=9 个 16×16 乘法（RGB 三通道并行、1 px/clk）约 9–12 DSP；系数 Q2.10/Q3.12；输入输出饱和/舍入；约 2–3k LUT；若单通道时分复用可降到 3 DSP（需 3× 时钟或 1/3 吞吐）。",
+      "source": "Finlayson/Mackiewicz/Hurlbert 2015, IEEE TPAMI 37(6):1210–1223（root-polynomial）；Adams 等 1998, IEEE Micro 18(6):20–30。"
+    },
+    {
+      "name": "Bayer 四相统计（R/Gr/Gb/B；工业 ISP 前端）",
+      "principle": "在 RAW Bayer 域按 (x&1,y&1) 把像素分 R/Gr/Gb/B 四相，各自累加 sum/count/clip；帧末得到四相均值；AWB 增益在去马赛克前乘回；Gr/Gb 差异作为相位/镜头 shading 诊断。",
+      "pros": "贴着传感器、无需 demosaic；省资源；与 AE 共用流式统计框架；工业 ISP 标准；可直接复用现有 TAP1 结构；是 GW/SoG/GE/WP 的共同前端。",
+      "cons": "需要彩色前端（当前 RTL 是单通道 16-bit，需新增 Bayer 路径）；四相增益需一致；饱和/暗电流/镜头 shading 会污染；Gr/Gb 不平衡需诊断；Bayer 相位错位会导致颜色错。",
+      "rtl_cost": "低：相位解码（x/y LSB）+ 4 组 40-bit 累加器 + clip 计数；在 GW/SoG 统计上增量≈0；单独计约 200–400 LUT + 4×40-bit FF；若加直方图 +1–2 BRAM36。",
+      "source": "项目《3A 零基础》§3.4/§6.1、《一周实验设计》§3.5；Adams 等 1998；工业 ISP 常规。"
+    },
+    {
+      "name": "学习型颜色恒常性（CNN / 统计-MLP；学术最强）",
+      "principle": "从图像或统计特征回归光源 RGB/色度或 R/B 增益；代表：FC4（浅层 CNN+多假设）、C4（log-chrominance 卷积）、CLCC（对比学习）、C5（跨相机超网络）；RTL 可行形态是把四相均值/分位/clip 比例等统计特征送入 2 层 MLP。",
+      "pros": "公开基准精度最高：Gehler-Shi C4 1.35/0.88°、CLCC 1.44/0.92°，NUS-8 CLCC 1.84/1.31°（mean/median，CLCC 2021 表），显著优于 GW/SoG；能学习裁剪、噪声、混合光源的非线性；C5 支持跨相机泛化。",
+      "cons": "全图 CNN 无法在 200T 上 1 px/clk 实时（数百万 MAC/帧）；需要训练数据/算力；跨相机泛化与量化损失；可解释性差；数据集许可/下载受限；统计-MLP 的精度尚未验证，不能假定等于 CNN。",
+      "rtl_cost": "高（全 CNN 出局）/中低（统计-MLP）：全 CNN 需 DPU/GPU，或 32×32 缩略图小 CNN 约 0.3–0.5 MMAC/帧、100 DSP 量级但一周开发风险高；RTL 可行形态为 24–32 维统计特征→2 层 MLP（16–32 隐单元）约 0.5–1k MAC/帧，权重 Q8.8 存 1–2 BRAM36，4–8 DSP 时分复用，每 N 帧更新，约 3–5k LUT。",
+      "source": "Barron 2015, ICCV（C4）；Bianco/Cusano/Schettini 2015, CVPRW（FC4）；Lo 等 2021, CVPR（CLCC，arXiv:2106.04989）；Afifi 等 2021, ICCV（C5）。"
+    },
+    {
+      "name": "多光源 / 分区 AWB（工业高端/学术前沿）",
+      "principle": "场景由多个光源照亮（窗光+钨丝灯）：把画面分成 8×8/16×16 tile，每 tile 独立估计光源，再做空间平滑/双线性插值得到逐像素增益图；或用分割/CNN 出光照图。",
+      "pros": "对室内混合光、窗边场景显著优于全局 AWB；工业高端 ISP 有分区 AWB；可与全局 AWB 分级启用；与阵列相邻路混合光问题同源。",
+      "cons": "每 tile 统计量少、噪声大；需要正则/平滑，否则块效应；RTL 存储/算力上升；多光源 GT 数据集稀缺；全局决策与局部增益需仲裁。",
+      "rtl_cost": "中高：16×16 tile×4 相×28-bit 统计约 1–2 BRAM36；per-tile 增益时分复用 1 个除法器（256 tile×约 30 cycle，帧消隐内完成）；双线性增益图 8 DSP；合计 8–12 DSP、3–5 BRAM36、5–8k LUT；全逐像素光照图出局。",
+      "source": "Murmann/Gharbi/Aittala/Durand 2019, ICCV（A Dataset of Multi-Illumination Images in the Wild，arXiv:1910.08131）；工业分区 AWB 常规；项目《3A 零基础》§5。"
+    },
+    {
+      "name": "跨相机一致性（主从/全局 AWB；阵列必选）",
+      "principle": "16 路同一场景需同一白点：逐路四相统计 + 全局决策（参考路/中位数/加权中位数），每路乘 trim 增益；离线用色卡标定每路 CCM/增益归一；学习路线 C5 学习源相机→目标相机映射。",
+      "pros": "消除拼接接缝的颜色台阶；与“逐路统计、全局决策、慢对齐”架构一致；可用现有 UART/CSR 遥测；RTL 增量小；是 16 路阵列的必选项。",
+      "cons": "需要全局仲裁与同步；相机光谱响应差异大时单一增益不够，需要 per-camera CCM；实时性/通信开销；跨相机学习需配对数据。",
+      "rtl_cost": "低：N 路×4 相累加器（16 路约 64×40-bit=2.5k FF）；中位数/参考选择（16 路排序网络约 1–2k LUT）或参考路+限幅（更省）；per-lane trim LUT 很小；约 1–3k LUT、0–1 BRAM36、0 DSP（除法共享）；16 路汇总逻辑是主要增量。",
+      "source": "Afifi/Barron/LeGendre/Tsai/Bleibel 2021, ICCV（C5）；Cheng/Prasad/Brown 2014, JOSA A 31(5)（NUS-8）；项目《3A 零基础》§5.1/§5.3、《一周实验设计》§3.1。"
+    },
+    {
+      "name": "工业混合 AWB（GW+WP+SoG+CCT 曲线+置信度；推荐默认架构）",
+      "principle": "并行计算 GW、WP（分位）、SoG 多个估计；按置信度（场景色度分布、clip 比例、估计一致性）加权/选择；用 CCT 曲线限幅兜底；时间 IIR 平滑；AWB 慢于 AE。",
+      "pros": "工业 ISP 实际做法；鲁棒性最好（单一方法失效时有兜底）；全部 RTL 便宜；可解释、可调；与项目现有 TAP1/CSR 架构最匹配；是本次推荐的默认架构。",
+      "cons": "规则/权重需要标定与调参；不是单一“最优”学术方法；多方法并行增加少量资源；极端场景仍需学习法兜底。",
+      "rtl_cost": "中低：GW+WP 共享累加器/直方图；SoG 可选（+2–12 DSP）；CCT LUT；仲裁约 300–800 LUT；合计 8–16 DSP、2–3 BRAM36、4–6k LUT（不含 CCM）。",
+      "source": "工业 ISP tuning 常规；项目《3A 零基础》§3.2/§14.3；Buchsbaum 1980；Land 1971；Finlayson & Trezzi 2004。"
+    }
+  ],
+  "metrics": [
+    "光源角度误差 ε=arccos(ê·e/(|ê||e|))（°）：mean、median、tri-mean、25/75/95 分位、max；颜色恒常性主指标，按数据集/子集分层报告。选型建议（首轮实测后冻结）：经典法 median ≤4.5°、mean ≤5.5°；学习法 median ≤2°、mean ≤2.5°。",
+    "ΔE00（CIEDE2000）：AWB+固定 CCM+gamma 后，色卡 24 色块或全图与参考的色差；mean、max、P95、相对未校正改善率；项目验收沿用均值≤5、最大≤8、改善≥50%（与《一周实验设计》§3.5/§7 一致，首轮实测后冻结）。",
+    "白点误差：估计白点与参考白点在 CIE 1976 u′v′ 的距离 Δu′v′（mean/max），以及 R/G/B 增益相对误差；比 RGB 角误差更贴近感知；阈值首轮实测后冻结。",
+    "单色场景鲁棒性：纯色/大面积单色子集（合成 12 色相×3 光源 + Cube+ 暖色子集）上的角误差 mean/max、失败率（>10°）、相对 GW 的改善率；这是区分 GW 与 SoG/GE 的关键指标，也是 Cube+ 上 GW 7.71° vs SoG 2.59° 的直接复现项。",
+    "跨相机一致性：NUS-8/16 路同场景的两两角误差与 ΔE00、每路增益离散度、拼接重叠区 Δu′v′/ΔE00、接缝颜色台阶；验证“全局决策+per-camera trim”，并与光度对齐（只按 G/亮度）分层报告。",
+    "时序稳定性/收敛：光源阶跃（2800→6500→4000K）下的收敛帧数（目标 ≤15 帧）、超调（≤10%）、稳态增益标准差（≤1%）、死区外振荡次数；AWB 时间常数应慢于 AE（建议 10–30 帧 vs AE 1–5 帧）。",
+    "饱和/低照度鲁棒性：按 clip 比例（0/1/5/20%）和暗端 SNR 分层报告角误差与 ΔE00；验证 clip 剔除/分位裁剪是否有效，以及 AWB 增益后饱和是否被正确计入遥测。",
+    "资源与实时性：LUT/FF/DSP/BRAM36、100 MHz WNS、1 px/clk 吞吐、帧级延迟（1 帧）、帧消隐内完成除法/更新的周期数；给出“精度-资源”Pareto，而不是只报平均角误差。",
+    "RTL 可信度：RTL xsim vs 定点黄金 vs 浮点黄金的角误差/ΔE00/增益偏差；要求定点-浮点偏差有界（建议 <0.5° 或增益 <1%），RTL 与定点黄金逐位一致（或给出量化误差界）。",
+    "可复现性：固定数据集版本/SHA256、预处理脚本、随机种子、CCM/gamma 参数、评测协议版本；所有表格可由一条命令重建，禁止把数据集本体提交进仓库或再分发。"
+  ],
+  "recommendation": "结论先说：不存在单一“最好”，要按“精度-资源-鲁棒性”Pareto 选。公开数据（mean/median 角误差，CLCC CVPR 2021 与 Banić 等 2017）给出清晰排序：Gehler-Shi 上 GW 6.36/6.28°、Max-RGB 7.55/5.68°、SoG 4.93/4.01°，C4 1.35/0.88°、CLCC 1.44/0.92°；NUS-8 上 GW 4.14/3.20°、SoG 3.40/2.57°、GE1 3.20/2.22°、CLCC 1.84/1.31°；Cube+ 上 GW 7.71/4.29°、SoG 2.59/1.73°、GE1 2.41/1.52°。据此推荐三个候选：① RTL 首选 SoG p=6 + 饱和/分位裁剪 + CCT 曲线限幅——三个集上全面优于 GW、逼近 GE，且不需要行缓存，log 域实现约 2–4 DSP/1–2 BRAM/3–4k LUT；② 精度上界是学习型（C4/CLCC），但全 CNN 一周上不了 200T，RTL 可行形态是“四相统计+分位/clip 特征→2 层 MLP”（4–8 DSP、1–2 BRAM、每 N 帧更新），作为第二候选与 SoG 做 AB；全 CNN 只做 Python 上界/下一阶段 DPU；③ GE1 是单色场景最强经典法（NUS-8 3.20/2.22、Cube+ 2.41/1.52），但 4 行缓存+差分噪声，建议 Python 必做、RTL 视时间。GW 与 Max-RGB 只作 baseline 和互补分支（WP 作高光置信），CCT 曲线作工业兜底。最终架构建议：Bayer 四相统计（TAP1、AWB 增益前）+ SoG 主估计 + WP 分位辅助 + CCT 曲线限幅 + 时间 IIR + 全局（参考路/中位数）决策；CCM 放 AWB 后做端到端 ΔE00。彩色/红外：彩色走全链；红外/灰度强制 g=1 旁路，只做 AE，AWB 指标记 N/A。评测双路径：Gehler-Shi（RAW 角误差主榜）+ Cube+（单色/可复现）+ NUS-8（跨相机）+ FiveK 子集（感知 ΔE00）+ 合成（Bayer/单色/多光源/IR/时序）；网络受限先保 Gehler-Shi+Cube+，FiveK 只取子集。对比矩阵建议：行={GW, Max-RGB, SoG p=6, GE1, CCT-only, 统计-MLP, C4/CLCC 离线上界}，列=数据集×指标{角误差 mean/median/max、ΔE00 mean/max、Δu′v′、单色失败率、跨相机 ΔE00、DSP/BRAM/LUT、WNS}，每格附脚本/SHA256/种子；所有方法用同一 TAP1、同一限幅[0.25,4]、斜率 10%/帧、死区 1% 的控制参数，保证公平。现实提醒：py/golden 当前是灰度链路（C01–C10 无彩色/AWB 代码），py/rtl 是单通道 16-bit；AWB 全 RTL 的关键路径是先补彩色 Bayer 黄金模型与前端，这一步不完成，后面的方法对比和上板都无处落地。",
+  "rtl_notes": [
+    "现状与缺口：py/rtl 是单通道 16-bit 灰度链（AE TAP1 统计、Q4.12 增益），py/golden 的 scenes/cases 也是灰度（C01–C10 无 color 字段），代码中未发现 AWB/ΔE00 实现；AWB 全 RTL 的第一步是补彩色 Bayer 黄金模型与彩色前端，而不是直接写 RTL。",
+    "统计点与作用点：AWB 四相统计取 TAP1（坏点+列 NUC 后、渐晕/几何/拼接前），AWB 增益在去马赛克前的线性 RAW 域乘回（《3A 零基础》§5.4 顺序）；AWB 统计在 AWB 增益之前，AE 统计同点，避免互调。",
+    "Bayer 前端：按 (x&1,y&1) 解 R/Gr/Gb/B；每相 40-bit sum、18-bit count、clip 计数（≥0xF000 可配）；Gr/Gb 均值差作为相位/镜头 shading 诊断寄存器；彩色测试图由 PC 生成线性 Bayer 帧（.coe/BRAM 回放），无需真实相机即可做 L1 闭环。",
+    "定点契约：像素 U16.0；增益 UQ4.12（0.25–8.0，与 AE 一致，AWB 可限 0.25–4.0）；均值 24-bit；统计 40-bit（4096² 四相也够）；乘法 16×16→32-bit，round-half-up+饱和；除法只在帧末，用共享多周期除法器（24–32 cycle）或倒数 LUT+Newton（1 BRAM+2 DSP），不进像素路径。",
+    "控制律：帧末锁存统计→计算 GW/SoG/WP/CCT 候选→置信度融合→死区 ±1–2%→斜率 10%/帧（文档口径）→增益限幅→下一帧生效（延迟 1 帧）；时间 IIR α=1/8–1/16；AWB 时间常数慢于 AE（建议 10–30 帧 vs AE 1–5 帧）。",
+    "仲裁：AE 大步进/过曝时暂缓 AWB；AF 扫描时锁 AWB；状态机 IDLE/AE_SETTLE/AWB_UPDATE/AF_SCAN（文档约 300 LUT）；同一帧不允许 AE 与 AWB 同时大幅改增益；AWB 只输出相对通道增益，公共亮度因子交给 AE/光度对齐，避免与 AE 打架。",
+    "SoG 的 RTL 映射建议 log 域（log2 LUT+p·log 累加+帧末 exp2/6 次根），避免 96-bit 幂累加；若坚持直接幂，x 先右移归一化并用分块浮点/分段累加；p=6 与 p=4/p=2 先在 Python 比，再定 RTL 参数；p 与裁剪阈值做成 CSR 可调，首轮实测后冻结。",
+    "Gray-Edge 需要 5×5 窗口/4 行缓存（Bayer 同色相邻距离 2），512 宽约 32 Kb/路≈1 BRAM36；p=1（L1）可 0 DSP；弱目标链路的差分噪声要先评估，必要时只在 G 相或降采样上做 GE；GE 的 RTL 优先级低于 SoG，先交 Python 对照。",
+    "WP 分位版用 4 相 256-bin 直方图（18/24-bit 计数，1–2 BRAM36）；99% 分位扫描在帧消隐完成；max 版仅 4 个比较器，作为低成本兜底；两者都必须剔除饱和/坏点，且只作为混合 AWB 的高光置信分支。",
+    "CCT 曲线：以 r/b 或 (R/G,B/G) 查 17–33 节点 LUT+线性插值（2 DSP）；曲线由积分球/色卡标定，存参数区并带版本号；限幅建议“估计值不超过曲线 ±X%”，X 由数据定；CCT 数值用 McCamy 仅作遥测，不参与控制。",
+    "CCM：放在 AWB 增益与去马赛克之后、gamma 之前；3×3=9 DSP（1 px/clk RGB）；系数 Q2.10/Q3.12；若本周只做 AWB 不做 demosaic，则 CCM 在 PC 黄金模型里做端到端 ΔE00，RTL 下一阶段。",
+    "多光源/分区：默认全局 AWB；tile 模式 16×16（512² 时 32×32 px/tile）统计 1–2 BRAM36，per-tile 增益时分复用 1 个除法器（帧消隐内 256×约 30 cycle），双线性增益图 8 DSP；tile 统计要先向全局增益 shrink，避免块效应；tile 模式作为 stretch，不放进第一版 RTL。",
+    "跨相机：每路四相统计+全局中位数/参考路仲裁+per-lane trim；16 路汇总约 2.5k FF+1–2k LUT；光度对齐只按 G/亮度做，且用 AWB 增益归一化，避免把颜色校正吃掉；UART 每帧报 g_R/g_B/估计色度/clip/状态。",
+    "学习型：全 CNN 不上 RTL；RTL 版 MLP 输入固定为每帧统计（4 相均值、10/50/90 分位、clip 比例、Gr/Gb 比，约 24–32 维），2 层 16–32 单元，Q8.8 权重 1–2 BRAM36，4–8 DSP 时分复用，每 N 帧更新；训练用 conda pytorch，量化感知训练+定点黄金对齐；先与 SoG 同数据集 AB，确认收益再上板。",
+    "资源/时序预算：AWB 统计+增益 6–16 DSP、1–3 BRAM36、2–5k LUT；加 CCM 9 DSP；合计 ≤25 DSP（3.4% of 740）、≤4 BRAM36（1.1% of 365）、≤8k LUT（3.7% of 215k）；100 MHz 当前链 WNS 仅 +0.009 ns，新增 16×16 乘法需 2 级流水/寄存器平衡，帧末除法用多周期 FSM，确保不压像素路径。",
+    "验证与证据：扩展 py/golden（彩色场景/光源/色卡/ΔE00/角误差/Δu′v′/时序），RTL xsim 与定点黄金逐位比对；上板 L1 用 BRAM 彩色 Bayer 序列（色温阶跃、单色、饱和、双光源），UART CSV+ILA；L2 真实彩色相机（若有）单独标注，不与 L1 混指标；所有数据集实验在 PC 离线完成，记录版本/SHA256/脚本。",
+    "分阶段计划：P0（1–2 天）彩色黄金模型+合成 Bayer+指标；P1（2–3 天）Bayer 四相 GW/SoG 统计+CCT 限幅 RTL+xsim 比对；P2（1–2 天）AWB 增益应用+UART/ILA+L1 上板；P3（2–3 天）数据集对比实验（GW/WP/SoG/GE/MLP）+选型；P4（加分）CCM/ΔE00 端到端、tile 多光源、跨相机 2 路一致性。与一周计划并行时 AE 主线不变，AWB 占用 D2–D5 的仿真/上板窗口；若相机为红外，P2 改为彩色测试图演示并明确 N/A。",
+    "彩色/红外分支：彩色（Bayer/IR-cut）走 AWB+CCM；红外/灰度强制 g_R=g_B=1（旁路），AWB 指标 N/A，只保留 AE；若最终相机是红外，AWB 全 RTL 只作为彩色测试图/IP 复用，不承诺真实场景收益——这是向老师确认的第一优先级问题。"
+  ]
+}

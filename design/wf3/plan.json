@@ -1,0 +1,222 @@
+{
+  "stages": [
+    {
+      "stage": "Stage 0 · 板卡 bring-up + 现有 AE 上板实测（锁基础）",
+      "goal": "在不改 RTL、不覆盖现有工程的前提下，把 fpga/board_chain 的现有 bitstream 跑通并冻结为 golden_bit：确认板卡、下载、UART、帧节拍、AE on/off 基线，固化资源/时序与遥测协议，为后续 3A 改动提供唯一回归对照。",
+      "tasks": [
+        "开箱核对 XC7A200T-2FBG484I、12V 电源、JTAG 下载器、USB-UART、摄像头模块有无；拍丝印并填资源卡；未知项标“待核实（丝印/原理图）”，不猜。",
+        "烧录 G:/python-G/phd/photo/fpga/board_chain/proj/board_chain.runs/impl_1/board_top.bit；确认 LED 心跳、UART 115200、14 字节包 A5 5A + frame + checksum + gain + ae_sum 正常。",
+        "确认 FRAME_ID 连续、帧周期与配置一致（当前 board_top 为 2×512×256、输出 960×256、50 MHz）；用 ILA 抓 frame_end、l_nuc_valid、ae_count 一次，确认统计分母是 512×256 还是 255 行，记录实际值。",
+        "注意 board_top 只发 ae_sum[31:0]，40-bit sum 被截断；亮场景可能溢出。用 ILA 的 40-bit 探针与 UART 值对照，记录溢出边界；Stage 4 遥测扩展为 40-bit 或加发 count。",
+        "key0 切 AE off/on；采三组各 ≥150 帧 UART CSV：AE off（gain=1.0）、AE on 正常场景、AE on 亮/暗变化（当前 C05 源若不支持 6× 阶跃，先记录 gain/ae_sum 方向，阶跃留到 Stage 1 合成源）。",
+        "写现状事实表：统计仅左路 l_nuc_valid；clip_cnt 在 chain_top 未连接；target=0x7333（0.45 FS）；死区 1/64≈1.56%；步进 ±25%/±6.25%；gain Q4.12 [0.25,8.0]；无直方图、无 AWB、无 AF、无 CSR。",
+        "复核并归档 fpga/board_chain/util.rpt 与 timing.rpt：LUT 3606（2.68%）、FF 1086（0.40%）、BRAM 128/365（35.07%）、DSP 6（0.81%）、50 MHz WNS +6.525 ns；chain_synth 100 MHz WNS +0.009 ns、LUT 2.82%、DSP 6。",
+        "建立 golden_bit 目录：bit、build_board.tcl、xdc、util/timing、UART CSV、ILA 截图、SHA256、上板日志/照片；旧 fpga/board_chain 设为只读参考，后续新功能只在新工程/新 top 做。",
+        "定义遥测兼容：旧 14 字节包保持不变；新字段（mean/p50/p99/clip/gR/gB/state）用新包类型或版本号追加；任何扩展不得让旧 CSV 无法重建。",
+        "10 min 连续运行：记录帧号跳变、UART 丢帧、FIFO 溢出、复位；若失败，保留日志并定位到板卡/下载器/源。",
+        "失败预案：板卡/下载器/电源问题 2 h 内不能解决，当天出阻塞点一页，转 xsim 基线；不虚构上板数据。"
+      ],
+      "acceptance": [
+        "板卡上电、JTAG 下载成功；LED/UART 正常；FRAME_ID 连续 ≥10 min，无死锁、丢帧、UART 溢出。",
+        "AE off/on 两组 CSV 可复现；gain 随场景变化方向正确；基线 mean/gain/ae_sum/ae_count 数字入库。",
+        "golden_bit 归档完整（bit SHA256、util/timing、CSV、脚本、ILA 截图、日志），旧 bitstream 未被覆盖。",
+        "现状事实表列明统计仅左路、clip_cnt 未接、ae_sum 32-bit 截断风险、无直方图/AWB/AF/CSR、BRAM 128/365、50 MHz 与 100 MHz WNS。",
+        "若上板失败：阻塞点一页 + xsim 基线可跑；Stage 0 验收标为部分完成，不以仿真冒充上板。"
+      ],
+      "duration": "0.5–1 人·日（D1，2026-12-04；板卡问题最多顺延到 D2 上午）"
+    },
+    {
+      "stage": "Stage 1 · Python 对比实验框架 + 数据集/合成集 + 选型",
+      "goal": "建立可复现的 3A bake-off 框架，补齐彩色 Bayer 与 AF 双侧焦栈黄金模型；在合成集（保证路径）+ 公开集（尽力路径）上完成 AE/AWB/AF 方法对比，冻结每类 1–2 个 RTL 候选、指标与阈值。",
+      "tasks": [
+        "框架：统一 manifest（数据集/合成集名称、版本、SHA256、license、预处理）、场景生成器、方法注册表、指标库、固定 seed、一键跑表；输出 CSV/JSON/图；数据集本体不入库、不再分发。",
+        "AE 黄金：复现 M1 均值步进基线；实现 log-domain P、PI（抗 windup）、256-bin 直方图 p50/p99/p95、clip/under、前馈（帧间均值差/直方图距离）、高光保护、曝光时间→模拟增益→数字增益分配（L1 只有数字增益）；场景 7 类：6× 上下阶跃、斜坡、5% 高光、低照噪声、100 Hz 闪烁、场景切换、HDR 包围（可选）。",
+        "AWB 彩色黄金：Planckian 2800–7500 K + 自定义 SPD、Macbeth/灰卡、RGGB CFA、噪声/饱和/坏点/双光源；实现 GW、WP（分位）、SoG p=6、CCT 曲线；ΔE00、光源角误差、Δu′v′、单色失败率、跨相机一致性；学习型只做 Python 上界（MLP 输入四相均值/分位/clip），不选 RTL。",
+        "AF 黄金：废弃 design/wf2/exp3a.json 的单向 σ=0..10 焦栈（峰值在端点，只能测单调下降）；改为以 k=4 为清晰基准、双侧模糊 σ_i=s_max·|i−k|/max(k,8−k)，或 DDFF/Lytro 渲染真实焦栈；实现 Tenengrad/Laplacian/Brenner、ROI、count/mean² 归一化、爬山/黄金分割/9 级全扫。",
+        "数据集 P1：优先 Gehler-Shi（SFU，568 张 RAW）与 Cube+（1,707 张）；其次 NUS-8（跨相机）；AE 用 SICE/Kalantari 子集；AF 用 Real-MFF（710 对）/DDFF 12-Scene/HCI 4D；FiveK 只取子集；BorealHDR/TFR24 只读 emulator 与协议，不下 3.5 TB；HDR+ 只取 curated 子集或跳过。",
+        "数据集 P0（保证）：本地合成集覆盖全部指标与全部方法；网络失败时公开集记 N/A，不用文献数字冒充本机结果；下载成功则记录版本/SHA256/预处理脚本。",
+        "协议冻结：每类方法 × 场景 × 3 seed；指标先写后跑；AE 指标 N_settle/OS/SSE/振荡/clip/under/flicker ripple/SNR/控制代价/下游 Pd；AWB 角误差 mean/median/tri-mean/分位/max、ΔE00 mean/max/P95、Δu′v′、单色失败率；AF 单峰率/PSR/峰值-邻点/峰值误差/步数/噪声漂移/锁定率；资源 LUT/DSP/BRAM/WNS。",
+        "统计：配对用 Wilcoxon signed-rank，非配对用 Mann–Whitney，Bonferroni 校正；报 median/IQR/worst-case/pass rate，不只报均值；3 seed 固定。",
+        "选型：AE 选 R1（均值+log P+clip guard+前馈+分配）与 R2（直方图 p50/p99+PI）；AWB 选 GW 基线 + SoG p=6 主选（WP/CCT 兜底），学习型仅离线上界；AF 选 Tenengrad 主 + Laplacian 备选，Brenner 基线；MPC/RL/事件 AE/HDR 融合不选 RTL。",
+        "预设决策 margin：R2 相对 R1 收敛帧 ≥20% 改善或 clip 违规 ≥50% 改善才替换；AF 先淘汰单峰率<90% 或 clean 峰值误差>1 级的算子，再在 PSR≥1.2、20 dB 漂移≤1 级的幸存者中选 LUT/DSP 最低者。",
+        "文献 sanity check：AWB 公开数字仅作参考（Gehler-Shi GW 6.36/6.28°、SoG 4.93/4.01°；NUS-8 GW 4.14/3.20°、SoG 3.40/2.57°、GE1 3.20/2.22°；Cube+ GW 7.71/4.29°、SoG 2.59/1.73°），报告只写本机复现数字；AE 参考 2025 野外 benchmark 结论（经典平均 AE 仍强），不把 RL/MPC 当短期答案。",
+        "TAP 裁决：Stage 0 记录现状 TAP1（BPC/NUC 后、渐晕前）；Stage 1 用强渐晕场景对比 TAP1 与 TAP_CTRL（渐晕后），在 Stage 2 前冻结主环取点；TAP0/TAP2 只诊断/验收。",
+        "交付选型备忘录：每个方法为什么入选/淘汰、对应数据、资源估计、风险；未入选方法只保留 Python 脚本与上界，不占 RTL 工期。"
+      ],
+      "acceptance": [
+        "一条命令重建全部表；manifest 含版本/SHA256/license/预处理/seed；合成集结果完整，指标含 median/IQR/95% CI。",
+        "若公开集可得：Gehler-Shi 或 Cube+ 至少一个完成 AWB 角误差与 ΔE00 表；NUS-8/Real-MFF/DDFF 可选；若不可得，明确 N/A 并保留下载失败记录。",
+        "彩色 Bayer 黄金自检通过：Bayer 相位、Gr/Gb、单色场景 GW 失效/SoG 改善、饱和剔除；AF 双侧焦栈自检通过：单峰、峰值在 k=4、PSR≥1.2。",
+        "AE/AWB/AF 各选出 1–2 个 RTL 候选，附量化理由与预设 margin；阈值在跑之前冻结，无事后调参。",
+        "TAP 主环取点有数据结论；未裁决前 Stage 2 不得改统计点。",
+        "选型备忘录与失败方法清单归档；不把文献数字写成本机实测。"
+      ],
+      "duration": "2–3 人·日（D2–D3，2026-12-05~12-06；公开集下载与合成并行，下载不阻塞合成主路径）"
+    },
+    {
+      "stage": "Stage 2 · AWB RTL（统计/增益/方法切换）+ xsim 黄金对拍",
+      "goal": "在 TAP1 后、去马赛克前实现 Bayer 四相统计、GW/SoG 方法切换、R/B 增益与限幅/斜率/死区；xsim 与定点黄金逐位或 ≤0.5% 对齐；默认 bypass，旧 AE-only 链逐位回归不变。",
+      "tasks": [
+        "Bayer 前端：按 (x&1,y&1) 解 R/Gr/Gb/B；4×40-bit sum、18-bit count、clip 计数（≥0xF000 可配）；Gr/Gb 均值差诊断；STEP=1/2/4/8 子采样；统计点固定在 Stage 1 冻结的 TAP。",
+        "统计：帧末锁存四相 sum/count/clip；重叠区/ROI 可选门控；最暗 5% 与饱和剔除可配；IR 模式旁路统计或强制 g=1。",
+        "GW：gR=meanG/meanR、gB=meanG/meanB、gG=1；限幅 [0.25,4]、Q4.12、slew 10%/帧、死区 1%、IIR α=1/8–1/16；帧末一次除法，多周期共享。",
+        "SoG p=6：log2 LUT（256 项+线性插值或 4 段折线）+ p·log 累加 + 帧末 exp2/6 次根；p 可配 1/2/4/6；直接幂版本只作对照，不默认；累加器 48–56 bit。",
+        "WP/CCT 兜底：WP 分位版可选（4 相 256-bin 直方图，1–2 BRAM36），max 版仅比较器；CCT 曲线 17–33 节点 LUT + 线性插值，限幅“估计不超过曲线 ±X%”；CCT 数值只遥测，不参与控制。",
+        "增益应用：Bayer 相位选择 gR/gG/gB；16×16→32 bit、round-half-up、饱和；位于 TAP 后、渐晕/几何前；AWB_EN=0 时 g=1 逐位直通。",
+        "集成：新增 awb_stats/awb_ctrl/awb_gain；chain_top 参数化或新 top；旧 ae_stats/ae_ctrl 不动；新模块默认 bypass；最小寄存器面只做 AWB_EN/AWB_MODE/STEP/SLEW/DEADBAND/GAIN_MIN/MAX + 只读 gR/gB/means，其余编译期参数/VIO。",
+        "遥测：旧 14 字节包不变；新增 gR/gB/meanR/G/B/clip/state 用新包类型；115200 下每帧 ≤64 B，30 fps 带宽足够。",
+        "xsim：合成 Bayer 色偏帧（2800/4000/6500/7500 K、单色、双光源、饱和、噪声）；GW/SoG/WP 与定点黄金对比；要求增益偏差 ≤0.5% 或逐位一致，四相均值 ≤1 LSB；IR 旁路逐位一致。",
+        "方法对比：同一 TAP、同一限幅/斜率/死区，GW vs SoG p=6；用 Stage 1 单色/暖色子集证明 SoG 是否值得；若 SoG 不胜出，保留 GW 并记录原因，不硬上。",
+        "OOC 综合：记录 LUT/DSP/BRAM；100 MHz WNS 目标 ≥0，失败则加流水/改分段线性/降 p，不牺牲像素节拍；50 MHz 板级必须 ≥0。",
+        "上板（stretch）：MODE_PRESET=5 彩色 Bayer 测试图；PC 侧 demosaic+固定 CCM+gamma 算 ΔE00；6 中性块均值 ≤5、最大 ≤8、改善 ≥50%；IR 模式 AWB 关闭；D5 18:00 未出稳定图即冻结为 xsim 证据。",
+        "回归：AWB off 时旧 AE-only 的 UART/CRC/帧号与 Stage 0 基线一致；AWB on 不改变 AE 统计点（TAP 在 AWB 增益前）。"
+      ],
+      "acceptance": [
+        "xsim GW/SoG 均通过；RTL vs 定点黄金增益 ≤0.5%（或逐位），四相均值 ≤1 LSB；单色场景 SoG 角误差按 Stage 1 数据显著优于 GW。",
+        "AWB_EN=0 时 g=1、像素逐位直通；旧 AE-only 回归与 golden_bit 基线一致；AWB 不改变 AE 统计。",
+        "资源 AWB ≤3–5k LUT、≤8 DSP、≤3 BRAM36；50 MHz 板级 WNS≥0；100 MHz OOC WNS≥0 或记录失败原因与降级。",
+        "方法切换/IR 模式/限幅/斜率/死区寄存器可读回；状态机无死锁。",
+        "上板（若做）有 UART CSV + PC ΔE00 表；否则明确 xsim only，不写“AWB 上板”。",
+        "xsim 日志、VCD、对比表、资源报告归档；代码不改旧 board_chain 工程。"
+      ],
+      "duration": "2 人·日（D4–D5，2026-12-07~12-08；上板为 D5 晚间 stretch，18:00 冻结）"
+    },
+    {
+      "stage": "Stage 3 · AF FV RTL + 焦栈仿真/上板",
+      "goal": "实现 ROI 内 Tenengrad/Laplacian/Brenner 可切换 FV、count/mean² 归一化与帧末快照；用双侧焦栈验证单峰、峰值与搜索；上板只做焦栈回放，不承诺真实自动对焦。",
+      "tasks": [
+        "复用 py/rtl/win3x3.v 行缓存；ROI 计数器默认中心 256×256，最小 64×64，x/y/w/h 可配；饱和像素 ≥0xF000 剔除；边界处理。",
+        "Tenengrad：3×3 Sobel Gx/Gy，FV=Σ(Gx²+Gy²)；Laplacian：4 邻域核，FV=ΣL² 或 SML；Brenner：I(x+2,y)−I(x,y) 平方和；p=1 近似 |Gx|+|Gy| 可配，省 DSP。",
+        "归一化：FV 除以 count，再除以 ROI 均值²（二次型）或均值（一阶型）；暗区最小均值门限防除零/放大噪声；Q16.16；帧末一次除法，不进像素路径。",
+        "取点：TAP 后、几何/重采样前（插值会降高频）；与 AE/AWB 同 TAP；AF 扫描时 lock_ae/lock_awb=1。",
+        "搜索 FSM：IDLE→AE_SETTLE→AF_COARSE(5 点)→AF_FINE(峰值邻域 2 点)→AF_LOCK；越界/低 FV/超时→AF_FAIL；回退 9 级全扫；位置输出为焦栈索引寄存器，无马达。",
+        "xsim：9 级双侧焦栈（k=4 清晰，σ_i=s_max·|i−k|/max(k,8−k)，s_max≈3–4 px）+ 2% 噪声；RTL 与 Python 定点/浮点黄金同帧比对，相对误差 ≤2%。",
+        "鲁棒性：噪声 40/30/20/10 dB、增益 0.25–4×、3 种 ROI（64²/128²/256²）；报单峰率、PSR、峰值误差、步数、峰值漂移、锁定率。",
+        "上板（stretch）：9×128² 或 4×256² 焦栈子图放 BRAM（≤72 BRAM36），MODE_PRESET=8，UART 输出 FV/idx/state/steps；ILA 抓 frame_end；不验证光学。",
+        "OOC：AF ≤1–2k LUT、≤4 DSP、≤3 BRAM36；50 MHz 板级 WNS≥0；100 MHz OOC 目标 ≥0，失败加流水。",
+        "回归与标注：AF bypass 时旧链逐位不变；AF on 不改变 AE/AWB 统计；报告明确“FV 已验证、自动对焦未验证（无镜头/马达）”。"
+      ],
+      "acceptance": [
+        "xsim FV 曲线单峰、峰值/邻点 ≥1.2、峰值误差 ≤1 级、搜索 ≤5 步；RTL vs 黄金 ≤2%。",
+        "20 dB 下峰值漂移 ≤1 级、锁定率 ≥90%；增益 0.25–4× 排序不变；3 种 ROI 结果一致。",
+        "AF bypass 旧链逐位不变；AF 扫描锁 AE/AWB 的仲裁波形有证据。",
+        "资源 ≤2k LUT、≤4 DSP、≤3 BRAM36；50 MHz WNS≥0；100 MHz 记录实际结果。",
+        "上板（若做）UART FV vs 焦位曲线；否则 xsim + 曲线，明确不承诺真实 AF。",
+        "焦栈生成脚本/固定 seed/曲线/对比表归档。"
+      ],
+      "duration": "1.5–2 人·日（D6–D7，2026-12-09~12-10；上板为 stretch，D7 12:00 前决定）"
+    },
+    {
+      "stage": "Stage 4 · AE 直方图/PID/前馈 + 对比",
+      "goal": "在保留 Stage 0 均值 AE 的前提下，实现 256-bin 直方图、p50/p99、log-domain PI（抗 windup）、前馈、clip guard 与曝光分配；用同一协议与 R1 对比，按预设 margin 决定是否替换。",
+      "tasks": [
+        "ae_stats_hist：256×18/32 双口 BRAM，2 拍/像素或 STEP 子采样；帧末前缀和求 p50/p95/p99、clip/under 比例；TAP 主环与 Stage 1 冻结一致；TAP0/TAP2 只诊断。",
+        "log2/exp2：256 项 LUT + 线性插值或 4 段折线；误差 <0.5% 或 <0.01 EV；1 BRAM18 或 100–200 LUT；EV Q4.12。",
+        "ae_ctrl_v2：e=log2(Yt/Ym)；PI（Kp/Ki Q1.15）、抗 windup、条件积分、死区 ±0.03 EV、slew ±0.32 EV/帧、gain Q4.12 [0.25,8]；连续 5 帧 ±5% 锁定；场景跳变 >1 EV 重置。",
+        "前馈：帧间均值差/直方图距离/照度变化检测；查表或比例给 ΔEV 前馈，反馈 PI 修残差；运动/闪烁误触发门控。",
+        "高光保护与分配：clip_cnt 接入，clip_ratio>1%（可配）强制降 EV，优先于均值；曝光时间→模拟增益→数字增益；到限幅置 AE_SAT；L1 只有数字增益，标注。",
+        "防闪烁：50/60 Hz 可配，曝光量化 10 ms/8.33 ms；L1 在合成数据注入 100 Hz 光调制，测帧均值 ripple；不把数字增益当真实曝光时间。",
+        "集成：AE_ALGO 寄存器选择旧 ae_ctrl 或 v2；默认旧版；直方图 BRAM 1–2 块；UART 增加 p50/p99/clip/state；旧 14 字节包兼容。",
+        "xsim/离线：同一 7 类场景、3 seed，M0/M1/R1/R2 对比；指标 N_settle/OS/SSE/振荡/clip/under/ripple/SNR/控制代价；先离线后 RTL。",
+        "上板：阶跃/高光/噪声/闪烁四组；UART CSV；与 xsim 同量级；记录参数（Kp/Ki/deadband/slew）调参前后。",
+        "决策：R2 相对 R1 收敛 ≥20% 或 clip 违规 ≥50% 改善才替换；否则保留 R1，R2 作为可选模式；不事后改阈值。"
+      ],
+      "acceptance": [
+        "直方图统计与黄金逐帧一致（p50/p99 误差 ≤1 bin 或 ≤1%）；R2 xsim 达到 ≤10 帧收敛、OS≤10%、SSE≤2%、clip≤1%、ripple≤2%（按场景标注）。",
+        "R1/R2/M0 同场景对比表完成；决策按预设 margin 执行；R2 未胜出时保留 R1 并写明原因。",
+        "AE 全功能 ≤1.3k LUT（不含 BRAM）、≤4 DSP、≤2 BRAM36；50 MHz WNS≥0；100 MHz OOC 记录。",
+        "旧 AE 基线回归与 golden_bit 一致；新 AE 不改变 AWB/AF 统计点；AE/AWB/AF 仲裁无死锁。",
+        "上板 CSV 与 xsim 同量级；闪烁指标标注 L1 合成注入，不冒充真实 50 Hz 灯。",
+        "参数/曲线/资源报告归档；未达标项写 N/A 或原因。"
+      ],
+      "duration": "2–3 人·日（第二周 W2 D1–D2，2026-12-11~12-12；若与 Stage 2/3 并行需两人）"
+    },
+    {
+      "stage": "Stage 5 · 阵列逐路/全局对比 + 上板证据",
+      "goal": "把当前“只统计左路+全局增益”升级为逐路统计+全局决策+per-lane trim；在 2 路板上做逐路 vs 全局对比，给出接缝亮度/颜色证据与 16 路外推账。",
+      "tasks": [
+        "RTL：左右两路各一套 ae_stats/awb_stats（或 TDM 复用），同一 frame_id 对齐；重叠区单独统计/门控，不重复计入全局；帧末快照。",
+        "全局决策：参考路/均值/中位数（2 路用均值或参考路，16 路模型用中位数）；每路数字 trim ±0.1–0.2 EV；AWB 全局 gR/gB + per-lane trim；group hold 用 frame_id/帧边界统一生效（L1 无 I2C）。",
+        "仲裁：AE 大步进/过曝暂缓 AWB；AF 扫描锁 AE/AWB；同一帧不允许多环同时大改；状态机 IDLE/AE_SETTLE/AWB_UPDATE/AF_SCAN。",
+        "上板：左亮右暗/左暖右冷测试图；分别跑逐路独立 AE/AWB 与全局 AE/AWB；记录重叠区亮度差、Δu′v′、接缝台阶、逐路 gain 轨迹。",
+        "失败注入：一路饱和/遮挡，验证全局决策不被单路拉飞；中位数/参考路/限幅策略对比。",
+        "16 路 Python：亮度/色温/增益离散、参考路/中位数、失败路遮挡；给出 16 路统计资源（TDM vs 复制）与一致性外推；不声称已实现 16 路。",
+        "回归：旧单路/双路基线通过；全局 AE/AWB 不改变 Stage 0 的 UART/CRC 兼容性。",
+        "证据：2 路 CSV、接缝剖面、Δu′v′ 表、逐路 vs 全局对比图、资源账、ILA 帧边界/仲裁状态。"
+      ],
+      "acceptance": [
+        "2 路全局 AE/AWB 上板：重叠区亮度差较逐路独立降低 ≥50%，接缝台阶 ≤2 DN 或 ≤σ/3；Δu′v′ ≤0.003（首轮实测后冻结）。",
+        "逐路 vs 全局对比表完整；一路饱和/遮挡时全局不拉飞，有 CSV/ILA 证据。",
+        "16 路仅 Python 外推 + 资源估算，明确未实现；2 路证据标 L1。",
+        "旧基线回归通过；资源 ≤ 预算；50 MHz WNS≥0。",
+        "报告写清阵列结论只到 2 路，不把 16 路外推写成实测。"
+      ],
+      "duration": "1.5–2 人·日（第二周 W2 D3–D4，2026-12-13~12-14；16 路仅 Python）"
+    }
+  ],
+  "dependencies": [
+    "Stage 0 是所有阶段的硬前置：golden_bit、UART 基线、资源/时序事实、现状事实表未归档，不得开始任何 RTL 改动。",
+    "Stage 1 是 Stage 2/3/4/5 的方法与数据前置：彩色 Bayer 黄金不通过，Stage 2 不启动；双侧焦栈不通过，Stage 3 不启动；AE 指标/场景不冻结，Stage 4 不启动；对比协议不冻结，Stage 5 不启动。",
+    "Stage 2 依赖 Stage 1 的 AWB 选型（GW 基线 + SoG p=6）与 TAP 裁决；Stage 2 的 AWB 全局增益是 Stage 5 的输入。",
+    "Stage 3 依赖 Stage 1 的 AF 选型（Tenengrad 主/Laplacian 备）与双侧焦栈；Stage 3 的 lock_ae/lock_awb 是 Stage 4/5 仲裁的输入。",
+    "Stage 4 依赖 Stage 1 的 AE 选型（R1/R2）与直方图/百分位黄金；Stage 4 的全局 AE 策略是 Stage 5 的输入。",
+    "Stage 5 依赖 Stage 2/3/4 的逐路统计、AWB 全局、AF 锁与 AE 全局策略；2 路板上对比还依赖 Stage 0 的双路源与 UART。",
+    "Stage 2 与 Stage 4 在 Stage 1 后相互独立；一人执行按 D4–D5 与 W2 D1–D2 串行；两人可并行，总时长压到约 1.5 周。",
+    "外部依赖：板卡/下载器/电源/摄像头模块；摄像头若为 MIPI 或无寄存器手册，AWB/真实 AE 的 L2 分支不成立，只做 L1。",
+    "外部依赖：公开数据集下载与 license；Gehler-Shi/Cube+/NUS-8 至少一个可用才做公开集表，否则合成集 + N/A。",
+    "工程依赖：Vivado 2025.2、xsim、现有 py/.venv（numpy/matplotlib/pillow/pyserial）；ΔE00 需自写或加 colour-science，不能假定已装。",
+    "集成依赖：单一集成 owner；chain_top/board_top 同一时间只允许一个阶段改；旧 fpga/board_chain 只读，新功能新工程/新 top。",
+    "证据依赖：每个阶段结束当天归档 CSV/JSON/图/VCD/资源时序报告/SHA256；未归档视为未完成。"
+  ],
+  "schedule": [
+    "Day 0（2026-12-03，已完成）：工具链、黄金模型 C01–C10、RTL 骨架、board_chain bitstream 与 100 MHz WNS 已就位；本计划从 Day 1 开始。",
+    "Day 1（12-04）：Stage 0 板卡 bring-up + 现有 AE 上板实测；当天冻结 golden_bit 与基线 CSV。",
+    "Day 2（12-05）：Stage 1a 框架 + AE/AWB 合成黄金 + 公开集下载尝试；当天先保证合成路径可跑。",
+    "Day 3（12-06）：Stage 1b AF 双侧焦栈 + 三类方法 bake-off + 选型备忘录；Day 3 结束 Stage 1 必须冻结，否则砍公开集。",
+    "Day 4（12-07）：Stage 2a Bayer 前端 + 四相统计 + GW RTL + xsim；先做 GW，SoG 后置。",
+    "Day 5（12-08）：Stage 2b SoG/方法切换/增益 + xsim + 可选彩色上板；18:00 未出稳定彩色图即冻结 AWB 上板，只保 xsim。",
+    "Day 6（12-09）：Stage 3a FV RTL + 焦栈 xsim；若 Stage 2 滑期，本日作为缓冲，AF 只保 FV 核 + 黄金对拍。",
+    "Day 7（12-10）：Stage 3b FV 曲线/搜索 + 可选焦栈上板 + 证据冻结/报告；12:00 决定 AF 上板是否砍；不再改 RTL。",
+    "一周交付线（D1–D7）：Stage 0 + Stage 1 + Stage 2 xsim（彩色上板 optional）+ Stage 3 xsim（上板 optional）；Stage 4/5 不在一周内。",
+    "第二周 W2 D1–D2（12-11~12-12）：Stage 4 AE 直方图/PI/前馈 + R1/R2 对比 + 上板。",
+    "第二周 W2 D3–D4（12-13~12-14）：Stage 5 2 路逐路/全局对比 + 接缝证据 + 16 路 Python 外推。",
+    "第二周 W2 D5（12-15）：缓冲、证据包、报告与下一阶段（CCM/demosaic/真实相机/16 路）清单。",
+    "总工作量：Stage 0 0.5–1 + Stage 1 2–3 + Stage 2 2 + Stage 3 1.5–2 + Stage 4 2–3 + Stage 5 1.5–2 ≈ 10–14 人·日；一人约 2–2.5 周，两人可压到约 1.5 周。",
+    "硬砍线：D3 结束 Stage 1 未冻结→砍公开集与 AWB 上板；D5 结束 AWB xsim 未绿→AWB 降为 Python/黄金证据，D6–D7 保 AF 仿真与 Stage 0/1 证据；Stage 4/5 任何滑期→顺延到 W2，不挤占一周验收。",
+    "不追 150 MHz、不做 MPC/RL/事件 AE/HDR 融合 RTL；100 MHz 只作 OOC 目标，50 MHz 板级 WNS≥0 是硬门槛。"
+  ],
+  "risks": [
+    "范围超载（高/高）：六阶段约 10–14 人·日，一周只有 5–7 人·日；若不砍，最可能 D5 还在调 AWB，AF/证据归零。缓解：按硬砍线执行，一周只保 Stage 0–2 xsim + Stage 3 xsim。",
+    "彩色前端缺失（高/高）：py/golden 目前是灰度 C01–C10，py/rtl 是单通道 16-bit；AWB 无彩色 Bayer 黄金与前端就无法开始。缓解：Stage 1 先补彩色黄金与 Bayer 合成源，Stage 2 才动 RTL；IR/灰度分支 AWB 直接 N/A。",
+    "公开数据集不可得（高/中）：Gehler-Shi/Cube+/NUS-8 需下载与 license，网络可能受限；SICE/FiveK/HDR+ 体量大或需账号。缓解：合成集为 P0 保证路径；公开集 P1 尽力；下载失败记 N/A，不伪造数字。",
+    "BRAM 预算误用（中/高）：当前 board_chain 是 2×512×256，128/365=35.07%；若按旧文档 512×512 两帧会到 256/365=70.1%，再加直方图/AWB/AF/ILA 很容易超 85%。缓解：Stage 0 用实测数字；新模块逐个加 BRAM 账；AF 焦栈用 9×128² 而非 4×256²；超 80% 先降 ILA 深度/子采样。",
+    "100 MHz 时序余量近零（中/高）：chain_synth WNS +0.009 ns；新增 16×16 乘法/log LUT/直方图可能失败。缓解：50 MHz 板级为硬门槛；新逻辑加 2 级流水/寄存器平衡；100 MHz 只作 OOC 目标；不追 150 MHz。",
+    "AWB 方法与硬件不匹配（中/高）：SoG p=6 直接幂 12 DSP/相，log 域有量化误差；公开集排名不保证本传感器；GW 在单色场景失效、SoG 也可能偏。缓解：Stage 1 同 TAP/同预处理对比；p 与裁剪阈值 CSR 可调；SoG 不胜出就保留 GW。",
+    "AF 焦栈无效（高/中）：design/wf2/exp3a.json 的 σ=0..10 单向模糊峰值在端点，只能测单调下降，不能测单峰/过峰回退。缓解：Stage 1 必须改双侧焦栈或真实焦栈；不改则 AF 指标全部无效。",
+    "无马达/无相机（确定/高）：AF 只能是 FV 统计 + 焦栈索引，不能真实对焦；相机若为 MIPI/无手册，真实 AE/AWB 也不成立。缓解：报告分 L1/L2；AF 只承诺 FV；相机分支时间盒，失败写阻塞点。",
+    "AE/AWB/AF 互相打架（中/中）：AWB 改通道均值影响 AE；AF 扫描改变 FV；AE 大步进使 AWB 统计截断。缓解：时间常数错开（AWB 10–30 帧、AE 1–5 帧）；AF 扫描锁 AE/AWB；仲裁 FSM；同一帧不允许多环大改。",
+    "数据域不匹配（高/中）：SICE/FiveK 是 8-bit LDR，需 CRF 反演；HDR+ 是 RAW burst 但 37 GiB；BorealHDR 3.5 TB；不能把 tone-mapped 当传感器响应。缓解：合成集为主；公开集只做相对曝光/纹理泛化；噪声在增益后注入 shot+read；报告标注数据域。",
+    "TAP 定义冲突（中/高）：文档 TAP1 在渐晕前，design/wf2/checks.json 认为渐晕会污染 AE/AWB；三处默认不一致。缓解：Stage 0 记录现状；Stage 1 用强渐晕 A/B 裁决；Stage 2 前冻结；未裁决不改统计点。",
+    "NUC 与增益耦合（中/中）：sim_exposure 在 BPC/NUC 前，NUC 暗场 B 不随 gain 缩放，AE 改增益留残差。缓解：B_eff=B×g 或按增益换表；AE 测试可旁路 NUC，但报告说明；Stage 4 把该开关纳入验收。",
+    "板卡/下载器/电源故障（中/高）：裸板到货，JTAG/驱动/线材任何一项坏，上板证据归零。缓解：Stage 0 2 h 时间盒；借实验室下载器；保留 xsim/黄金证据；不虚构上板。",
+    "寄存器面失控（中/中）：完整 CSR 几十个字段、9 个预设，一周验证不完，写错一位就“玄学”。缓解：最小寄存器面 4–8 个 + VIO/编译期参数；不做 MicroBlaze；预设只保留 0/1/2/3/4/5/6/8。",
+    "统计有效性不足（中/中）：单 seed/单场景/只看均值会挑出“假最优”。缓解：3 seed、median/IQR/worst-case/pass rate、Wilcoxon/Mann–Whitney + Bonferroni；阈值先冻结；公开集只报本机复现。",
+    "旧 bitstream 被覆盖（中/高）：Vivado 工程迭代可能覆盖 board_chain.bit，导致基线无法复现。缓解：golden_bit 单独归档 SHA256；旧工程只读；新功能新工程/新 top；每次综合前备份。",
+    "范围蔓延到 MPC/RL/事件/HDR（中/中）：这些方法无一周 RTL 可行性，且 2025 野外 benchmark 经典 AE 仍强。缓解：只做 Python 上界/未来工作；RTL 只做 R1/R2/SoG/Tenengrad。",
+    "16 路口径夸大（高/中）：Stage 5 只做 2 路，16 路是 Python 外推；若写成“16 路 3A 已实现”会被一问就穿。缓解：报告逐项标 L1/2 路/Python 外推；资源账写清 TDM/复制假设。"
+  ],
+  "honesty": [
+    "一周内不可能完成 Stage 0–5。按一人计总工作量约 10–14 人·日；一周只能交付 Stage 0 + Stage 1 + Stage 2 xsim（彩色上板 optional）+ Stage 3 xsim（焦栈上板 optional）；Stage 4/5 在第二周。",
+    "“3A 全 RTL”是分阶段目标，不是一周现实：一周结束时 AE 是现有均值步进 RTL（Stage 4 才升级直方图/PI），AWB 只有四相统计+GW/SoG 增益（无 demosaic/CCM），AF 只有 FV（无马达/镜头）。",
+    "AWB 只对彩色 Bayer 有意义；若最终相机是红外/灰度，AWB 指标 N/A，只保留 AE；这是向老师确认的第一优先级问题。",
+    "AF 没有电动镜头/VCM，也没有可控相机；FV 曲线与焦栈回放是 L1 算法级证据，不等于真实自动对焦。",
+    "公开数据集结果只在真正下载并跑通后报告；合成集是保证路径；不把文献数字（Gehler-Shi/NUS-8/Cube+ 的 GW/SoG 数字）写成本机实测。",
+    "当前板级事实以实测为准：2×512×256、128/365 BRAM=35.07%、50 MHz WNS +6.525 ns、chain 100 MHz WNS +0.009 ns；旧文档“512×512、62.5%”口径不用于本计划。",
+    "AE 目标 0x7333=0.45 FS 与文档 20–35% FS 建议不一致；Stage 0 只记录，Stage 1 扫 0.30/0.35/0.45，Stage 4 用寄存器选定；阈值首轮实测后冻结，不事后调参。",
+    "16 路阵列 3A 未实现：Stage 5 只有 2 路板上证据 + 16 路 Python 外推；资源账是估算，不是综合结果。",
+    "L1（BRAM 回放/数字增益/焦栈索引）与 L2（真实传感器 I2C/曝光/镜头）严格分开；没有相机就不写 L2 数字。",
+    "新增逻辑不保证 100 MHz：50 MHz 板级 WNS≥0 是硬门槛；100 MHz 只作 OOC 目标；不追 150 MHz，不把失败藏起来。",
+    "MPC、RL/CNN、事件 AE、HDR 融合不做本周 RTL；只保留 Python 上界/下一阶段；2025 野外 AE benchmark 显示经典平均 AE 仍强，不能把“学术新”当“工程最优”。",
+    "任何未测/失败项写 N/A 或原因，不省略；每个数字附脚本、seed、SHA256、资源/时序报告；旧 golden_bit 始终可回退。"
+  ]
+}

@@ -1,0 +1,322 @@
+{
+  "integrated_top": "【定位】这份实验把「高分辨率高速相机的实现」收束成一条可上板的最小闭环，同时把 3A 挂在链路上：2 路 512×512×16 bit、30 fps、重叠 64 列 → 输出 960×512；系统时钟 100 MHz（目标 150 MHz），每路 1 pixel/clk；单比特流，所有演示只改寄存器，不做 DFX/动态重配置。512²@30 fps 是原理样机规模，不是全尺寸指标；链路对分辨率/帧率是参数化的，全尺寸的带宽与资源账沿用系列文档的 1/50 口径。\\n\\n【数据面】\\n[BRAM 测试图源 ×2]──┐\\n                     ├─►[源选择 MUX]─►[模拟曝光/增益 g_ae]─►[坏点]─►[列NUC]─┬─►[AWB 增益]─►[渐晕]─►[几何]─►[合并重采样]─►[光度对齐]─►[羽化]─►[输出 960×512]─►[UART 遥测/ILA/HDMI 可选]\\n[DVP 采集（有相机）]─┘                                                      │\\n                                                                           └─►[TAP1 3A 统计]─►[3A 仲裁 / AE / AWB 控制器]\\n[模拟曝光后]─►[TAP0 原始统计]（可选对比）\\n[输出]──────►[TAP2 输出统计]（可选验收）\\n控制面：TAP1 → 控制器 → 下一帧 g_ae / g_awb（1 帧延迟）；AF（可选）在几何/重采样前取 FV。上图为单路结构；左/右各一套坏点、列NUC、渐晕、几何，到合并重采样合流；统计与控制可逐路独立，也可全局共用一套。\\n\\n【时钟与节拍】系统 100 MHz 由 MMCM 从板载晶振产生（晶振频率与时钟引脚待核实（丝印/原理图））；像素节拍 1 px/clk/路；源端产生 frame_start/line_start/frame_id，2 路必须同拍（同一 frame_id）进入拼接。100 MHz 下 2×512²×30 fps 仅约 15.7 Mpix/s，链路有 6× 以上余量；150 MHz 是时序目标，不是功能前提。\\n\\n【3A 统计取点：矫正前 vs 矫正后】\\n- TAP0（矫正前，模拟增益后）：最接近传感器原始响应，AE 能直接看到曝光/增益效果；但坏点、列 FPN、渐晕会污染均值/直方图，适合诊断与「矫正前」对比，不作为主环。\\n- TAP1（坏点 + 列NUC 后，渐晕/几何/拼接前）【推荐主环】：坏点与列 FPN 已去掉，又没有被渐晕、几何重采样、光度/羽化权重「塑形」；AE 与 AWB 都在这里取数，AWB 统计取在 AWB 增益之前，避免自反馈。\\n- TAP2（拼接输出后）：最接近最终图像，适合「输出一致性验收」；但光度对齐和羽化会让统计随场景位置/重叠区变化，若拿它做 AE 主环，AE 会把拼接误差当成曝光误差，故只做监视，不做控制。\\n一句话：AE/AWB 主环用 TAP1；TAP0/TAP2 用寄存器可选，专门用来做「取点位置对比」的证据。对阵列还有一条硬理由：两路的渐晕/光度参数不同，TAP2 不是两路共同的亮度口径；TAP1 才是「未整形」的公共域，全局 AE 才有意义。\\n\\n【为什么数据面把增益放在统计前】题面的逻辑顺序是「统计→AE→增益」，这是控制面的顺序；数据面必须是「源→增益→统计」，否则统计看不到自己造成的饱和，AE 就无法处理过曝。实现上：帧 n 的 TAP1 统计 → 控制器算 g(n+1) → 帧 n+1 的模拟曝光使用 g(n+1)，闭环延迟 1 帧（33.3 ms）。这是本设计对题面框图顺序的唯一修正，属于闭环正确性要求。\\n\\n【3A 仲裁】AE 为主：AE 大步进（|Δg/g|>10%）或过曝时暂缓 AWB 更新；AWB 在 AE 稳定后每 4 帧更新一次；AF 扫描时 AF_CTRL.lock_ae/lock_awb=1，冻结曝光与白平衡，避免 FV 曲线被亮度/色温变化污染。仲裁器是 IDLE/AE_SETTLE/AWB_UPDATE/AF_SCAN 四状态机，资源约 300 LUT。另有一条取点带来的解耦：AE 取 TAP1（AWB 增益之前），AWB 增益变化不会反过来改变 AE 的测量；若 AE 取输出端，AWB 改变通道增益会被 AE 误当成亮度变化。\\n\\n【单比特流与模式】所有演示共用同一 .bit：源选择、逐级旁路、AE/AWB 使能、场景模式、统计取点全部是寄存器；MODE_PRESET 提供 0 直通 / 1 全链 / 2 AE 阶跃 / 3 饱和 / 4 噪声 / 5 AWB 彩色 / 6 IR-AE / 7 相机 / 8 AF-FV 九个预设，一键切换。这样一天内可以反复演示「矫正前 vs 后」「AE 开 vs 关」「AWB 开 vs 关」，而不需要重新综合。\\n\\n【一周保证】D0（12-04）板卡开箱/盘点与官方例程；D1 单比特流骨架（源 + UART + ILA）；D2 矫正接入；D3 拼接接入并冻结链路；D4 AE 闭环与三组场景；D5 AWB/AF/相机限时；D6 全模式回归、证据包、汇报。D5 18:00 相机未出稳定图像即冻结相机分支；D6 不再改 RTL。所有模式共用同一 .bit，证据按清单打包。\\n\\n【边界】无相机分支是「算法级闭环」：增益是数字模拟，不是传感器曝光；有相机分支才是「真实传感器闭环」。两条分支共用同一条链、同一套寄存器和同一份证据模板，汇报时明确标注级别，不把算法级结果说成传感器实测。",
+  "modules": [
+    {
+      "name": "clk_rst_mmcm",
+      "function": "系统时钟/复位：板载晶振→MMCM 产生 100 MHz（目标 150 MHz）系统时钟与像素节拍；复位同步释放。",
+      "resources": "1 MMCM/PLL；约 200 LUT/FF；0 BRAM/DSP",
+      "notes": "晶振频率与时钟引脚待核实（丝印/原理图）；Vivado 2025.2 工程器件选 xc7a200tfbg484-2。"
+    },
+    {
+      "name": "bram_test_source",
+      "function": "2 路 512×512×16 bit 测试图回放，30 fps，行/场同步与 frame_id；支持正常/暗/亮/饱和/噪声/色偏/对焦栈场景选择。",
+      "resources": "228 BRAM36（2×512²×16 b = 8,388,608 b，占 365 的 62.5%）；约 600 LUT；0 DSP",
+      "notes": "BRAM 是最紧的资源；若集成后不够，保底方案：只存 1 帧、第二路用同帧移位/不同缺陷注入（省 114 BRAM36）；AF 拉伸模式把一个 512² 帧区当 4×256² 焦栈复用，不额外占 BRAM。"
+    },
+    {
+      "name": "scene_gen",
+      "function": "场景模拟：灰度缩放（SCENE_SCALE）、高光饱和、LFSR 噪声、Bayer 色偏；为 AE/AWB 提供可复现输入。",
+      "resources": "约 800 LUT；2 DSP；0 BRAM",
+      "notes": "所有注入可寄存器关闭；噪声用 2~4 个均匀 LFSR 叠加近似高斯，幅度 0~5% FS 可调；饱和场景高光 0.90 FS，验证「增益造成的饱和可恢复、源硬饱和不可恢复」。"
+    },
+    {
+      "name": "source_mux",
+      "function": "测试图源 / DVP 采集二选一；切换时清帧同步、软复位统计。",
+      "resources": "约 100 LUT；0 BRAM/DSP",
+      "notes": "单比特流关键；相机分支不存在时恒选测试图，不影响主链。"
+    },
+    {
+      "name": "sim_exposure",
+      "function": "AE 控制的模拟曝光/增益：pix_out = clamp(round(pix_in × g_ae))，g_ae 为 Q4.12，范围 0.25~8.0；这是「算法级闭环」的执行器。",
+      "resources": "2 DSP（双路各 1 个 16×16 乘加）；约 300 LUT；0 BRAM",
+      "notes": "数据面位于统计之前，保证统计能看到饱和；g_ae 由 AE 控制器在帧边界更新，1 帧延迟；无相机时它模拟曝光时间/模拟增益，有相机时由 I2C 写传感器寄存器替代。"
+    },
+    {
+      "name": "dead_pixel",
+      "function": "3×3 邻域中值，仅命中坏点表时替换；坏点表按行存 BRAM，正常像素旁路。",
+      "resources": "2 行缓存（2 BRAM36）；约 1.2k LUT；0 DSP",
+      "notes": "沿用并行工作流的矫正模块；旁路位 BYPASS[0]；坏点表由 PC 生成 .coe，上电加载。"
+    },
+    {
+      "name": "column_nuc",
+      "function": "列向两点校正 Y=(X−B)·G；B 有符号 16 bit，G Q1.15；每路 512 组参数。",
+      "resources": "512×32 b 参数/路（1 BRAM36 可放两路）；2 DSP/路；约 800 LUT",
+      "notes": "旁路位 BYPASS[1]；AE 改变 g_ae 时偏置按 B_eff=B·g_ae 缩放（或 AE 测试时旁路 NUC），避免暗场偏置被重复缩放；这是「增益与标定参数耦合」的坑。"
+    },
+    {
+      "name": "vignetting",
+      "function": "64×64 节点网格 + 双线性插值，补 cos⁴ 渐晕；与 NUC 可共用插值器。",
+      "resources": "8 KB/路（2 BRAM36）；3 DSP/路；约 600 LUT",
+      "notes": "旁路位 BYPASS[2]；网格由平场标定离线生成；彩色分支若做，需按 Bayer 通道分别标定（本周不做，AWB 演示默认旁路渐晕/几何，列为 stretch）。"
+    },
+    {
+      "name": "geometry",
+      "function": "r² 增量更新 + 多项式反向映射（scale(r²)=1+k1r²+k2r⁴），坐标→源地址。",
+      "resources": "8~12 DSP/路；2~3 行缓存；约 1.5k LUT",
+      "notes": "与 merge_resample 共用一级插值，兑现「只插值一次」；旁路位 BYPASS[3]；系数离线标定。"
+    },
+    {
+      "name": "merge_resample",
+      "function": "畸变×配准合成总映射，双线性一次重采样；两路行对齐，输出 960×512。",
+      "resources": "4 DSP；2~3 行缓存（960×16 b，约 2 BRAM36）；约 1.2k LUT",
+      "notes": "旁路位 BYPASS[4]/[9]；重叠 64 列；弹性 FIFO 深度按最坏相位差 + 抖动设计；目标接缝残差不可见、跨缝点目标峰值损失 <10%。"
+    },
+    {
+      "name": "photometric",
+      "function": "路间光度对齐 X'=(X−o)·g，每路一对 (g,o)。",
+      "resources": "1 DSP/路；约 200 LUT；0 BRAM",
+      "notes": "旁路位 BYPASS[5]；参数由均匀场标定；与 NUC 形成「路内/路间」两级辐射校正。"
+    },
+    {
+      "name": "feather",
+      "function": "重叠区渐变权重融合 out=w·A+(1−w)·B；w 由列计数器线性/余弦生成。",
+      "resources": "2 DSP；64×16 b FIFO（分布式 RAM）；约 300 LUT",
+      "notes": "旁路位 BYPASS[6]；固定接缝 + 羽化，不做多带融合；跨缝能量 0.5+0.5≈1。"
+    },
+    {
+      "name": "ae_stats",
+      "function": "AE 统计：256 bin 直方图（pix[15:8]）+ 16 bit 和/计数 + 可编程百分位 + 过曝计数；TAP0/TAP1/TAP2 可选；双路独立或全局。",
+      "resources": "1~2 BRAM36（2×256×32 b）；约 1.5k LUT；2 DSP",
+      "notes": "每帧清零；百分位由累积直方图求；过曝计数在 TAP0（模拟曝光后）取，因为那是传感器饱和发生点；TAP1 用于均值/中位数主环。彩色 Bayer 模式下亮度代理用 G 通道或 2×2 块 (R+2G+B)/4，否则马赛克图案会让直方图偏 G。"
+    },
+    {
+      "name": "ae_ctrl",
+      "function": "AE 控制：目标中位数/均值、死区、对数域比例、斜率限制、增益上下限、收敛/饱和标志；输出 g_ae。",
+      "resources": "2~4 DSP；2 BRAM（log2/exp LUT）；约 2k LUT",
+      "notes": "控制律 Δlog2(g)=clamp(Kp·log2(target/measure), −S, +S)；默认 Kp=0.5、死区 ±2%、斜率 25%/帧；双路独立或全局；高光保护环在 clip_ratio>1% 时强制降增益。"
+    },
+    {
+      "name": "awb_stats",
+      "function": "Bayer 四相 R/Gr/Gb/B 累加（子采样 1/2/4/8），剔除过曝与最暗 5%；输出四相均值/计数。",
+      "resources": "4×32 b 累加/路；约 800 LUT；0 DSP",
+      "notes": "TAP1、AWB 增益之前；彩色分支使能，IR 分支关闭；子采样降低翻转率，统计仍够稳。"
+    },
+    {
+      "name": "awb_ctrl",
+      "function": "灰度世界/白块估计：g_R=mean_G/mean_R，g_B=mean_G/mean_B，g_G=1；归一化、限幅 [0.25,4]、Q4.12、斜率 10%/帧、死区 1%。",
+      "resources": "1~2 DSP（除法/倒数）；约 1.5k LUT；0~1 BRAM",
+      "notes": "AWB_EN=0 时强制 1.0；灰度世界是演示级估计，强彩色场景会过校正，汇报时说明；真实传感器还需 CCM/色温先验。"
+    },
+    {
+      "name": "awb_gain",
+      "function": "按 Bayer 相位选择 g_R/g_G/g_B，pix_out=clamp(pix×g_phase)。",
+      "resources": "2 DSP；约 200 LUT；0 BRAM",
+      "notes": "位于 TAP1 之后、渐晕之前；旁路位 BYPASS[8]；IR 分支强制 1.0。"
+    },
+    {
+      "name": "roi_mean",
+      "function": "8 个矩形 ROI 的 R/G/B 均值累加，寄存器配置 x/y/w/h；每帧输出 8×3 个 32 bit 均值。",
+      "resources": "24 个累加器；约 1k LUT；0 BRAM",
+      "notes": "用于 PC 侧 ΔE00 计算；取点可配（AWB 前诊断 / AWB 后验收），默认 AWB 后；若不做，退化为整帧均值 + 中性色卡，ΔE 指标降级并在汇报中注明。"
+    },
+    {
+      "name": "af_fv",
+      "function": "对焦评价：中心 ROI（默认 256×256）Sobel/Tenengrad，FV=Σ(Gx²+Gy²) 或 Σ(|Gx|+|Gy|)，按亮度归一化；每帧输出 32/48 bit FV。",
+      "resources": "2 行缓存（256×16 b）；4 DSP；约 1k LUT",
+      "notes": "取点在几何/合并重采样之前（插值会降低高频能量）；AF 扫描时锁 AE/AWB；无相机时只做仿真/可选 BRAM 焦栈上板，不做真实 AF。"
+    },
+    {
+      "name": "3a_arbiter",
+      "function": "3A 仲裁状态机：IDLE/AE_SETTLE/AWB_UPDATE/AF_SCAN；AE 大步进或过曝时暂缓 AWB；AF 扫描时锁 AE/AWB。",
+      "resources": "约 300 LUT；0 BRAM/DSP",
+      "notes": "避免 AE/AWB/AF 互相打架；策略可寄存器配置；汇报时用 ILA 看状态迁移。"
+    },
+    {
+      "name": "uart_telemetry",
+      "function": "每帧遥测：帧号、场景、g_ae_L/R、mean/p50、clip_ratio、AWB 增益、状态、CRC；CSV/二进制可选。",
+      "resources": "约 300 LUT；0 BRAM/DSP",
+      "notes": "115200/921600 可配；只传统计量，不传整图；整图证据走 ILA/HDMI 或缩略图。"
+    },
+    {
+      "name": "ila",
+      "function": "在线逻辑分析：探针 frame_id、frame_start、g_ae、mean、state、bypass、awb_gain、clip_cnt；帧边界触发。",
+      "resources": "1 个 ILA IP；BRAM 由 IP 占用（约 5~10 BRAM36，取决于深度）",
+      "notes": "综合后若 BRAM 超 85%，把 ILA 深度从 1024 降到 512/256；ILA 是证据链的一部分，不省。"
+    },
+    {
+      "name": "i2c_master",
+      "function": "I2C/SCCB 主机，100/400 kHz，寄存器读写；上电加载初始化表，AE 在帧边界写曝光/增益。",
+      "resources": "约 400 LUT；0 BRAM/DSP",
+      "notes": "地址位宽、寄存器地址宽度、上拉/电平待核实（模块手册/原理图）；先读芯片 ID 再写配置。"
+    },
+    {
+      "name": "dvp_capture",
+      "function": "DVP 采集：PCLK/VSYNC/HSYNC/DE/D[7:0] → 异步 FIFO → 系统时钟 → 格式适配（RAW8/10/12→16 b、RGB565、YUV422）→ 裁剪/缩放至 512×512 → ping-pong BRAM。",
+      "resources": "复用测试图帧区（不额外占 BRAM；若同时保留测试图和相机帧则 +2 BRAM36）；约 1.2k LUT；0 DSP",
+      "notes": "仅当模块确认为 DVP；若为 MIPI，本周不做（需 MIPI IP，风险/工作量大）；PCLK 频率、位宽、引脚待核实（丝印/原理图）。"
+    },
+    {
+      "name": "mode_bypass",
+      "function": "模式与逐级旁路：CTRL/BYPASS/MODE_PRESET 寄存器译码，控制每级 mux 与使能。",
+      "resources": "约 200 LUT；0 BRAM/DSP",
+      "notes": "所有演示共用单比特流；旁路必须「数据不停流」，只改 mux，不关时钟，避免演示时复位/重新加载。"
+    }
+  ],
+  "register_map": [
+    "0x0000 VERSION [31:0] RO 0x3A00_0001 硬件/文档版本号，上电只读。",
+    "0x0004 BUILD_DATE [31:0] RO 编译日期（BCD，如 0x2026_1204）。",
+    "0x0008 CTRL [0]src_sel（0=BRAM 测试图，1=DVP 相机）；[1]color_mode（0=IR/灰度，1=彩色 Bayer）；[2]ae_en；[3]awb_en；[4]af_en；[5]telemetry_en；[6]soft_rst（写 1 自清）；[7]freeze_ae；[8]freeze_awb；[9]hdmi_en。复位 0x0000_0020（telemetry 开）。",
+    "0x000C STATUS [0]pll_locked；[1]frame_sync；[2]ae_converged；[3]awb_converged；[4]clip_alarm；[5]cam_frame_valid；[6]ilA_trigger。RO。",
+    "0x0010 FRAME_ID [31:0] RO 当前帧号，frame_start 加 1；两路共用同一帧号。",
+    "0x0020 BYPASS 逐级旁路，1=旁路：[0]坏点；[1]列NUC；[2]渐晕；[3]几何；[4]合并重采样；[5]光度对齐；[6]羽化；[7]AE 增益（强制 1.0）；[8]AWB 增益（强制 1.0）；[9]拼接整体（merge+光度+羽化）；[10]统计冻结（调试）。复位 0x0000_07FF（全旁路，上电先看直通）。",
+    "0x0030 SCENE_MODE [3:0]场景：0 正常；1 暗；2 亮；3 饱和；4 噪声；5 色偏；6 对焦栈；7 均匀灰。[15:8]segment_len（自动序列每段帧数）；[16]auto_seq_en。复位 0。",
+    "0x0034 SCENE_SCALE [15:0] Q4.12 场景灰度缩放，0x1000=1.0；范围 0x0400~0x8000（0.25~8.0）。复位 0x1000。",
+    "0x0038 NOISE_AMP [15:0] LSB 噪声幅度，0~0x0CCD（5% FS）；2% FS=0x051E（1310）。复位 0。",
+    "0x003C NOISE_SEED [31:0] LFSR 种子；固定种子保证可复现。复位 0x1234_5678。",
+    "0x0060 MODE_PRESET [3:0] 0 直通；1 全链；2 AE 阶跃；3 饱和；4 噪声；5 AWB 彩色；6 IR-AE；7 相机；8 AF-FV。复位 0。",
+    "0x0064 PRESET_APPLY [0] 写 1 应用预设（自清）；预设只改 CTRL/BYPASS/SCENE/AE/AWB 默认值，单寄存器可再覆盖。",
+    "0x0100 AE_TARGET [15:0] 目标灰度码；默认 0x7333（0.45 FS=29,491）。",
+    "0x0104 AE_CTRL0 [0] use_percentile（0=均值，1=百分位）；[15:8] percentile（0~100，默认 50）。复位 0x0000_3201（百分位 50）。",
+    "0x0108 AE_KP [15:0] Q4.12 对数域比例系数；默认 0x0800（0.5）。",
+    "0x010C AE_DEADBAND [15:0] Q8.8 百分比死区；默认 0x0200（2%）。",
+    "0x0110 AE_SLEW [15:0] Q8.8 每帧最大增益变化百分比；默认 0x1900（25%）。",
+    "0x0114 AE_GAIN_MIN [15:0] Q4.12 增益下限；默认 0x0400（0.25）。",
+    "0x0118 AE_GAIN_MAX [15:0] Q4.12 增益上限；默认 0x8000（8.0）。",
+    "0x011C AE_UPDATE_PERIOD [7:0] 每 N 帧更新一次；默认 1。",
+    "0x0120 AE_MODE [0] 0=全局共用增益，1=逐路独立；[1] highlight_guard_en；[2] freeze；复位 0x0000_0003（逐路+高光保护）。",
+    "0x0124 AE_TAP [1:0] 0=TAP0（矫正前/增益后）；1=TAP1（坏点+列NUC 后）；2=TAP2（拼接输出后）。默认 1。",
+    "0x0128 AE_CLIP_THRESH [15:0] 过曝阈值；默认 0xF000（61,440）。",
+    "0x012C AE_STATUS RO [0]converged；[1]clipping；[2]gain_min；[3]gain_max；[7:4]state。",
+    "0x0130–0x014C AE_RO 只读：[0x0130]g_ae_L；[0x0134]g_ae_R（Q4.12）；[0x0138]mean_L；[0x013C]mean_R；[0x0140]p50_L；[0x0144]p50_R；[0x0148]clip_ratio_L；[0x014C]clip_ratio_R（Q0.16）。",
+    "0x0200 AWB_MODE [1:0] 0=灰度世界；1=白块；2=shades-of-gray（可选）；[2] manual_en。默认 0。",
+    "0x0204 AWB_STEP [7:0] 子采样步长 1/2/4/8；默认 4。",
+    "0x0208 AWB_CLIP_EXCLUDE [15:0] 过曝剔除阈值；默认 0xF000。",
+    "0x020C AWB_SLEW [15:0] Q8.8 每帧最大增益变化百分比；默认 0x0A00（10%）。",
+    "0x0210 AWB_DEADBAND [15:0] Q8.8 百分比死区；默认 0x0100（1%）。",
+    "0x0214–0x0228 AWB_RO 只读：[0x0214]g_R；[0x0218]g_G；[0x021C]g_B（Q4.12）；[0x0220]mean_R；[0x0224]mean_G；[0x0228]mean_B（16 bit）。",
+    "0x022C AWB_STATUS RO [0]converged；[1]clip_excluded；[2]manual；[3]ir_mode（AWB 强制 1.0）。",
+    "0x0230 AWB_MANUAL_R [15:0] Q4.12 手动 R 增益；默认 0x1000。",
+    "0x0234 AWB_MANUAL_B [15:0] Q4.12 手动 B 增益；默认 0x1000。",
+    "0x0238 AWB_MANUAL_EN [0] 手动增益覆盖；默认 0。",
+    "0x0300 AF_CTRL [0]start；[1]lock_ae；[2]lock_awb；[3]auto_search_en。默认 0。",
+    "0x0304–0x0310 AF_ROI [0x0304]x；[0x0308]y；[0x030C]w；[0x0310]h；默认 128/128/256/256。",
+    "0x0314 AF_METRIC [1:0] 0=Tenengrad；1=Laplacian 方差；[2] normalize_by_mean。默认 0x0000_0004（Tenengrad+归一化）。",
+    "0x0318 AF_FV [31:0] RO 当前帧对焦评价函数值（48 bit 可选，高位在 0x031C）。",
+    "0x031C AF_FOCUS_POS [3:0] 仿真焦位 0~3（对应 4×256² 焦栈）；默认 0。",
+    "0x0320 AF_STATUS RO [0]done；[1]peak_found；[7:4]steps；[15:8]peak_pos。",
+    "0x0400 CAM_CTRL [0]enable；[1]reset；[2]i2c_go；[3]i2c_read；[4]init_table_load。默认 0。",
+    "0x0404 CAM_I2C_ADDR [7:0] 7 bit 地址左移 1；默认 0（待核实）。",
+    "0x0408 CAM_REG_ADDR [15:0] 传感器寄存器地址（8/16 bit 待核实）。",
+    "0x040C CAM_WDATA [15:0] 写数据。",
+    "0x0410 CAM_RDATA [15:0] RO 读数据。",
+    "0x0414 CAM_STATUS RO [0]busy；[1]ack_error；[2]frame_valid；[3]vsync；[4]init_done。",
+    "0x0418 CAM_EXP_LINES [15:0] 曝光行数；默认 0。",
+    "0x041C CAM_GAIN_CODE [15:0] 传感器增益码；默认 0。",
+    "0x0420 CAM_FORMAT [3:0] 0=RAW8；1=RAW10；2=RAW12；3=RGB565；4=YUV422。默认 0。",
+    "0x0500 UART_DIV [15:0] 波特率分频；100 MHz 下 115200 为 0x0364（868）。",
+    "0x0504 TELEM_PERIOD [7:0] 每 N 帧发一次遥测；默认 1。",
+    "0x0508 TELEM_FORMAT [1:0] 0=CSV；1=二进制；默认 0。",
+    "0x050C TELEM_STATUS RO [0]busy；[1]overflow。",
+    "0x0510 ILA_TRIGGER [7:0] 0=frame_start；1=ae_update；2=awb_update；3=clip_alarm；4=bypass_change。默认 0。",
+    "0x0514 ILA_MASK [7:0] 探针使能掩码；默认 0xFF。",
+    "0x0600 ROI_CTRL [0] tap（0=AWB 前诊断，1=AWB 后 ΔE）；[3:1] 保留。默认 1。",
+    "0x0604–0x063F ROI_TABLE 8 区 × 4 寄存器（x,y,w,h，各 16 bit）；用于 AWB/ΔE 斑块统计，默认全 0。"
+  ],
+  "ae_sequence": [
+    "【预置】BYPASS=0x07FF（全旁路，先看直通）；CTRL.ae_en=0；SCENE_MODE=0 正常图；SCENE_SCALE=1.0；确认 FRAME_ID 每 33.3 ms 加 1、UART 每帧一行、ILA 帧边界稳定；记录基线 mean≈0.30 FS、g_ae=1.0。",
+    "【阶跃 暗→亮→暗】AUTO_SEQ_EN=1，SEGMENT_LEN=30：帧 0–29 SCENE_SCALE=0.33（mean≈0.10 FS）；帧 30–89 SCALE=2.0（mean≈0.60 FS）；帧 90–149 SCALE=0.33。AE_TARGET=0x7333（0.45 FS），GAIN_MIN=0.25，GAIN_MAX=8.0，KP=0.5，DEADBAND=2%，SLEW=25%/帧；预期 g_ae 从 ≈4.5 收敛到 ≈0.75，再回到 ≈4.5；6× 阶跃，25% 斜率下理论约 8 帧，判据留到 15 帧。",
+    "【饱和场景】SCENE_MODE=3，图中 5% 像素 0.90 FS 高光；初始 g_ae 强制 2.0；CTRL.ae_en=1，highlight_guard_en=1；预期首帧 clip_ratio>5%，高光保护环在 ≤10 帧把 g_ae 压到 ≤1.0，clip_ratio<1%。注意：饱和场景以 clip_ratio 为主指标，允许中位数低于 0.45——高光保护优先是 AE 的明确取舍；若源图本身已是 0xFFFF，降增益也救不回，汇报时说明「源硬饱和不可恢复」。",
+    "【噪声场景】SCENE_MODE=4，NOISE_AMP=0x051E（2% FS），其余同阶跃；预期最后 30 帧 g_ae 标准差 ≤1%，mean 波动 ≤2%，无持续振荡；若振荡，先把 DEADBAND 从 2% 加到 3%，再把 KP 从 0.5 降到 0.25，记录调参前后曲线。",
+    "【统计取点对比】同一阶跃分别设 AE_TAP=0（TAP0 矫正前）、1（TAP1 坏点/列NUC 后）、2（TAP2 拼接输出），各跑 150 帧；记录收敛帧数、超调、稳态误差。预期 TAP1 最优；TAP0 受坏点/列 FPN 影响均值略偏；TAP2 在「左路亮、右路暗」的拼接场景中会随重叠区羽化权重漂移，证明它不适合做 AE 主环。",
+    "【逐级旁路】亮场稳定后，依次切换 BYPASS 的坏点/列NUC/渐晕/几何/合并/光度/羽化，每级停 30 帧；用带渐晕的测试图，打开渐晕校正时 mean 会上升（边缘被补亮）。若 AE 主环取 TAP2，会把这上升误判为曝光变化；取 TAP1 则不受影响。记录每级 mean/g_ae 阶跃，作为「每级模块在环、旁路可用」的证据。",
+    "【判据】收敛=连续 5 帧 |mean−target|≤2% 且 |Δg/g|≤0.5%；超调=首次穿越后的最大反向偏差/阶跃幅度≤10%；稳态误差=|mean−target|/target≤2%；饱和恢复=clip_ratio≤1%；噪声=最后 30 帧 g_ae 标准差≤1%；重复性=同一序列跑 3 次，收敛帧数极差≤2 帧。",
+    "【证据】UART CSV 字段：frame_id、scene_mode、g_ae_L/R、mean_L/R、p50_L/R、clip_ratio_L/R、state、converged；每帧一行，115200 下不超过 64 B。ILA 抓 1024 点（frame_start 触发），探针看 state、g_ae、mean、clip_cnt。Python 画 gain/mean/clip 三联图，输出收敛帧数/超调/稳态误差表；连续跑 10 min 无死锁、无帧号跳变。",
+    "【调参顺序】先只开 AE、全旁路，确认控制律；再开坏点/列NUC，确认统计不被缺陷污染；最后开渐晕/几何/拼接，确认 TAP1 不随矫正参数漂移。每次只改一个旋钮（KP、DEADBAND、SLEW、TAP），改完记录 CSV；不要一次改三个参数，否则曲线无法归因。"
+  ],
+  "awb_demo": "\"【分支判据（先向老师确认）】① 可见光彩色还是红外/灰度？② 传感器/模块输出 RAW Bayer 还是 YUV/RGB？③ 内部 ISP/AWB 是否可关？④ 是否有镜头与 VCM（决定 AF 是否可能）？⑤ 摄像头接口 DVP 还是 MIPI？⑥ 彩色滤光片是 RGGB 还是其他、位深多少？判据落到代码就是四个开关：color_mode、awb_en、af_en、src_sel。彩色分支做 AE+AWB（AF 只做 FV 仿真）；红外/灰度分支只做 AE，AWB 强制旁路。\\n\\n【测试图】512×512 Bayer RGGB，16 bit/像素；左路与右路各一张，色偏不同（左 R×1.25/B×0.75，右 R×0.80/B×1.20），验证逐路 AWB。图上 8 个 64×64 斑块：6 个中性灰（20%/40%/60%/80%/90%/18% 灰）+ 2 个彩色参考块；斑块外是低纹理灰底。测试图离线生成 .coe，和「无偏参考图」一起存档；固定种子，可复现。\\n\\n【统计】TAP1、AWB 增益之前；Bayer 四相 R/Gr/Gb/B 分别累加；子采样 STEP=4；剔除 ≥0xF000 的过曝像素和最暗 5%；每帧更新，或每 4 帧更新（AE 大步进/过曝时暂缓，避免截断像素污染比值）。\\n\\n【灰度世界】g_R=mean_G/mean_R，g_B=mean_G/mean_B，g_G=1；归一化到 max(g)≤4；限幅 [0.25,4]；Q4.12；斜率 10%/帧；死区 1%；收敛=连续 5 帧 |Δg/g|≤1%。预期 ≤10 帧收敛，增益抖动 ≤2%。备选白块模式（g_C=max_all/mean_C）用于对比，但不作为验收主模式；灰度世界假设「平均场景是灰」，强彩色场景会过校正，这是演示级 AWB 的边界。\\n\\n【ΔE 指标】用 8 区 ROI 均值模块（或 PC 从 UART CSV 取斑块均值）；PC 侧把 16 bit 线性值按 sRGB 传递函数转 sRGB→XYZ→Lab；以「无偏参考图」的斑块 Lab 为参考，算 ΔE00。验收：6 个中性块 ΔE00 均值 ≤5、最大 ≤8；相对未开 AWB 的 ΔE00 改善 ≥50%。彩色块只记录、不设硬指标——本周没有 CCM/色温先验，灰度世界对彩色场景会过校正，汇报时明确「AWB 是增益级演示，不是传感器色彩标定」。\\n\\n【显示边界】FPGA 输出的是 Bayer 16 bit，不是 RGB 图；HDMI 直接看会呈马赛克/偏绿。彩色观感证据在 PC 端离线 demosaic/重建，FPGA 只负责「统计 + 增益 + 原始 Bayer 输出」。若本周加不上 demosaic，不承诺「彩色画面好看」，只承诺 ΔE 指标与前后对照。\\n\\n【IR/灰度分支】CTRL.color_mode=0，AWB_EN=0，gR=gG=gB=1.0；AWB 统计可保留作诊断，但不控制。理由：红外/灰度没有「色温」概念，灰度世界会把场景反射率当成色偏；此时只跑 AE 序列。汇报时明确「彩色分支 AWB 是算法级演示，不是传感器色彩标定」。\\n\\n【证据】左/右路色偏图 AWB 前/后斑块 CSV；ΔE00 表（6 中性块均值/最大）；gR/gB vs frame 曲线；AWB 开/关对照图（PC 重建）；IR 分支同一场景 AWB 关闭的对照；ILA 抓 AWB 状态/增益更新。\"",
+  "af_plan": "\"【范围】无相机/无镜头/无 VCM 时不做实时 AF；本周交付「对焦评价函数（FV）模块 + 仿真」，上板只做可选 stretch（用 BRAM 焦栈验证 FV 硬件，不涉及光学/马达）。有相机分支若模块带 VCM 且板上有驱动，才另议；当前按「没有」设计，不虚构自动对焦。\\n\\n【取点】FV 取在坏点/列NUC/渐晕之后、几何/合并重采样之前；理由：任何重采样/插值都会降低高频能量，FV 若取在插值后，焦点曲线会被「只插值一次」的链路抹平。ROI 默认中心 256×256，寄存器可配 x/y/w/h；饱和像素不计入 FV（用 0xF000 阈值）。\\n\\n【指标】Tenengrad：3×3 Sobel 得 Gx/Gy，FV=Σ(Gx²+Gy²)；备选 Laplacian 方差；按 ROI 亮度均值归一化（FV/mean² 或 FV/(ΣI+ε)），降低 AE 增益对 FV 的影响；32/48 bit 累加，每帧输出 AF_FV。\\n\\n【搜索】无马达时用 AF_FOCUS_POS 选择预生成模糊级（0~3 或 0~8）；爬山法：从 pos=0 开始，FV 上升则继续，下降则回退并停止；峰值/邻点 ≥1.2 判为找到；最多 5 步。真实 AF 时同一状态机驱动机芯 VCM，步长/回差可配；本周不承诺。\\n\\n【仿真】Python 生成 9 张 256×256 高斯模糊图（σ=0,1,2,3,4,5,6,8,10）+ 2% 噪声，附无偏参考；RTL testbench 逐帧送入 af_fv，输出 FV 序列；与 Python 黄金模型比对（相对误差 ≤2%）；检查曲线单峰、两侧单调、峰值位置=σ0；报告 FV 曲线和搜索步数。\\n\\n【上板 stretch】把一个 512² BRAM 帧区当 4×256² 焦栈（σ=0/2/5/9），AF_FOCUS_POS 选择子帧，源端把 256² 子帧放在 512² 画布中心、其余置零，链路其余模块旁路，只保留 FV 取点；FV 经 UART 输出。验证「FV 模块在真实时钟/位宽下工作」，不验证光学。若 BRAM/时序紧张，此项砍掉，只保留仿真。\\n\\n【3A 耦合】AF 扫描时 AF_CTRL.lock_ae=1、lock_awb=1，冻结曝光和白平衡；否则 FV 会随亮度/色温变化，焦点曲线不可比。真实 AF 应采用「先 AE 稳定 → 锁 AE/AWB → 扫描 → 解锁」的顺序；这是 3A 仲裁器的一个状态。\\n\\n【交付】RTL（af_fv + 可选 search FSM）、testbench、Python 生成脚本、FV 曲线图、可选 UART 日志；汇报时明确「对焦评价函数已验证，自动对焦未验证（无镜头/马达）」。\"",
+  "camera_present": "\"【前提与不确定性】摄像头模块是否随板未定；型号、接口（DVP/MIPI）、I2C 地址、寄存器表、供电、XCLK、引脚定义全部待核实（模块丝印/原理图/手册）。本分支只按「DVP 并口 + I2C 可控曝光/增益」的最小路径设计；若模块是 MIPI 或无寄存器手册，本周不展开，列入风险，不虚构例程。\\n\\n【最小采集路径】PCLK 域：DVP 采集（PCLK/VSYNC/HSYNC/DE/D[7:0]）→ 异步 FIFO（深度 ≥2 行）→ 系统时钟域 → 格式适配（RAW8/10/12 左对齐到 16 bit；RGB565/YUV422 按需抽取）→ 裁剪/缩放至 512×512（优先裁剪，不缩放；分辨率不足时补零/复制边界）→ ping-pong BRAM（复用测试图帧区）→ 源 MUX → 现有链路。VSYNC 产生 frame_start/frame_id，保证与测试图分支同一套时序。\\n\\n【I2C 控制】I2C/SCCB 主机 100/400 kHz；上电先读芯片 ID（地址/寄存器待核实），再加载初始化表（格式、分辨率、帧率、关闭内部 AEC/AGC/AWB）；AE 在 frame_start 后写曝光行数和增益码，确保下一帧生效；写后回读校验，ILA 抓 I2C SCL/SDA 与 done 脉冲。曝光/增益的单位、最小步进、帧边界延迟待核实，先用「写值—读回—看亮度变化」标定曲线。\\n\\n【真实 AE 闭环】TAP1 统计（采集帧）→ AE 控制器 → I2C 写曝光/增益 → 下一帧生效；闭环延迟 1~2 帧（传感器帧边界 + I2C 写）。测试：开灯/关灯/盖镜头三步，记录 mean/g_ae/曝光寄存器；收敛目标 ≤30 帧（按 30 fps 折算约 1 s），超调 ≤15%，稳态 ±3%（传感器量化/噪声比仿真大，指标适当放宽）。这是「真实传感器闭环」，与无相机分支的「算法级闭环」分开汇报，不混用指标。\\n\\n【AWB 边界】只有传感器输出 RAW Bayer 且内部 AWB 可关，才能插入我们的 AWB 增益；若模块输出 YUV/RGB（内部 ISP 已处理），我们的 AWB 无法插入，彩色 AWB 仍用测试图演示。AF：没有镜头 VCM/驱动就不做；不要因为「相机有 AF 字样」就承诺，先看模块丝印与原理图。\\n\\n【风险与时间盒】① 模块缺席/型号不明（概率高）→ 主分支仍完整；② 接口是 MIPI 而非 DVP → 需 MIPI IP，本周不做；③ I2C 无 ACK/地址错 → 用示波器/ILA 查时序与上拉；④ PCLK 太快/位宽不符 → 降分辨率/降帧率；⑤ 传感器内部 AEC/AGC/AWB 打架 → 初始化表逐项关；⑥ BRAM 被测试图占满 → 复用帧区、减小分辨率；⑦ 无 demosaic/CCM，彩色观感不对 → 只做统计与 RAW 证据，不承诺「好看」。时间盒：D5 18:00 前拿不到稳定一帧 → 冻结相机分支为「芯片 ID + 单帧抓取」证据，D6 不再投入。\\n\\n【本周最小成功定义】I2C 读到芯片 ID + DVP 抓到一帧 512×512 进 BRAM + UART/ILA 有证据 = 相机分支及格；真实 AE 收敛 = 加分；AWB/AF 不在本周承诺。\\n\\n【向老师确认】模块型号/接口/是否随板；传感器输出格式与内部 ISP 是否可关；曝光/增益寄存器手册；是否有 VCM；板载摄像头接口引脚/电平（待核实：丝印/原理图）。\"",
+  "camera_absent": "\"【定位】板上无相机时，用 BRAM 测试图模拟传感器：2 路 512×512×16 bit、30 fps、重叠 64 列；这是「算法级闭环」，不是真实传感器闭环。它验证 3A 控制律、定点化、时序、遥测和逐级旁路，不验证传感器噪声/缺陷/镜头/模拟曝光延迟。\\n\\n【源与场景】BRAM 存 2 帧（8,388,608 b = 228/365 BRAM36，62.5%）；源端产生 frame_start/line_start/frame_id；SCENE_MODE 切换正常/暗/亮/饱和/噪声/色偏/对焦栈；SCENE_SCALE 模拟照明变化（0.25~4.0），NOISE_AMP 注入 LFSR 噪声（0~5% FS），饱和场景高光 0.90 FS。所有场景离线生成 .coe，固定种子，可复现。\\n\\n【闭环】源→模拟曝光 g_ae（AE 控制，Q4.12，0.25~8.0，16 bit 饱和）→坏点→列NUC→TAP1 统计→AE/AWB 控制器→下一帧 g_ae；1 帧延迟（33.3 ms）。统计在增益之后，才能看见自己造成的饱和；这是数据面顺序，控制面仍是「统计→控制→增益」。\\n\\n【能证明/不能证明】能：控制律收敛/超调/稳态、定点精度、直方图/百分位、逐级旁路、UART/ILA 证据链、10 min 稳定。不能：真实传感器噪声与坏点分布、镜头渐晕/畸变、模拟曝光/增益的真实响应与帧边界、彩色滤光片/IR 特性、真实饱和/黑电平。汇报时把「算法级闭环」与「真实传感器闭环」分开写，不混用指标。\\n\\n【BRAM 预算与退路】2 帧占 62.5%，剩余约 137 BRAM36 给行缓存/直方图/ILA；若综合超 85%：① 只存 1 帧，第二路用同帧移位 + 不同缺陷/增益注入（省 114 BRAM36，仍能演示拼接/光度/羽化）；② 把 ILA 深度降到 256；③ 最后才考虑把测试图降到 512×256（输出 960×256），并在汇报中注明规模变化。优先保「2 路 512²」的基线，不轻易降。\\n\\n【输出与 HDMI】UART/ILA 是主证据；HDMI 可选：把 960×512 加黑边/2× 放大到 1280×720 显示，板载 HDMI 输出是否可用待核实（丝印/原理图），不以 HDMI 为关键路径。\\n\\n【一周定位】这是主分支（相机是否随板不确定）；所有 AE/AWB 验收先在这一分支完成，相机分支只做「真实传感器」加分项。这样即使相机缺席，链路 + 3A 都上板的演示仍然完整。\"",
+  "metrics": [
+    {
+      "name": "AE 阶跃收敛帧数（6× 阶跃，30 fps）",
+      "target": "≤15 帧（0.50 s）；stretch ≤10 帧"
+    },
+    {
+      "name": "AE 超调",
+      "target": "≤10% FS；stretch ≤5%"
+    },
+    {
+      "name": "AE 稳态误差",
+      "target": "≤±2% FS；stretch ±1%"
+    },
+    {
+      "name": "AE 饱和场景",
+      "target": "收敛后 clip_ratio ≤1%（源未硬饱和时）；gain 不超上限"
+    },
+    {
+      "name": "AE 噪声场景",
+      "target": "最后 30 帧 g_ae 标准差 ≤1%；mean 波动 ≤2%"
+    },
+    {
+      "name": "AE 闭环延迟",
+      "target": "统计 1 帧 + 流水 ≤1 帧（33.3 ms）"
+    },
+    {
+      "name": "AWB 收敛帧数",
+      "target": "≤10 帧"
+    },
+    {
+      "name": "AWB 中性块 ΔE00",
+      "target": "均值 ≤5，最大 ≤8；相对未校正改善 ≥50%"
+    },
+    {
+      "name": "AWB 增益抖动",
+      "target": "最后 30 帧 ≤2%"
+    },
+    {
+      "name": "资源 LUT/FF",
+      "target": "各 ≤30%（以 Vivado 综合报告为准）"
+    },
+    {
+      "name": "资源 DSP",
+      "target": "≤15%（≤110/740）"
+    },
+    {
+      "name": "资源 BRAM",
+      "target": "≤85%（2 帧测试图已占 62.5%）"
+    },
+    {
+      "name": "时序",
+      "target": "100 MHz WNS ≥0；stretch 150 MHz WNS ≥0"
+    },
+    {
+      "name": "流水延迟",
+      "target": "≤1 行（512 px @100 MHz ≈5.12 µs）+ 拼接行缓存；目标 ≤100 µs"
+    },
+    {
+      "name": "连续运行",
+      "target": "10 min 无死锁、无 UART 丢帧、无帧号跳变"
+    },
+    {
+      "name": "模式覆盖",
+      "target": "≥7 种模式单比特流全部通过（直通/全链/AE 阶跃/饱和/噪声/AWB/IR；相机/AF 为 stretch）"
+    },
+    {
+      "name": "AF FV（仿真）",
+      "target": "单峰；峰值/邻点 ≥1.2；搜索 ≤5 步；与黄金模型相对误差 ≤2%"
+    },
+    {
+      "name": "链路/接缝",
+      "target": "接缝残差不可见；跨缝点目标峰值损失 <10%；960×512@30 fps 稳定"
+    }
+  ],
+  "evidence": [
+    "单比特流与工程：Vivado 2025.2 工程（器件 xc7a200tfbg484-2）、综合/实现报告、.bit（含 ILA）、调试文件；所有演示共用同一 .bit，不重配置、不用 DFX。",
+    "资源与时序：LUT/FF/DSP/BRAM 利用率表；100 MHz（stretch 150 MHz）WNS/TNS 报告；BRAM 明细（228/365 测试图 + 行缓存 + ILA）。",
+    "测试图与脚本：2×512²×16 b 的 .coe/.mem（正常/暗/亮/饱和/噪声/色偏/Bayer 色卡/焦栈），Python 生成脚本与固定种子；无偏参考图与注入参数表。",
+    "链路证据：直通 vs 全链的对比帧（UART 缩略图/ILA 抓窗/HDMI 照片，HDMI 可选）；接缝残差图、跨缝点目标峰值前后对比、PSNR/SSIM 表；960×512@30 fps 帧计数。",
+    "AE 阶跃证据：暗→亮→暗三段的 UART CSV（frame_id、scene_mode、g_ae_L/R、mean_L/R、p50、clip_ratio、state、converged），Python 三联图（gain/mean/clip vs frame），收敛帧数/超调/稳态误差表。",
+    "AE 饱和/噪声证据：饱和场景 clip_ratio 与 gain 曲线；噪声场景最后 30 帧 gain 标准差；两组 ILA 截图（frame_start 触发，看 state/g_ae/mean/clip_cnt）。",
+    "统计取点对比：TAP0/TAP1/TAP2 三种取点的同场景 CSV 与指标表；带渐晕/左右亮度差的拼接场景，证明 TAP2 会随位置漂移、TAP1 不漂。",
+    "逐级旁路证据：坏点/列NUC/渐晕/几何/合并/光度/羽化逐级开关的 30 帧停靠 CSV；每级 mean/g_ae 阶跃图；证明每级模块在环、旁路可用。",
+    "AWB 证据：左/右路色偏图 AWB 前/后斑块 CSV；ΔE00 表（6 中性块均值/最大）；gR/gB vs frame 曲线；AWB 开/关对照图（PC 重建）；IR 分支 AWB 关闭对照。",
+    "AF 证据（stretch）：af_fv RTL + testbench；9 级模糊序列 FV 曲线；黄金模型对比表；可选上板 4×256² 焦栈的 UART FV 日志。",
+    "相机分支证据（若成功）：I2C 芯片 ID 读回截图/ILA；DVP 单帧 512×512 抓取（UART 缩略图或 ILA）；曝光/增益寄存器写入与回读；真实 AE 三步（开灯/关灯/盖镜头）CSV；失败则提交「风险与阻塞点」一页。",
+    "模式预设表：0 直通 / 1 全链 / 2 AE 阶跃 / 3 饱和 / 4 噪声 / 5 AWB 彩色 / 6 IR-AE / 7 相机 / 8 AF-FV 的寄存器值、演示步骤、预期现象、证据文件对应关系；一键脚本 demo.py。",
+    "一周排期与冻结：D0（12-04）板卡盘点/官方例程；D1 单比特流骨架；D2 矫正接入；D3 拼接接入；D4 AE 闭环；D5 AWB/AF/相机限时；D6 全模式回归/证据包/汇报；D5 18:00 相机未出图即冻结相机分支，D6 不再改 RTL。",
+    "连续运行：10 min 循环跑 AE 阶跃 + AWB，UART 日志无丢帧/无死锁；板卡温度/电源目测记录（不虚构具体数值）。",
+    "诚实边界页：算法级闭环 vs 真实传感器闭环的对照表；未完成项（真实 AWB/CCM、真实 AF、MIPI、全分辨率）；待核实清单（丝印/原理图：晶振、DDR3、HDMI、摄像头接口、I2C 上拉）。",
+    "汇报素材：一页纸指标卡（AE 收敛/超调/稳态、AWB ΔE、资源、延迟）、三张关键图（链路框图、AE 阶跃曲线、AWB 前后对比）、三个坑（增益与 NUC 耦合、统计取点、BRAM 预算）。"
+  ]
+}

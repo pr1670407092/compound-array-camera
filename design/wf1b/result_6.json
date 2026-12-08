@@ -1,0 +1,119 @@
+{
+  "issues": [
+    {
+      "area": "总体范围与进度",
+      "severity": "high",
+      "problem": "计划在 7 天内完成 12 个 RTL 模块、浮点/定点双版 Python 黄金模型、10 个注入 case、4 类标定估计、2 路整链、上板 BRAM 回放/UART/ILA 和 HTML 文档。按工程量这是 3–6 周；日程默认每个模块一次写对、一次综合过、一次上板通，没有调试缓冲。cut_order 砍到第 9 刀仍要 5 个模块+全回归+上板，仍是 2 周量。AI 能加速写代码，但加速不了 xsim 逐位调试和板级 bring-up。",
+      "fix": "把第一周基线改成纵向切片：replay/capture → BPC → 列 NUC → 整像素平移 → feather 五个模块（2 路 256×128 或 512×128）；vignette、mesh、photometric、标定估计全部 Python-only 或下一阶段；Day 0 做 2–3 小时技能门禁（3×3 中值+双线性+TB），不过再砍；汇报只承诺这个切片。"
+    },
+    {
+      "area": "Day 1 任务量",
+      "severity": "high",
+      "problem": "Day 1 同时安排资料盘下载/镜像、资源卡、Vivado 工程+全流程、Python 黄金模型骨架、10 个 case 注入+manifest/SHA256/CRC、10k 定点单测、.bin/.coe 导出。正点原子资料盘在百度网盘，下载/解压本身可能数小时；黄金模型+case 生成是 1–2 天。Day 2–4 全部依赖 Day 1 的产物，第一天 slip 会级联。",
+      "fix": "把资料下载、引脚核对、Vivado 冒烟、venv/pytest、黄金模型骨架前置到第 0 周（2–3 天）；Day 1 只保留板卡冒烟（LED/UART/ILA）+ 1 个 case 的 .bin/.coe + xsim hello；Day 2 再补 case 矩阵。"
+    },
+    {
+      "area": "板卡 XDC 与引脚",
+      "severity": "high",
+      "problem": "计划引用“系统时钟 R4、UART E14/D17”等引脚，但本机没有 XDC、没有原理图、没有 davinci_pro_ref 资料；这些引脚未核实。200T 是 FBG484，35T/100T 是 FGG484，引脚不通用；套错 XDC 板子会“像坏了”，首次 bring-up 常烧半天到一天。原计划把引脚核实兜底推到 Day 5，正好压在上板日，不能接受。",
+      "fix": "Day 0 从 openedv 下载 200T 原理图，核对时钟/UART/LED/按键/电源引脚，先写只含这 4 类的最小 XDC；上板 LED+UART 回环通过后才写图像 RTL；XDC 入版本管理；“待核实”清单单列，不猜引脚。"
+    },
+    {
+      "area": "JTAG 下载器与裸板套件",
+      "severity": "high",
+      "problem": "裸板无板载 USB-JTAG（JSON 自述），必须外接下载器；计划未确认下载器、驱动、10-pin 排线、12V/2A 电源、CH340 驱动是否齐备。缺任何一项，Day 5 上板闭环直接归零；临时购买/借用在校园里可能不止一天。",
+      "fix": "Day 0 做硬件清单并逐项打勾：12V/2A 电源、JTAG 下载器（ATK-USB-JTAG 或兼容）、USB 线、杜邦线、CH340 驱动；Win11 下实测下载与串口；缺件立即购买/借用；上板里程碑设 go/no-go；兜底为纯仿真+综合报告。"
+    },
+    {
+      "area": "上板最小闭环",
+      "severity": "high",
+      "problem": "Day 5 把“首次全链综合+实现+时序收敛+BRAM 初始化+UART+ILA+100 帧”压在同一天。即使仿真全过，首次上板通常还要 1–3 天处理 CDC/复位/BRAM 推断/ILA/时钟；12 模块全链一次上板成功概率低。Day 6 已排指标+修复+stretch，Day 7 排文档，没有真正缓冲。",
+      "fix": "拆成两个门：Day 3 晚对 5 模块子链做综合+OOC 时序；Day 5 只上子链（100 MHz、256×128/512×128）；双路/全链留 Day 6；ILA 第一天例化在顶层；HDMI/DDR3 不碰；Day 6/7 至少留一天真 buffer。"
+    },
+    {
+      "area": "几何 mesh 模块",
+      "severity": "high",
+      "problem": "geom_reg_resample 是全篇最难模块（5K LUT、s19 Q10.8 坐标、8 行/路缓存、mesh tile 切换、双线性、valid/ready），还要当天完成 Python total_map、坐标逐像素对拍和“两级 vs 一级插值”对比。一天不现实；它又直接决定“只插值一次”的核心叙事，一旦 Day 3 slip，Day 4–5 全崩。",
+      "fix": "第一周 RTL 只做整像素/全局仿射平移+零插值；mesh 与亚像素双线性在 Python 黄金模型里证明；“两级 vs 一级”用 numpy 做（半天），不写第二套 RTL；Day 5 闭环后再评估 mesh。"
+    },
+    {
+      "area": "Day 4 双路合流与指标",
+      "severity": "high",
+      "problem": "一天内完成异步 FIFO（双时钟 CDC）、光度、羽化、2 路整链 TB（文件 IO/随机 stall/整行延迟/背靠背）、6 类指标和阈值冻结，等于 2–3 天。CDC 和整链 TB 是典型时间黑洞；计划还要求当天“全回归+冻结”，没有失败重跑空间。",
+      "fix": "第一周用同步 FIFO（板上两路同源时钟，异步 FIFO 无实际收益）；Day 4 单路全链+1 个双路 case；Day 5/6 补双路和指标；指标由 stage dump/CSV 自动生成，不在 RTL TB 里做统计。"
+    },
+    {
+      "area": "有效工时假设",
+      "severity": "medium",
+      "problem": "日程按 7×8.5h=59.5h 排，没有说明学生是否有课程/组会/其他任务；若有效投入只有 30–40h，当前计划再打 6 折，必然崩。Day 7 名为 buffer，实际排满文档+彩排+验收，没有真缓冲。",
+      "fix": "明确写有效工时假设；按 40h 重排；至少留 1 天真 buffer（Day 6/7 只做汇总与文档）；stretch 全部删除。"
+    },
+    {
+      "area": "标定估计链路",
+      "severity": "medium",
+      "problem": "calib.py 要相位相关、列参数、64×64 渐晕网格、光度 (g,o) 四类估计器，还要 gt/est 双套参数。这是独立小项目（2–3 天）；估计器误差会污染对 RTL 的判断，且第一周没有真实相机数据可标。",
+      "fix": "第一周 RTL 验收用 gt 参数（注入真值）；est 只保留相位相关平移估计；其余估计器写成下一阶段；文档明确“参数估计流程已验证/未验证”的边界。"
+    },
+    {
+      "area": ".coe / BRAM 回放",
+      "severity": "medium",
+      "problem": "用 .coe 初始化 2×512×256×16 bit（4.19 Mb）会让综合/实现变慢，每换一张测试图都要重跑 bitstream；计划还把输出帧 3.93 Mb 计入 Day 5 的 9.0 Mb/69%，另一处又说“输出边算边 CRC”——口径矛盾。实际只需输入+参数，输出流式 CRC，可省约 30% BRAM。",
+      "fix": "Day 1 定死回放策略：优先 UART 运行时加载（4.19 Mb/115200≈36–46s）或固定 2–3 张 .coe；输出不存整帧，边算边 CRC；预算改为“输入 4.19 Mb + 参数/行缓存约 0.9 Mb ≈5.1 Mb（39%）”，腾出 BRAM 给 ILA/双路。"
+    },
+    {
+      "area": "Vivado 2025.2 / 官方例程版本",
+      "severity": "medium",
+      "problem": "正点原子例程多为 2018.3/2020.2；200T 分支是否存在、是否配套 FBG484 XDC 未核实；旧 .xci（MIG v4.1）在 2025.2 会锁/升级重置；计划虽写“重建”，Day 1 没为“找不到 200T 例程/XDC”留时间。",
+      "fix": "Day 0 确认 A 盘是否有 200T 分支+原理图；没有就按 part 新建工程+手写最小 XDC；图像链路不依赖官方例程；MIG/HDMI 例程第一周完全不碰；IP 全部 2025.2 重建，旧 .xpr 只作行为参考。"
+    },
+    {
+      "area": "ILA 策略",
+      "severity": "medium",
+      "problem": "计划把 ILA 放在 Day 5 实现之后；Vivado 需要综合前 mark_debug 或例化 ILA IP，事后插入会改变时序/资源，等于多一次综合实现。125 MHz 16-bit 探针+深度会吃 BRAM，计划只留 +288 Kb，未留时序影响。",
+      "fix": "Day 1 顶层例化参数化 ILA（或 mark_debug），随设计一起综合；区分 release/debug bit；探针/深度固定（16-bit×1024）；预算单列；最终资源报告用 release bit。"
+    },
+    {
+      "area": "仿真矩阵与回归预算",
+      "severity": "medium",
+      "problem": "10 个 case×gt/est×每级 dump，加上“每 case ≤10 min / 全套 ≤60 min”的内部矛盾；RTL 逐级 dump 大文件会拖慢 xsim，学生大部分时间会花在调试而不是跑回归。仿真性价比高，但矩阵过大，且没有 xsim 速度基线。",
+      "fix": "单元 TB 用 64×64/128×64 小向量；整链只跑 1 个 256×128 + 1 个 512×256；case 矩阵留给 numpy（秒级）；RTL 用每级 CRC 对比而非 dump；Day 1 先跑一个 64×64 空链基线测 cycles/s，回归预算按“每 case ≤3 min、全套 ≤30 min”重排。"
+    },
+    {
+      "area": "指标承诺",
+      "severity": "medium",
+      "problem": "“整链 PSNR≥90 dB vs 整数黄金”“重建 PSNR 全幅≥40 dB”“T-B σ=0.7 峰值保持≥55%”等在未实测前就写进 can_promise；90 dB 依赖逐位一致，40 dB 依赖 est 参数与双线性，可能达不到；对老师承诺后再改口会损害可信度。",
+      "fix": "指标分三级：已保证（精确级 max|Δ|=0、bypass 逐位）、待实测（PSNR/峰值保持，给目标+测量方法）、不承诺（全尺寸/真实数据）；汇报只把第一类说成“已保证”，第二类“首轮实测后冻结”。"
+    },
+    {
+      "area": "口径一致性",
+      "severity": "medium",
+      "problem": "多处数字口径不一致：demo 125 MHz vs 上板 100 MHz；仿真 512×512 vs 上板 512×256；BRAM 预算含/不含输出；既有 HTML 说“约 1/50 规模”而新计划 426.7×（1/427）；旧文还有 4K30/PCIe x4 假设；output_pack 写 CRC16/校验和，verif 写 CRC32。老师对照文档会追问。",
+      "fix": "做一张“口径表”（仿真/上板/全尺寸三列），所有数字标来源与口径；HTML 加“口径变更说明”（50×→426.7× 原因）；统一 4K30→1080p、PCIe x4→x2、CRC16→CRC32；Day 7 文档以此表为准。"
+    },
+    {
+      "area": "定点位宽",
+      "severity": "medium",
+      "problem": "位宽有 off-by-one：列 NUC 的 X−B 在 B 为 s16 时可达 17 bit，×G 17 bit = 34 bit，计划写 33 bit；光度 X−o 可达 17 bit ×g 18 bit = 35 bit，计划写 34 bit；mesh 基值 s20 Q10.8 与 u/v s19 Q10.8 不一致。黄金模型用 int64，RTL 若按窄位宽会溢出/饱和不一致。",
+      "fix": "做一张位宽审计表：NUC 34 bit、photometric 35 bit、feather 32 bit、vignette 33 bit、mesh 基值统一 s20 Q10.8（或说明）；RTL 与 _int 模型同宽；边界向量（B=−32768、X=65535、o=−2048、g=4.0）单测。"
+    },
+    {
+      "area": "DDR3 / HDMI 扩展",
+      "severity": "medium",
+      "problem": "stretch 里仍有“DDR3 大图回放”“HDMI 双窗对比”；DDR3 512 MB 恰好一帧、MIG 首次 bring-up 1–2 天、HDMI OUT 芯片未核实（ADV7511/Sil9022）。第一周这些不是加分项，是吞时间项；MIG/HDMI IP 的前置条件（引脚、I2C 配置、EDID）都不具备。",
+      "fix": "第一周明确不做 DDR3/HDMI，连 stretch 也不列；只保留 UART/ILA；DDR3/HDMI 放下一阶段 S5，先核原理图/颗粒型号；汇报里不把 MIG/HDMI 算进一周交付。"
+    },
+    {
+      "area": "Python 与工具环境",
+      "severity": "low",
+      "problem": "现有 venv 只有 numpy/matplotlib/pillow，没有 pytest/scipy；计划写“pytest 报告”，相位相关/滤波可能用 scipy。纯 numpy 可做，但 pytest 缺失会让回归脚本临时搭，浪费 Day 2 时间。",
+      "fix": "Day 0 uv add pytest（可选 scipy）；锁 numpy 版本；黄金模型纯 numpy+pytest；环境写入 pyproject/README。"
+    },
+    {
+      "area": "版本管理与构建脚本",
+      "severity": "low",
+      "problem": "工作目录不是 git 仓库，计划没有版本管理/每日备份；一周高强度改动 + .coe/bit 大文件，容易丢工作；也没有 TCL 一键重建脚本（只在 fallback 提到），每次综合实现靠 GUI 会浪费时间。",
+      "fix": "Day 0 git init（.gitignore 排除 .Xil/.runs/*.bit），每日 commit；写 build.tcl（create_project→add_files→synth→impl→bitstream）作为唯一构建入口；报告/位流按日期归档。"
+    }
+  ],
+  "overall": "方案的技术账基本对得上（426.7×、512 MiB、885 Kb/22 DSP、44 cycles 均可复算），板卡事实标注了置信度，方向与 A-GHOST/Split CNN 的“前端聚合与缩减”一致。工具链侧我复核过：Vivado 2025.2 对 xc7a200tfbg484-2 的 opt/place/route/write_bitstream 可跑通（无 XDC 的 smoke 设计，top.bit=9,730,768 B，implementation license 正常，产物在 G:/python-G/phd/photo/fpga/fullflow_check/），所以环境/许可证不是主要风险。主要风险是范围：12 模块+浮点/定点双版黄金模型+10 case+标定估计+双路整链+上板 UART/ILA+HTML，按 7 天 1 人是 3–6 周工程量；Day 1 就超载，Day 5 上板闭环一次成功概率低。可行的第一周交付是 4–5 模块的纵向切片（replay/BPC/列 NUC/整像素平移/feather，2×256×128 或 512×128）+ numpy 黄金模型 + 一次上板 CRC/ILA 闭环；mesh、渐晕、光度、标定、DDR3、HDMI 全部 Python-only 或下一阶段。最缺的前置条件是已核实的 200T XDC/引脚、JTAG 下载器/驱动、官方 200T 资料/例程版本和 pytest；上板最小闭环只有在“先砍到切片 + Day 0 完成 XDC/JTAG 验证”的前提下才能在一周内跑起来。仿真是性价比最高的投入，但应砍到单元 TB+一个整链 case，10-case 矩阵留给 numpy。"
+}

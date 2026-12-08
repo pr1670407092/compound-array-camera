@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>03 · 3A 实验结果与技术选择｜复合阵列相机文档</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/docs.css">
+</head><body>
+<nav class="docnav"><div class="docnav-in"><a class="brand" href="index.html"><i></i>复合阵列相机 · 文档</a><nav><a class="" href="index.html">总览</a><a class="" href="01_system_chain.html">01 链路与预算</a><a class="" href="02_3a_datasets.html">02 3A 数据集</a><a class="active" href="03_3a_results.html">03 3A 结果</a><a class="" href="04_board_chain.html">04 达芬奇 Pro</a><a class="" href="05_correction_stitching.html">05 矫正与拼接</a><a href="06_target_tracking.html">06 微弱目标追踪</a><a href="07_downstream_p1.html">07 下游 P1</a><a class="" href="08_two_lane_chain.html">08 2 路链路</a></nav></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.2 6l1.4-2h4.8L15.8 6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8V5h4M17 16v3h-4"/><circle cx="7" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="17" cy="12" r=".9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M7.5 6.5h.01M7.5 17.5h.01M11 6.5h4M11 17.5h4"/></symbol>
+    <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/><path d="M21 10h1M21 14h1M3 10H2M3 14H2"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6.5 9h.01M17.5 15h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9.2v4.2M12 16.6h.01"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M4 7h10M4 17h10M14 4l4 3-4 3M14 14l4 3-4 3"/><path d="M4 12h6"/></symbol>
+  </defs>
+</svg>
+<div class="doc-hero"><div class="badge"><i></i>03 / 3A RESULTS · 2026-12</div><h1>3A 实验结果<br>与技术选择</h1><p class="lede">AWB 选 WP99 作为公开集默认，AE 保留 M1 + R1 零超调，AF 选 Tenengrad + 3+2；所有表按 L0/L1/L2 标注，不拿文献数字冒充本机结果。</p></div>
+<div class="doc-kpis"><div class="doc-kpi"><b class="num">2.55°</b><span>WP99 @Gehler</span></div><div class="doc-kpi"><b class="num">6 帧</b><span>M1 settle</span></div><div class="doc-kpi"><b class="num">0%</b><span>R1 超调</span></div><div class="doc-kpi"><b class="num">5 次</b><span>AF 3+2</span></div><div class="doc-kpi"><b class="num">3,506</b><span>A3 LUT</span></div></div>
+<main>
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>选型规则：先写死，跑完不改</h2></div><p>“最好”不是文献结论，而是本机数据上按硬门槛、最小效应、Pareto 和可交付性选出的结果。</p></div><div class="table-wrap"><table style="min-width:760px"><thead><tr><th>规则</th><th>内容</th></tr></thead><tbody><tr><td>硬门槛</td><td>AE N_settle≤15、OS≤10%、SSE≤±2%、clip≤1%；AWB median≤4.5°、mean≤5.5°；AF 单峰率≥90%、峰值/邻点≥1.2、峰值误差≤1 级</td></tr><tr><td>最小效应</td><td>AE 相对 M1 的 N_settle 改善≥20% 或 clip 违规率下降≥50%；AWB 相对 GW 角误差改善≥20%；AF 相对 Brenner 改善≥10%</td></tr><tr><td>Pareto</td><td>在幸存者中按精度 vs LUT/DSP/BRAM 取前沿；不在前沿或超资源上限的不进 RTL</td></tr><tr><td>基线</td><td>未达最小效应就保留基线并写“未胜出”，不为了上新方法而上</td></tr></tbody></table></div></section>
+<section class="doc-sec" id="a3-selection-matrix">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>主选 + 备选：3A 选型矩阵</h2></div>
+    <p>每个 3A 选两个：一个主选、一个备选。主选是默认路径；备选覆盖主选的失效模式或降级场景。效果、速度、资源/计算量、鲁棒性、数据域都放在同一张表里。</p>
+  </div>
+
+  <div class="callout">
+    <p><strong>先给结论：</strong><b>AWB 主选 WP99，备选 SoG6</b>；<b>AE 主选 M1，备选 R1-P</b>；<b>AF 主选 Tenengrad + 3+2，备选 Laplacian + 3+2</b>。GW、Brenner 是低成本基线；CCT 投影、R1-PI/前馈+PI、R2 不进默认。</p>
+  </div>
+
+  <h3 style="margin-top:18px">一、主选 / 备选总表</h3>
+  <div class="table-wrap"><table style="min-width:1000px"><thead><tr><th>3A</th><th>主选（默认）</th><th>备选</th><th>低成本基线</th><th>不进默认</th><th>一句话理由</th></tr></thead><tbody>
+    <tr class="sel"><td>AWB</td><td><b>WP99</b></td><td><b>SoG6</b></td><td>GW</td><td>CCT 投影、Hybrid</td><td>WP99 三套公开集最稳；SoG6 覆盖单色/暖色；GW 最便宜但单色失效；CCT 真实集 17–19°</td></tr>
+    <tr class="sel"><td>AE</td><td><b>M1 步进</b></td><td><b>R1 对数 P</b></td><td>M0 固定</td><td>R1-PI、R1-前馈+PI、R2</td><td>M1 6 帧、7.5% 超调；R1-P 9 帧但零超调；其余超调/clip 未过门槛</td></tr>
+    <tr class="sel"><td>AF</td><td><b>Tenengrad + 3+2</b></td><td><b>Laplacian + 3+2</b></td><td>Brenner + 3+2</td><td>5+2、爬山、全扫</td><td>Tenengrad 10 dB 峰/邻最好；Laplacian 在 Real-MFF 强但低光弱；Brenner 省资源</td></tr>
+  </tbody></table></div>
+
+  <h3 style="margin-top:18px">二、我们到底测过哪些方法</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>3A</th><th>测过的方法</th><th>RTL 已落</th><th>说明</th></tr></thead><tbody>
+    <tr><td>AWB</td><td>GW、WP、WP99、SoG p=2/4/6/8、GE1/GE2、Hybrid、SoG6+CCT 投影</td><td>GW / SoG6 / WP99 三模式；A3 top 默认 WP99</td><td>经典法不训练，公开集报全量；CCT 只在合成集有优势</td></tr>
+    <tr><td>AE</td><td>M0 固定、M1 步进、R1 对数 P、R1 PI、R1 前馈+PI、R2 p50+PI</td><td>M1 / R1 / R2 控制器；A3 top 含 AE 直方图/控制</td><td>L1 数字增益 0.25–8；4× 阶跃；6× 属于 L2</td></tr>
+    <tr><td>AF</td><td>Tenengrad、Tenengrad-L1、Laplacian 方差、Brenner；搜索：全扫 9 点、3+2、5+2、爬山</td><td>af_fv / af_search；FV 与搜索 FSM 均已对拍</td><td>AF 不在 A3 top 内；合成 9 级双侧焦栈 + Real-MFF/HCI 复核</td></tr>
+  </tbody></table></div>
+
+  <h3 style="margin-top:18px">三、选型矩阵：效果 × 速度 × 资源 × 计算量</h3>
+  <div class="table-wrap"><table style="min-width:1160px"><thead><tr><th>方法</th><th>角色</th><th>效果（本机）</th><th>速度 / 延迟</th><th>资源 / 计算量</th><th>鲁棒性 / 风险</th><th>数据域</th></tr></thead><tbody>
+    <tr class="sel"><td><b>WP99</b></td><td>主</td><td>Gehler 2.55°、Cube+ 1.63°、NUS-8 1.26°；单色 0.00°</td><td>每帧一次统计；2 clk/pixel（128² ≈0.66 ms @50 MHz）</td><td>中：4×256 bin 直方图 + 99 分位扫描 + log/exp；A3 top 共享</td><td>公开集最稳；依赖 BPC/去坏点，极亮/极暗场景需 mask</td><td>L0</td></tr>
+    <tr><td><b>SoG6</b></td><td>备</td><td>Gehler 3.09°、Cube+ 1.48°、NUS-8 2.24°；合成单色 0.04°</td><td>每帧一次；2 clk/pixel</td><td>高：256×48 pow LUT + 4×64-bit 累加（SoG 路径）</td><td>单色/暖色强；LUT/累加资源高；p=6 对饱和敏感</td><td>L0 / 合成</td></tr>
+    <tr><td>GW</td><td>基线</td><td>Gehler 3.53°、Cube+ 2.26°、NUS-8 2.72°；单色 26.81°</td><td>每帧一次；最低</td><td>低：4 个相位和 + log/exp</td><td>单色/大面积纯色失效；只作低成本兜底</td><td>L0</td></tr>
+    <tr><td>CCT 投影</td><td>不进</td><td>真实集 16.98 / 18.61 / 19.46°；合成 colour 3.92°</td><td>每帧一次；低</td><td>低：投影/查表</td><td>真实光源分布不匹配，误差 17–19°；只留 Python 选项</td><td>合成</td></tr>
+
+    <tr class="sel"><td><b>M1 步进</b></td><td>主</td><td>settle 6 / P95 15；OS 7.5%；SSE 1.35%；clip 末值 26.6%</td><td>6 帧稳定（25 fps ≈240 ms）</td><td>低：sum/count + 比较器；可用 AE 直方图</td><td>最快且 OS 在 ≤10%；<b>clip 26.6% 未达 ≤1%</b>，高光场景风险</td><td>L0 / L1</td></tr>
+    <tr><td><b>R1-P</b></td><td>备</td><td>settle 9 / P95 13；OS 0%；SSE 1.95%；clip 25.6%</td><td>9 帧（≈360 ms）</td><td>中：log2/exp2 LUT + 乘法/积分</td><td>零超调；比 M1 慢 3 帧；clip 仍高</td><td>L0 / L1</td></tr>
+    <tr><td>R1-PI</td><td>不进</td><td>settle 7 / P95 23；OS 8.6%，最大 16.9%</td><td>7 帧</td><td>中：R1 + 积分器</td><td>最大 OS 超 10%，P95 差</td><td>L0 / L1</td></tr>
+    <tr><td>R1-前馈+PI</td><td>不进</td><td>settle 4；OS 11.4%，最大 14.3%</td><td>4 帧</td><td>中：R1 + 前馈</td><td>快但超调未过 ≤10% 门槛</td><td>L0 / L1</td></tr>
+    <tr><td>R2 p50+PI</td><td>不进</td><td>settle 7 / P95 21；OS 8.8%，最大 27.3%；clip 30.1%</td><td>7 帧</td><td>高：p50/p99 直方图 + PI</td><td>clip/超调最差；高光保护未成熟</td><td>L0 / L1</td></tr>
+
+    <tr class="sel"><td><b>Tenengrad + 3+2</b></td><td>主</td><td>clean 单峰 1.00；30/20 dB 0.83；10 dB 0.75；10 dB 峰/邻 1.28；3+2 落点 97%</td><td>5 次测量（25 fps ≈200 ms）</td><td>中：Sobel 2×(8 add) + 2 乘 + 56-bit 累加；搜索 FSM 小</td><td>低光单峰 0.75 < 0.90；强噪声下峰/邻下降；仍是相对最优</td><td>L0 / L1</td></tr>
+    <tr><td><b>Laplacian + 3+2</b></td><td>备</td><td>10 dB 单峰 0.50、峰/邻 1.16；Real-MFF block 胜率 0.81；3+2 落点 97%</td><td>5 次测量</td><td>中：5 点差分 + 方差/平方和</td><td>低光/噪声明显弱；纹理/全焦参考强，作为场景备选</td><td>L0 / Real-MFF</td></tr>
+    <tr><td>Brenner + 3+2</td><td>基线</td><td>10 dB 单峰 0.67、峰/邻 1.22；3+2 落点 97%</td><td>5 次测量</td><td>低：1 次水平差分 + 平方 + 累加</td><td>资源最省；低光不如 Tenengrad；只作低配兜底</td><td>L0</td></tr>
+    <tr><td>5+2 / 爬山 / 全扫</td><td>不进</td><td>5+2 93%（7 次）；爬山 95%（5 次）；全扫 97%（9 次，上界）</td><td>7 / 5 / 9 次</td><td>搜索 FSM 都很小；差异在测量次数</td><td>5+2 多两次不升反降；全扫只作上界；爬山低于 3+2</td><td>L0</td></tr>
+  </tbody></table></div>
+  <p class="note">“效果”里的 AWB 是 median 角误差；AE 是 4× 阶跃的 settle/OS/SSE/clip；AF 是 9 级合成焦栈的曲线/搜索指标。AF 的“3+2 落点 97%”是搜索正确率，和“单峰率 0.75/0.83”不是同一个指标。</p>
+
+  <h3 style="margin-top:18px">四、资源与速度的测量口径</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>项</th><th>数字 / 口径</th><th>怎么读</th></tr></thead><tbody>
+    <tr><td>A3 top 128×128</td><td>LUT 3,506 / FF 1,327 / BRAM 8.5 / DSP 10；50 MHz WNS +1.362 ns</td><td>含 AWB 统计/控制 + AE 直方图/控制 + UART；不是单方法资源</td></tr>
+    <tr><td>AWB 统计</td><td>2 clk/pixel；128² = 16,384 px ≈0.66 ms/frame @50 MHz</td><td>四相和 + 4×256 直方图 + SoG 累加；模式共享，单模式可裁掉不用的 pow/直方图</td></tr>
+    <tr><td>AWB 增益</td><td>每帧一次；IIR 1/8、死区、限幅</td><td>gain 更新不是逐像素；延迟按帧</td></tr>
+    <tr><td>AE</td><td>每帧直方图/统计；M1 6 帧、R1-P 9 帧稳定</td><td>25 fps 下约 240 / 360 ms；不含曝光时间/镜头</td></tr>
+    <tr><td>AF</td><td>3+2 五次测量；5+2 七次；全扫九次</td><td>25 fps 下约 200 / 280 / 360 ms（每次一帧）；AF 不在 A3 top 内</td></tr>
+    <tr><td>精确 per-mode 资源</td><td><b>未单独综合</b></td><td>A3 top 是多模式共享；上表 AWB/AE/AF 的资源列是相对估算，最终以各模式 OOC 综合为准</td></tr>
+  </tbody></table></div>
+
+  <div class="callout" style="border-left-color:var(--red)">
+    <p><strong>门槛例外，必须写清楚：</strong>① <b>AE clip</b>：M1 26.6%、R1-P 25.6%，都高于 ≤1% 的硬门槛；本轮场景 mix 含高光/逆光，没有控制器在全场景通过 clip。主选 M1 是“相对最优 + clip 风险”，不是 clip 达标。② <b>AF 单峰率</b>：30/20 dB 0.83、10 dB 0.75，低于 ≥90% 的硬门槛；没有算子在全噪声级通过 90%。Tenengrad 是相对最优，主选带风险；Laplacian 低光更弱（0.50），只作 Real-MFF/纹理场景备选。③ <b>AWB</b> 三套公开集 WP99 2.55/1.63/1.26°，AWB 硬门槛通过；CCT 真实集 17–19° 不进默认。</p>
+    <p>所以“主选/备选”是<b>相对最优 + 风险披露</b>，不是所有硬门槛都通过。下一步要么按场景拆表（高光/低光/纹理）重新验收，要么加高光保护/更低噪声的算子；在补齐前，不能把 AE clip 或 AF 单峰写成“已达标”。</p>
+  </div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>AWB：公开集与合成集排序不一致</h2></div><p>表中为 median 角误差（度，越低越好）；合成集支持 CCT，公开集上 CCT 投影反而 17–19°。</p></div><div class="table-wrap"><table style="min-width:800px"><thead><tr><th>场景</th><th>GW</th><th>SoG2</th><th>SoG4</th><th>SoG6</th><th>WP99</th><th>SoG6+CCT</th></tr></thead><tbody><tr><td>合成 colour</td><td>6.98</td><td>5.91</td><td>—</td><td>5.13</td><td>4.72</td><td>3.92</td></tr><tr><td>合成 mono_card</td><td>26.81</td><td>6.95</td><td>—</td><td>0.04</td><td>0.00</td><td>0.00</td></tr><tr><td>Gehler-Shi 568</td><td>3.53</td><td>2.89</td><td>2.78</td><td>3.09</td><td>2.55</td><td>16.98</td></tr><tr><td>Cube+ 200</td><td>2.26</td><td>1.72</td><td>1.32</td><td>1.48</td><td>1.63</td><td>18.61</td></tr><tr><td>NUS-8 64</td><td>2.72</td><td>—</td><td>2.08</td><td>2.24</td><td>1.26</td><td>19.46</td></tr></tbody></table></div><div class="callout"><p><strong>选择：</strong>RTL 落 GW / SoG6 / WP99 三模式，A3 top 默认 <b>WP99</b>；CCT 只留 Python 选项，不默认开启。公开集一致结论：WP99 在 Gehler 2.55°、Cube+ 1.63°、NUS-8 1.26° 最稳；Hybrid 的 P95 最好，留作下一版。纯单色无参考 ~49°，物理不可解。</p></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>AE：M1 仍是默认，R1 是零超调模式</h2></div><p>L0 合成、L1 数字增益，4× 阶跃；6× 在 0.25–8 限幅下不可达，属于 L2 曝光时间分配。</p></div><div class="table-wrap"><table style="min-width:800px"><thead><tr><th>控制器</th><th>settle 中位</th><th>settle P95</th><th>OS 中位</th><th>OS 最大</th><th>SSE 中位</th><th>clip 末值</th></tr></thead><tbody><tr><td>M0 固定</td><td>nan</td><td>nan</td><td>0</td><td>0</td><td>0.75</td><td>0</td></tr><tr class="sel"><td>M1 现状步进</td><td>6</td><td>15</td><td>7.5%</td><td>7.5%</td><td>1.35%</td><td>26.6%</td></tr><tr><td>R1 对数 P</td><td>9</td><td>13</td><td>0</td><td>0</td><td>1.95%</td><td>25.6%</td></tr><tr><td>R1 PI</td><td>7</td><td>23</td><td>8.6%</td><td>16.9%</td><td>1.36%</td><td>26.2%</td></tr><tr><td>R1 前馈+PI</td><td>4</td><td>21</td><td>11.4%</td><td>14.3%</td><td>1.26%</td><td>26.2%</td></tr><tr><td>R2 p50+PI</td><td>7</td><td>21</td><td>8.8%</td><td>27.3%</td><td>1.73%</td><td>30.1%</td></tr></tbody></table></div><div class="callout"><p><strong>选择：</strong>默认保留 <b>M1</b>（6 帧，7.5% 超调）；<b>R1 对数 P</b> 的价值是零超调（9 帧），作为可切换的平滑模式；前馈+PI 4 帧但 11.4% 超调，未过硬门槛 ≤10%。</p></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>AF：Tenengrad + 3+2 是默认</h2></div><p>合成 9 级双侧焦栈选算子/搜索；Real-MFF 验证全焦参考方向；HCI 只做重聚焦 sanity。</p></div><div class="table-wrap"><table style="min-width:800px"><thead><tr><th>算子</th><th>clean 单峰</th><th>30 dB</th><th>20 dB</th><th>10 dB</th><th>clean 峰/邻</th><th>10 dB 峰/邻</th></tr></thead><tbody><tr><td>Tenengrad</td><td>1.00</td><td>0.83</td><td>0.83</td><td>0.75</td><td>1.94</td><td>1.28</td></tr><tr><td>Tenengrad-L1</td><td>1.00</td><td>0.83</td><td>0.83</td><td>0.67</td><td>1.12</td><td>1.08</td></tr><tr><td>Laplacian</td><td>1.00</td><td>0.83</td><td>0.83</td><td>0.50</td><td>16.2</td><td>1.16</td></tr><tr><td>Brenner</td><td>1.00</td><td>0.83</td><td>0.83</td><td>0.67</td><td>2.27</td><td>1.22</td></tr></tbody></table></div><div class="callout"><p><strong>搜索：</strong>全扫 9 点 97%；<b>3+2 五次测量 97%</b>；5+2 七次 93%；爬山 5 次 95%。<b>Tenengrad + 3+2</b> 是精度/资源/鲁棒性最平衡；Laplacian 在 Real-MFF 的 block 胜率 0.81 > Tenengrad 0.70，但不是峰值/搜索指标，作为可选模式。HCI 三场景曲线很平，不能用于算子选型。</p></div><div class="doc-grid"><div class="doc-card"><div class="num">Real-MFF</div><span class="ico ico-blue"><svg><use href="#i-camera"/></svg></span><h3>30 组全焦参考</h3><p>Laplacian block 胜率 0.81、margin 0.20；Tenengrad 0.70/0.18。说明 FV 方向对，不等于真实 AF 峰值。</p><div class="tags"><span class="doc-tag">0.81</span><span class="doc-tag">方向复核</span></div></div><div class="doc-card"><div class="num">HCI 4D</div><span class="ico ico-aqua"><svg><use href="#i-lens"/></svg></span><h3>3/3 场景重聚焦</h3><p>stripes/backgammon/dots 各 81 视角；cubic shift-and-sum 后单峰率 1.00，但峰值/邻点 ~1.00，只作公式 sanity。</p><div class="tags"><span class="doc-tag">cubic</span><span class="doc-tag">sanity</span></div></div></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>RTL 与 A3 bitstream</h2></div><p>AWB 统计/控制、AE 直方图/控制、AF FV/搜索均已在 RTL 逐位对拍；A3 top 是 128×128 的 AWB+AE 版本。</p></div><div class="table-wrap"><table style="min-width:900px"><thead><tr><th>模块</th><th>验证</th><th>结果</th></tr></thead><tbody><tr><td>AWB stats</td><td>128×128 Bayer 四相 sum/count/clip</td><td>与 Python 逐位一致</td></tr><tr><td>AWB ctrl</td><td>GW / SoG6 / WP99，IIR 1/8，死区，限幅</td><td>三种模式各 24 帧统计与 gR/gB 逐位一致（AWB_PASS）</td></tr><tr><td>AWB 增益作用</td><td>awb_gain（四相 Q4.12，开/关）+ sim_exposure（4 个增益）</td><td>4 帧 65,536 像素数据与坐标逐位一致（GAIN DONE）</td></tr><tr><td>AE hist</td><td>128×128 亮度直方图 p50/p99/sum</td><td>sum=377,700,708、count=16,384、p50=23,130、p99=38,036；逐位一致</td></tr><tr><td>AE ctrl v2</td><td>60 帧对数控制序列（mode1 = log-P，mode2 = log-PI）</td><td>各 60 帧逐帧逐位一致（AEV_PASS）</td></tr><tr><td>AF FV</td><td>9 级焦栈 Tenengrad</td><td>sum/sum_y/lap/count/fv_log 逐位一致；3+2 与全扫均 best=4（AF_PASS）</td></tr><tr class="sel"><td>A3 top</td><td>128×128 Bayer + AWB/AE + UART</td><td>24 字节 A5 5B；LUT 3,506、FF 1,327、BRAM 8.5、DSP 10、WNS +1.362 ns；SHA 64e8b6dd…</td></tr></tbody></table></div></section><section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>结论与边界</h2></div><p>能写进报告的“选择”和不能写成“真实相机已验证”的部分要分开。</p></div><div class="doc-grid"><div class="doc-card"><div class="num">已选</div><span class="ico ico-aqua"><svg><use href="#i-chip"/></svg></span><h3>AWB WP99 / AE M1 / AF Tenengrad+3+2</h3><p>主选：公开集 WP99 最稳；M1 默认、R1 零超调；Tenengrad+3+2 五次测量。备选：SoG6 / R1-P / Laplacian+3+2；风险见“主选 + 备选”矩阵。</p><div class="tags"><span class="doc-tag">默认</span><span class="doc-tag">RTL</span></div></div><div class="doc-card"><div class="num">未做</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>L2 真实传感器/镜头</h3><p>无真实曝光时间、模拟增益、CFA 前端、马达；AWB/AF 即使将来上板也只是回放，且当前无板、未烧录，不是真实 AWB/AF。</p><div class="tags"><span class="doc-tag">L2</span><span class="doc-tag">边界</span></div></div><div class="doc-card"><div class="num">未做</div><span class="ico ico-red"><svg><use href="#i-alert"/></svg></span><h3>6× 阶跃 / 防闪烁</h3><p>数字增益 0.25–8 下 6× 不可达；50/60 Hz 防闪烁需要 L2 相机。</p><div class="tags"><span class="doc-tag">6×</span><span class="doc-tag">L2</span></div></div></div></section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>术语表：先把词说清楚</h2></div><p>3A 的很多争论来自术语混用。下面按“数据/方法/指标/测试”分组，一句话解释。</p></div>
+<div class="table-wrap"><table style="min-width:980px"><thead><tr><th>术语</th><th>一句话解释</th><th>在本项目里怎么用</th></tr></thead><tbody>
+  <tr><td>3A</td><td>AE 自动曝光、AWB 自动白平衡、AF 自动对焦</td><td>三条独立但共享 TAP1 统计的闭环/开环链</td></tr>
+  <tr><td>AE</td><td>自动曝光：调增益/曝光时间，让画面亮度落在目标附近</td><td>本轮只做 L1 数字增益 0.25–8，不做真实曝光时间/光圈</td></tr>
+  <tr><td>AWB</td><td>自动白平衡：估计光源颜色，给 R/B 增益让白物体变白</td><td>RTL 落 GW/SoG6/WP99 三模式，默认 WP99</td></tr>
+  <tr><td>AF</td><td>自动对焦：用清晰度评价函数找最佳焦位</td><td>本轮做 FV 统计 + 3+2 搜索，不做马达/相位 AF</td></tr>
+  <tr><td>光源 / illuminant</td><td>场景照明的颜色，通常用 RGB 三刺激值表示</td><td>GT 是相机 RGB 光源；归一化到 G=1 后比较</td></tr>
+  <tr><td>角误差</td><td>估计光源向量与 GT 光源向量的夹角，单位度，越低越好</td><td>AWB 主指标；对亮度缩放不敏感</td></tr>
+  <tr><td>u'v' / duv</td><td>CIE 1976 色度坐标 / 两个色度点的距离</td><td>AWB 的 duv 辅助指标</td></tr>
+  <tr><td>ΔE00</td><td>CIEDE2000 色差：校正后图像与参考图像的感知色差</td><td>AWB 辅指标；需要参考图，Gehler 无参考时只看角误差</td></tr>
+  <tr><td>tri-mean</td><td>下四分位均值、median、上四分位均值的平均</td><td>AWB 汇总，抗尾部极值</td></tr>
+  <tr><td>P50 / P95 / P99</td><td>中位 / 95% / 99% 分位数</td><td>AE 看 p50/p99；AWB 看 P95 尾部</td></tr>
+  <tr><td>GW</td><td>Gray World：假设画面平均是灰色，用通道均值当光源</td><td>AWB 基线；单色场景会失效</td></tr>
+  <tr><td>WP / WP99</td><td>White Patch：用最亮像素/99 分位当白点</td><td>WP99 是公开集默认；比 max 更抗坏点</td></tr>
+  <tr><td>SoG</td><td>Shades of Gray：对像素做 p 范数平均，p=6 常用</td><td>RTL 落 SoG6；p 越大越接近 WP</td></tr>
+  <tr><td>GE</td><td>Gray Edge：用图像梯度能量估计光源</td><td>Python 对照；对边缘/纹理敏感</td></tr>
+  <tr><td>CCT 投影</td><td>把光源估计投影到黑体轨迹，得到色温</td><td>合成集有效；真实集上 CCT 投影 17–19°，不默认开启</td></tr>
+  <tr><td>gR / gB</td><td>白平衡 R/B 增益，G 固定为 1</td><td>Q4.12；RTL 输出 gR/gB，UART 上报</td></tr>
+  <tr><td>Q4.12</td><td>12 位小数定点，4096 = 1.0</td><td>gR/gB、AE 增益的 RTL 格式</td></tr>
+  <tr><td>Bayer 四相</td><td>RGGB 的 R/Gr/Gb/B 四个相位</td><td>AWB 统计、RTL 对拍；Gehler 不是 Bayer</td></tr>
+  <tr><td>TAP0 / TAP1</td><td>链路上的两个统计点：TAP0 在 AE 增益前，TAP1 在 BPC+列NUC 后、AWB/渐晕/几何/拼接前</td><td>AE/AWB/AF 统计都取 TAP1；AE 增益在 TAP0 前</td></tr>
+  <tr><td>settle</td><td>从阶跃发生到亮度进入目标 ±5% 并保持 10 帧的帧数</td><td>AE 硬门槛 ≤15 帧</td></tr>
+  <tr><td>overshoot</td><td>阶跃后超过目标的最大反向偏差（EV）</td><td>AE 硬门槛 ≤10%</td></tr>
+  <tr><td>SSE</td><td>稳态误差：最后 30 帧 |亮度-目标|/目标 的均值</td><td>AE 硬门槛 ≤±2%</td></tr>
+  <tr><td>clip</td><td>饱和像素比例（≥0xF000）</td><td>AE 硬门槛 ≤1%；高光场景看 p99</td></tr>
+  <tr><td>deadband / slew</td><td>死区（误差小于它不动）和单帧最大调节量</td><td>R1 控制器抗抖动/防大步长</td></tr>
+  <tr><td>FV</td><td>Focus Value：ROI 的清晰度分数，越大越清晰</td><td>AF 曲线；Tenengrad/Laplacian/Brenner 三种</td></tr>
+  <tr><td>Tenengrad</td><td>Sobel 梯度平方和（Gx²+Gy²）的均值</td><td>AF 默认；10 dB 单峰率 0.75、峰/邻 1.28</td></tr>
+  <tr><td>Sobel</td><td>3×3 梯度算子，得到 Gx/Gy</td><td>Tenengrad 的底层算子</td></tr>
+  <tr><td>ROI 归一化</td><td>FV 除以 ROI 亮度均值的平方，消亮度影响</td><td>AF 曲线跨场景可比</td></tr>
+  <tr><td>Laplacian</td><td>Laplacian 方差；对纹理敏感</td><td>可选；Real-MFF block 胜率 0.81，但峰值/邻点不如 Tenengrad</td></tr>
+  <tr><td>Brenner</td><td>水平二阶差分平方均值；最简单</td><td>AF 基线；最小效应比较对象</td></tr>
+  <tr><td>PSR / 峰邻比</td><td>最高峰/次高峰，或峰值/相邻焦位；越大越不容易误判</td><td>AF 硬门槛 峰/邻 ≥1.2</td></tr>
+  <tr><td>单峰率</td><td>FV 曲线只有一个显著峰的比例</td><td>AF 硬门槛 ≥90%</td></tr>
+  <tr><td>IQR / bootstrap CI</td><td>四分位距 / 重采样得到的置信区间</td><td>报告离散度和不确定性，不只看均值</td></tr>
+  <tr><td>3+2 / 5+2</td><td>先测 3 个粗焦位（0/4/8），再在最佳附近测 2 个细焦位；5+2 同理</td><td>3+2 五次测量 97%，是默认搜索</td></tr>
+  <tr><td>全扫 / 爬山</td><td>9 点全测（上界）；从一端走大步，下降就反向细测</td><td>全扫只作上界；爬山 5 次 95%</td></tr>
+  <tr><td>L0 / L1 / L2</td><td>L0 离线数据集/仿真；L1 BRAM 回放/数字增益；L2 真实传感器/镜头/马达</td><td>每张表必须标；L2 未做</td></tr>
+  <tr><td>硬门槛 / 最小效应 / Pareto</td><td>先写死的及格线；相对基线的最小改善；精度 vs 资源的前沿</td><td>选型规则，跑完不改</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>AWB 实验怎么做</h2></div><p>输入是一张线性 RGB（或合成 Bayer）+ 已知光源；输出是光源估计、gR/gB 和角误差。</p></div>
+<div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>内容</th></tr></thead><tbody>
+  <tr><td>输入变量</td><td>线性 RGB 或 Bayer 四相；黑电平、白点、valid mask；GT 光源；方法（GW/WP/SoG/GE/CCT）</td></tr>
+  <tr><td>固定量</td><td>同一张图、同一 mask、同一归一化（GT 归一化 G=1）、同一 split；经典法不训练，报全量统计</td></tr>
+  <tr><td>链路</td><td>线性化 → mask → 估计光源 <code>e</code> → 归一化 <code>e/G</code> → 增益 <code>gR=1/eR, gG=1, gB=1/eB</code> → 角误差/ΔE00</td></tr>
+  <tr><td>输出</td><td>每个场景的 <code>ang_err</code>、<code>duv</code>、<code>gR/gB</code>、<code>clip_ratio</code>；汇总 median/mean/tri-mean/P95</td></tr>
+  <tr><td>结果</td><td>Gehler WP99 2.55°、Cube+ WP99 1.63°、NUS-8 WP99 1.26°；合成 mono_card SoG6 0.04°；CCT 在真实集 17–19°</td></tr>
+  <tr><td>一致性</td><td>Gehler/Cube 可 3-fold 分表；NUS 用 per-camera/LOCO；<b>三套公开集不混表</b>；CCT 只在合成集结论</td></tr>
+</tbody></table></div>
+<div class="callout"><p><strong>为什么默认 WP99：</strong>三套公开集上它最稳；GW 在单色场景失效；SoG6 在合成集好但公开集略逊；CCT 投影在真实集上崩。RTL 保留 GW/SoG6/WP99 三模式，默认 WP99。</p></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>AE 实验怎么做</h2></div><p>输入是场景 radiance 和曝光曲线；输出是每帧增益、亮度统计和 settle/OS/SSE/clip。</p></div>
+<div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>内容</th></tr></thead><tbody>
+  <tr><td>输入变量</td><td>场景类型（bright_sky/backlit/lowlight/highlight/flat/texture/hdr）；曝光 profile（step/ramp/flicker/cut）；帧数；目标 0.45 FS；增益 0.25–8；meter（mean/p50/p99）；控制器</td></tr>
+  <tr><td>链路</td><td>scene radiance → <code>rel_exposure × gain × exposure_ref</code> → shot/read noise → 16-bit → 直方图/mean/p50/p95/p99/clip → 控制器 → 下一帧增益</td></tr>
+  <tr><td>输出</td><td>settle、overshoot、SSE、clip、under、ripple、gain flips、增益序列</td></tr>
+  <tr><td>控制器</td><td>M0 固定；M1 现状步进（bit-faithful）；R1 对数 P（零超调）；R1 PI；R1 前馈+PI；R2 p50+PI</td></tr>
+  <tr><td>结果</td><td>M1 6 帧/7.5% OS；R1-P 9 帧/0% OS；前馈+PI 4 帧/11.4% OS（未过硬门槛）；R2 7 帧/8.8%/clip 30.1%</td></tr>
+  <tr><td>一致性</td><td>同一 scene/profile/seed 下配对比较；目标固定；不用 GT 亮度做每帧 oracle；4× 阶跃可达，6× 属于 L2</td></tr>
+</tbody></table></div>
+<div class="callout"><p><strong>为什么默认 M1：</strong>6 帧比 R1 的 9 帧快，7.5% 超调在 ≤10% 门槛内；R1 的价值是零超调，作为可切换平滑模式；前馈+PI 虽 4 帧但 11.4% 超调，没过硬门槛。</p></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>AF 实验怎么做</h2></div><p>输入是合成双侧焦栈或真实两焦面对；输出是 FV 曲线、峰值/单峰/PSR 和搜索次数。</p></div>
+<div class="table-wrap"><table style="min-width:900px"><thead><tr><th>项</th><th>内容</th></tr></thead><tbody>
+  <tr><td>输入变量</td><td>纹理类型；9 级焦栈（sharp level k=4）；σmax=3.2；噪声 SNR（clean/40/30/20/10 dB）；ROI；FV 算子；搜索策略</td></tr>
+  <tr><td>链路</td><td>纹理 → 双侧模糊 stack（k 清晰，向两侧对称变糊）→ ROI 内 FV → 归一化曲线 → 峰值/单峰/PSR/峰邻比 → 搜索（全扫/3+2/5+2/爬山）</td></tr>
+  <tr><td>输出</td><td>best index、peak_err、n_peaks、PSR、peak_neighbor、n_meas、reversals</td></tr>
+  <tr><td>算子</td><td>Tenengrad（Sobel Gx²+Gy²）、Tenengrad-L1、Laplacian 方差、Brenner</td></tr>
+  <tr><td>结果</td><td>Tenengrad 10 dB 单峰 0.75、峰/邻 1.28；3+2 五次 97%；Real-MFF Laplacian block 胜率 0.81；HCI 曲线很平只作 sanity</td></tr>
+  <tr><td>一致性</td><td>同一 stack/GT/ROI 下配对；合成 stack 必须双侧、sharp k 固定；Real-MFF 只验方向，HCI 只验公式；不把 8-bit 真实图当 16-bit 焦栈</td></tr>
+</tbody></table></div>
+<div class="callout"><p><strong>为什么默认 Tenengrad+3+2：</strong>10 dB 下单峰/峰邻比最稳；3+2 五次测量达到 97%，比 5+2 少两次；Laplacian 在 Real-MFF 的 block 胜率高，但峰值/邻点/搜索指标不如 Tenengrad，作为可选模式。</p></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>输入变量与输出：一张总表</h2></div><p>每次实验都写清“改什么、固定什么、看什么”，否则数字不可比。</p></div>
+<div class="table-wrap"><table style="min-width:1000px"><thead><tr><th>实验</th><th>输入变量</th><th>固定/控制变量</th><th>输出指标</th><th>数据域</th></tr></thead><tbody>
+  <tr><td>AWB</td><td>图像、GT 光源、mask、方法、黑/白点</td><td>同一图/mask/归一化/split；经典法不训练</td><td>ang_err、ΔE00、gR/gB、clip</td><td>L0 公开集 + 合成 CFA L1</td></tr>
+  <tr><td>AE</td><td>scene、profile、帧数、target、gain 范围、meter、controller</td><td>同一 scene/profile/seed；目标固定</td><td>settle、OS、SSE、clip、ripple、增益序列</td><td>L0 合成 + L1 数字增益</td></tr>
+  <tr><td>AF</td><td>纹理、stack、k、σmax、SNR、ROI、operator、search</td><td>同一 stack/GT/ROI；双侧模糊</td><td>best/peak_err、单峰、PSR、峰邻比、n_meas</td><td>L0 合成 + Real-MFF/HCI 方向/sanity</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>测试一致性：哪些必须一样</h2></div><p>“结果可复现”不是口号，是同一输入、同一预处理、同一 split、同一指标、同一门槛。</p></div>
+<div class="table-wrap"><table style="min-width:900px"><thead><tr><th>层面</th><th>必须一致</th><th>怎么检查</th></tr></thead><tbody>
+  <tr><td>数据</td><td>同一文件、同一黑电平/白点、同一 mask、同一 GT 行序</td><td>manifest + SHA256；loader 数量/行序断言</td></tr>
+  <tr><td>预处理</td><td>同一线性化、同一 downsample、同一归一化；不重复 gamma/黑减</td><td>固定函数入口；报告写参数</td></tr>
+  <tr><td>Split</td><td>Gehler/Cube 3-fold；NUS per-camera/LOCO；经典法全量统计</td><td>分表；不混数据集</td></tr>
+  <tr><td>方法</td><td>同一输入、同一 mask、同一 ROI；不在测试集上调参</td><td>固定 seed；超参写死</td></tr>
+  <tr><td>指标</td><td>角误差/ΔE00；settle/OS/SSE/clip；peak/PSR/峰邻比/n_meas</td><td>统一 metrics 函数；配对比较</td></tr>
+  <tr><td>统计</td><td>median/IQR/P95/max；bootstrap 95% CI；失败场景单列</td><td>报告不只有均值</td></tr>
+  <tr><td>RTL</td><td>同一输入向量；定点格式；AWB 增益≤0.5%、AE&lt;1%、FV≤2%</td><td>xsim 对拍；UART 校验和</td></tr>
+</tbody></table></div>
+<div class="callout"><p><strong>三条禁止：</strong>① 不把 Gehler/Cube/NUS 的数字混在一张表；② 不把合成集训练的方法直接报真实集同一张表；③ 不用测试集调阈值/选方法后再报同一测试集。</p></div>
+</section>
+
+<section class="doc-sec"><div class="doc-sec-head"><div><div class="mark"></div><h2>测试链路：从数据到板级证据</h2></div><p>Python 只是第一层；同一个输入要能走到 RTL、bitstream 和 UART，否则只是离线脚本。</p></div>
+<div class="table-wrap"><table style="min-width:980px"><thead><tr><th>层</th><th>输入</th><th>输出</th><th>证据</th></tr></thead><tbody>
+  <tr><td>数据层</td><td>raw PNG/MAT/PFM/RAR</td><td>manifest、GT、mask、SHA</td><td>数量/行序/许可</td></tr>
+  <tr><td>Python 黄金</td><td>线性 RGB/Bayer/曝光序列/焦栈</td><td>光源估计、增益、AE 序列、FV 曲线、指标</td><td>固定 seed 的 JSON/CSV/图</td></tr>
+  <tr><td>定点导出</td><td>Python 参数/增益/LUT</td><td>Q4.12/Q1.16/hex/mem</td><td><code>rtl_export.py</code></td></tr>
+  <tr><td>RTL 对拍</td><td>同一输入向量</td><td>awb_stats/awb_ctrl、ae_hist/ae_ctrl、af_fv/af_search</td><td>xsim/ModelSim 0–2 LSB、逐位一致</td></tr>
+  <tr><td>板级（计划）</td><td>bitstream + 回放数据</td><td>UART A5 5B/5C</td><td>bitstream 已实现；UART 包在 xsim 中解析；无板、未烧录</td></tr>
+  <tr><td>边界</td><td>L0/L1</td><td>L2 未做</td><td>不写“真实相机已验证”</td></tr>
+</tbody></table></div>
+<div class="callout"><p><strong>一句话：</strong>数据集的 GT 决定你能回答什么问题；输入变量和固定量决定结果可不可比；RTL 对拍和 UART 决定它是不是工程证据，而不是一张离线图。</p></div>
+</section>
+
+
+<section class="doc-sec" id="a3-chain-total">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>02/03 链路总图</h2></div>
+    <p>02 管左列的数据，03 管中列的方法/指标/选型和右列的 RTL/板级证据；同一输入向量贯穿全链。</p>
+  </div>
+  <div class="callout">
+    <p><strong>02/03 是什么：</strong><b>02 = 3A 数据集页</b>（左列）：文件/位深/黑电平/mask/GT、校验、线性化、任务适配。<b>03 = 3A 实验结果页</b>（中列 + 右列）：方法、指标、选型，以及 Python → 定点 → RTL 对拍 → UART。</p>
+  </div>
+  <figure class="doc-figure">
+    <img src="assets/a3_chain.svg" alt="3A 数据集到 RTL 证据的链路图">
+    <figcaption>左列 02：数据集 → 校验 → 线性化/mask → 任务适配；中列 03：方法 → 指标 → 选型 → 结论/边界；右列：Python 黄金 → 定点 → RTL 对拍 → bitstream/UART。图中一致性要求：同一数据/mask/split/归一化，不混 Gehler/Cube/NUS，不在测试集调参。 <a href="assets/a3_chain.svg" target="_blank" rel="noopener">打开原图</a></figcaption>
+<p class="note"><b>图源：</b>本图是本地生成的 SVG，不是网图/论文截图；内容来自 02/03 页的表格、<code>design/a3_selection.md</code>、<code>design/a3_results.md</code> 与 <code>py/a3bench</code> 的 loader/方法/指标口径；原图 <code>assets/a3_chain.svg</code>（副本 <code>design/a3_chain.svg</code>）。</p>
+  </figure>
+  <p class="note">这张图是本页“测试链路”一节的完整版：数据层和 Python 黄金在左/中列，定点、RTL、bitstream、UART 在右列；L2 真实传感器/镜头仍未做。</p>
+</section>
+
+
+<section class="doc-sec" id="a3-final-algorithms">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>最终用的 3A 算法：只讲选中的</h2></div>
+    <p>不展开候选，只讲实际会用的三条：AWB WP99、AE M1、AF Tenengrad + 3+2。候选矩阵、资源对比和风险在上一节。</p>
+  </div>
+
+  <div class="callout">
+    <p><strong>3A 在上游链路里的位置：</strong>AE 数字增益在 <b>TAP0</b> 之前；BPC + 列 NUC 之后是 <b>TAP1</b>；AWB / AE / AF 统计都取 TAP1；AWB 的 R/B 增益在 TAP1 之后、渐晕/几何/拼接之前，G 固定为 1；AF 只做 FV 统计 + 搜索，不驱动马达。3A 是成像前端的控制环，不是检测。</p>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>AWB：WP99（White Patch 99 分位）</h3>
+    <p><b>一句话：</b>把有效像素里最亮的那一小撮（99 分位）当作白点，算出 R/B 增益，让白物体变白。</p>
+    <ul class="bullet">
+      <li><b>怎么做：</b>线性 RGB（或 Bayer 四相统计）→ 去掉 &lt;0.002 / ≥0.98 的过暗/过亮像素 → 对每个通道取 99 分位 <code>eR,eG,eB</code> → 归一化 G=1 → <code>gR=1/eR, gG=1, gB=1/eB</code>（Q4.12）。</li>
+      <li><b>为什么选：</b>Gehler-Shi 2.55°、Cube+ 1.63°、NUS-8 1.26°，三套公开集都是最低或接近最低；比 GW 抗单色场景，比 SoG6 省 pow LUT，比 CCT 投影在真实集稳。</li>
+      <li><b>RTL：</b><code>awb_stats</code> 做四相和/直方图/99 分位，<code>awb_ctrl</code> 做 log/exp + IIR 1/8 + 死区 + 限幅，<code>awb_gain</code> 作用在 TAP1 后。</li>
+      <li><b>边界：</b>需要 BPC/去坏点；极端单色/大面积纯色仍可能失效；L2 真实传感器/镜头未验证。备选 SoG6。</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>AE：M1 步进（现状 RTL）</h3>
+    <p><b>一句话：</b>每帧比较“帧和”与“目标×像素数”，高于/低于一个带宽就按 1/4 或 1/16 步进调数字增益。</p>
+    <ul class="bullet">
+      <li><b>怎么做：</b>目标 <code>0x7333 = 0.45 FS</code>；<code>total = target × count</code>，<code>band = total &gt;&gt; 6</code>；帧和高于 <code>total+band</code> 就降，低于就升；大误差 1/4 步，小误差 1/16 步；增益 Q4.12 限幅 0.25–8。</li>
+      <li><b>为什么选：</b>4× 阶跃 settle 6 帧、超调 7.5%、SSE 1.35%，是“速度 + 超调”最平衡的；R1-P 零超调但要 9 帧，前馈+PI 4 帧但 11.4% 超调未过门槛。</li>
+      <li><b>RTL：</b><code>ae_hist</code> 出 sum/count/p50/p99，<code>ae_ctrl</code> 做 M1 步进；UART 上报增益/统计。</li>
+      <li><b>边界：</b>本轮全场景 mix 的 clip 末值 26.6%，高于 ≤1% 门槛；M1 是“相对最优 + clip 风险”，高光/逆光场景需加保护或按场景拆表。备选 R1-P（零超调，9 帧）。</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>AF：Tenengrad + 3+2 搜索</h3>
+    <p><b>一句话：</b>用 Sobel 梯度平方和当清晰度 FV；先测 0/4/8 三个粗焦位，再在最佳附近测两个细焦位，五次测量锁定峰值。</p>
+    <ul class="bullet">
+      <li><b>怎么做：</b>ROI 内 <code>Gx,Gy</code> 用 Sobel → <code>FV = mean(Gx²+Gy²)</code>，除以 ROI 亮度均值² 归一化；粗测 0/4/8，取最大；细测 <code>best±1</code>，再取最大。</li>
+      <li><b>为什么选：</b>10 dB 单峰 0.75、峰/邻 1.28，是四个算子里最好的；3+2 五次测量落点 97%，和全扫 9 点同级但少四次；Laplacian 在 Real-MFF 更强但低光 0.50，只作备选。</li>
+      <li><b>RTL：</b><code>af_fv</code> 做 Sobel/累加/归一化，<code>af_search</code> 做 3+2 FSM；板上方案按 8 级×128×128 ROI（尚未上板），Python 用 9 级焦栈。</li>
+      <li><b>边界：</b>30/20 dB 单峰 0.83、10 dB 0.75，低于 ≥90% 硬门槛；Tenengrad 是相对最优，不是全噪声级达标；真实马达/镜头未做。备选 Laplacian + 3+2（Real-MFF 0.81，低光弱）。</li>
+    </ul>
+  </div>
+
+  <h3 style="margin-top:18px">最终 3A 参数一页</h3>
+  <div class="table-wrap"><table style="min-width:980px"><thead><tr><th>项</th><th>AWB</th><th>AE</th><th>AF</th></tr></thead><tbody>
+    <tr><td>方法</td><td>WP99</td><td>M1 步进</td><td>Tenengrad + 3+2</td></tr>
+    <tr><td>输入</td><td>线性 RGB / Bayer 四相 + mask</td><td>帧 sum/count + 目标</td><td>ROI 焦栈 + 清晰级 GT</td></tr>
+    <tr><td>输出</td><td>gR/gB（Q4.12，G=1）</td><td>数字增益（Q4.12，0.25–8）</td><td>FV 曲线 / best index</td></tr>
+    <tr><td>关键参数</td><td>P99、IIR 1/8、死区、限幅</td><td>0x7333、band=total&gt;&gt;6、1/4 与 1/16 步</td><td>Sobel、ROI 128²、粗 0/4/8、细 ±1</td></tr>
+    <tr><td>RTL</td><td>awb_stats / awb_ctrl / awb_gain</td><td>ae_hist / ae_ctrl</td><td>af_fv / af_search</td></tr>
+    <tr><td>边界</td><td>公开集 L0；真实 L2 未做</td><td>clip 26.6% 风险；L2 未做</td><td>单峰 0.83/0.75 风险；L2 未做</td></tr>
+  </tbody></table></div>
+  <p class="note">备选与资源对比见上一节“主选 + 备选：3A 选型矩阵”。这里只讲最终默认路径；备选不是并列最优，是覆盖失效模式/降级。</p>
+</section>
+
+
+<section class="doc-sec" id="upstream-total-3a">
+  <div class="doc-sec-head">
+    <div><div class="mark"></div><h2>上游总图：3A + 非 3A</h2></div>
+    <p>把前面所有“最终选中的算法”合成一张图：上面是数据路（非 3A），下面是控制环（3A）。不画候选，只看实际会用的。</p>
+  </div>
+  <div class="callout">
+    <p><strong>读图：</strong>蓝色是像素数据路：BPC → 列 NUC → TAP1 → AWB → 渐晕 → 光度 → 配准 → 单张总映射 → 双三次 → 拼接 → 输出。橙色是 3A 控制环：AWB WP99 / AE M1 / AF Tenengrad+3+2；3A 统计都取 TAP1，AE 增益在 TAP0，AWB 增益在 TAP1 后。绿框是给下游 06 的干净、对齐、拼接帧。</p>
+  </div>
+  <figure class="doc-figure">
+    <img src="assets/upstream_chain.svg" alt="上游总图：3A + 非 3A 最终算法">
+    <figcaption>只画最终选中的算法：非 3A 数据路 + 3A 控制环。数据率按 1 GP、12-bit、25 fps 标：raw 307.2 Gbit/s，4:1 输出 76.8 Gbit/s。 <a href="assets/upstream_chain.svg" target="_blank" rel="noopener">打开原图</a></figcaption>
+<p class="note"><b>图源：</b>本图是本地工作流生成的 SVG，不是网图/论文截图；内容来自 03/05 页的最终算法、<code>design/a3_selection.md</code>、<code>design/hires_results.md</code>、<code>design/quad_results.md</code>；原图 <code>assets/upstream_chain.svg</code>（副本 <code>design/upstream_chain.svg</code>）。</p>
+  </figure>
+  <p class="note">3A 的备选（SoG6 / R1-P / Laplacian+3+2）和资源/速度矩阵见上面的“主选 + 备选”；非 3A 的候选对比见 05 页。这里只画默认路径。</p>
+</section>
+
+</main>
+<footer class="doc-footer"><div class="row"><div>复合阵列相机 · 文档中心　·　2026-12　·　数值为实验记录，不是最终产品指标。<br>数据/脚本：<code>py/</code>；设计记录：<code>design/</code>；bitstream：<code>fpga/</code>。</div><div><a href="index.html">文档中心</a> · <a href="01_system_chain.html">01</a> · <a href="02_3a_datasets.html">02</a> · <a href="03_3a_results.html">03</a> · <a href="04_board_chain.html">04</a> · <a href="05_correction_stitching.html">05</a> · <a href="06_target_tracking.html">06</a> · <a href="07_downstream_p1.html">07</a> · <a href="08_two_lane_chain.html">08</a></div></div></footer>
+</body></html>

@@ -1,0 +1,57 @@
+# ---- raw datasets / generated data (not in repo) ----
+datasets/
+py/data/
+py/py/
+py/RealMFF/
+py/sim/
+py/xsim.dir/
+fpga/fullflow_check/
+fpga/03_DDR/
+fpga/2_文档教程/
+fpga/7_芯片数据手册/
+fpga/3_开发板原理图和硬件相关文件/
+
+# ---- python ----
+py/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# ---- vivado build products ----
+.Xil/
+*.jou
+*.log
+*.pb
+*.dcp
+*.bit
+*.runs/
+*.cache/
+*.hw/
+*.sim/
+*.srcs/
+*.gen/
+*.ip_user_files/
+*.xpr
+*.ltx
+fpga/**/proj*
+fpga/**/*.rpt
+fpga/**/*.vds
+fpga/**/*.wdb
+fpga/**/*.out
+
+# ---- scratch / backup ----
+.tmp_*/
+_tmp_*
+backup_*.tar.gz
+/*.html
+vivado*.log
+vivado*.jou
+xelab.pb
+xvlog.pb
+clockInfo.txt
+dfx_runtime.txt
+retry_open_fs.log
+.claude/

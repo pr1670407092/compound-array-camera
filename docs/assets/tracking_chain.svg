@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1120" viewBox="0 0 1900 1120" font-family="Microsoft YaHei, Noto Sans SC, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arrowDashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .box { fill:#ffffff; stroke:#334155; stroke-width:1.6; rx:12; filter:url(#shadow); }
+      .fpga { fill:#eff6ff; stroke:#2563eb; stroke-width:1.8; rx:12; filter:url(#shadow); }
+      .gpu { fill:#fff7ed; stroke:#ea580c; stroke-width:1.8; rx:12; filter:url(#shadow); }
+      .cpu { fill:#f0fdf4; stroke:#16a34a; stroke-width:1.8; rx:12; filter:url(#shadow); }
+      .plane { fill:#f8fafc; stroke:#94a3b8; stroke-width:1.5; stroke-dasharray:6 5; rx:12; }
+      .t { font-size:17px; font-weight:700; fill:#0f172a; }
+      .ts { font-size:13px; fill:#475569; }
+      .tk { font-size:11.5px; fill:#64748b; }
+      .ttl { font-size:31px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:15px; fill:#475569; }
+      .lane { font-size:15px; font-weight:700; fill:#1e293b; }
+      .flow { stroke:#334155; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .flowBlue { stroke:#2563eb; stroke-width:2.2; fill:none; marker-end:url(#arrowBlue); }
+      .flowOrange { stroke:#ea580c; stroke-width:2.2; fill:none; marker-end:url(#arrowOrange); }
+      .ctrl { stroke:#b45309; stroke-width:1.8; fill:none; stroke-dasharray:7 6; marker-end:url(#arrowDashed); }
+      .note { fill:#f8fafc; stroke:#cbd5e1; stroke-width:1.2; rx:10; }
+      .legend { font-size:13px; fill:#475569; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1900" height="1120" fill="#f8fafc"/>
+  <text class="ttl" x="40" y="56">亿级像素微弱目标追踪 · 10 阶段 + 3 个横向面</text>
+  <text class="sub" x="40" y="86">1.024 GP @ 25 fps · 12-bit raw · 边缘 FPGA 预处理 + 中央 GPU/CPU 检测跟踪 · 原 8 阶段没有单列的环节用虚线标出</text>
+
+  <!-- row 1 -->
+  <text class="lane" x="40" y="134">像素 / 数据面：便宜的操作扫全图</text>
+  <rect class="fpga" x="40" y="154" width="300" height="126"/>
+  <text class="t" x="58" y="184">1 · 标定 / 预处理</text>
+  <text class="ts" x="58" y="210">BPC 中值、列 NUC、渐晕</text>
+  <text class="ts" x="58" y="232">去噪、AE 数字增益</text>
+  <text class="tk" x="58" y="260">FPGA · 1 像素进 / 1 像素出</text>
+
+  <rect class="fpga" x="390" y="154" width="300" height="126" stroke-dasharray="7 6"/>
+  <text class="t" x="408" y="184">2 · 配准 / 稳像</text>
+  <text class="ts" x="408" y="210">相位相关粗配准、ECC 精配准</text>
+  <text class="ts" x="408" y="232">全局平移 / 旋转补偿</text>
+  <text class="tk" x="408" y="260">FPGA / GPU · 原 8 阶段未单列</text>
+
+  <rect class="fpga" x="740" y="154" width="300" height="126"/>
+  <text class="t" x="758" y="184">3 · 背景抑制</text>
+  <text class="ts" x="758" y="210">时域中值 / IIR、Top-Hat</text>
+  <text class="ts" x="758" y="232">IPI 低秩稀疏、形态学</text>
+  <text class="tk" x="758" y="260">FPGA · 压背景，不做判决</text>
+
+  <rect class="fpga" x="1090" y="154" width="300" height="126"/>
+  <text class="t" x="1108" y="184">4 · 粗检测 / CFAR</text>
+  <text class="ts" x="1108" y="210">恒虚警率、双门限、LCM</text>
+  <text class="ts" x="1108" y="232">召回优先，宁可多标</text>
+  <text class="tk" x="1108" y="260">FPGA · 输出 0/1 掩码</text>
+
+  <rect class="fpga" x="1440" y="154" width="300" height="126"/>
+  <text class="t" x="1458" y="184">5 · ROI 生成</text>
+  <text class="ts" x="1458" y="210">CCL 连通域、合并、筛选</text>
+  <text class="ts" x="1458" y="232">64×64 打包、散射 DMA</text>
+  <text class="tk" x="1458" y="260">FPGA · 把点变成小图块</text>
+
+  <path class="flow" d="M340 217 H390"/>
+  <path class="flow" d="M690 217 H740"/>
+  <path class="flow" d="M1040 217 H1090"/>
+  <path class="flow" d="M1390 217 H1440"/>
+
+  <!-- row 2 -->
+  <text class="lane" x="40" y="352">决策面：贵的操作只碰少数候选</text>
+  <rect class="gpu" x="40" y="372" width="300" height="126"/>
+  <text class="t" x="58" y="402">6 · 精检测</text>
+  <text class="ts" x="58" y="428">CNN / 匹配滤波二审</text>
+  <text class="ts" x="58" y="450">亚像素质心、置信度</text>
+  <text class="tk" x="58" y="478">GPU · INT8，只处理 ROI</text>
+
+  <rect class="gpu" x="390" y="372" width="300" height="126"/>
+  <text class="t" x="408" y="402">7 · 时空积累 / TBD</text>
+  <text class="ts" x="408" y="428">与 6 并行、阈值前积累</text>
+  <text class="ts" x="408" y="450">DP-TBD、粒子滤波、航迹能量</text>
+  <text class="tk" x="408" y="478">GPU · 单帧太弱时用时间换 SNR</text>
+
+  <rect class="gpu" x="740" y="372" width="300" height="126"/>
+  <text class="t" x="758" y="402">8 · 数据关联 / 跟踪</text>
+  <text class="ts" x="758" y="428">Kalman / IMM、JPDA</text>
+  <text class="ts" x="758" y="450">MHT、GM-PHD</text>
+  <text class="tk" x="758" y="478">GPU + CPU · 预测-修正-关联</text>
+
+  <rect class="cpu" x="1090" y="372" width="300" height="126"/>
+  <text class="t" x="1108" y="402">9 · 航迹管理</text>
+  <text class="ts" x="1108" y="428">起始 / 确认 / 删除</text>
+  <text class="ts" x="1108" y="450">ID、质量分、生命周期</text>
+  <text class="tk" x="1108" y="478">CPU · 原 8 阶段并入“跟踪”</text>
+
+  <rect class="cpu" x="1440" y="372" width="300" height="126"/>
+  <text class="t" x="1458" y="402">10 · 输出 / 回流</text>
+  <text class="ts" x="1458" y="428">告警、显示、存档</text>
+  <text class="ts" x="1458" y="450">主动学习、难例回流</text>
+  <text class="tk" x="1458" y="478">CPU · 给人看，也给模型用</text>
+
+  <path class="ctrl" d="M340 435 H390"/>
+  <text class="tk" x="342" y="425" fill="#b45309">并行/融合</text>
+  <path class="flow" d="M690 435 H740"/>
+  <path class="flow" d="M1040 435 H1090"/>
+  <path class="flow" d="M1390 435 H1440"/>
+  <path class="flowBlue" d="M1590 280 V340 H190 V372"/>
+  <text class="tk" x="1600" y="320" fill="#2563eb">候选漏斗</text>
+
+  <!-- cross-cutting planes -->
+  <text class="lane" x="40" y="566">三个横向面：不占阶段编号，但决定系统能不能闭环</text>
+  <rect class="plane" x="40" y="586" width="580" height="120"/>
+  <text class="t" x="58" y="616">A · 压缩 / 传输</text>
+  <text class="ts" x="58" y="642">JPEG XS 4:1（12-bit 3 bpp）进 1×100G；2:1/3:1/无损要 2×100G 或 400G</text>
+  <text class="ts" x="58" y="664">ROI raw 回流、全景压缩用于预筛；压缩损失按缺陷集 ROC 复核</text>
+  <text class="tk" x="58" y="690">边缘 ↔ 中央 · 原 8 阶段之外</text>
+
+  <rect class="plane" x="660" y="586" width="580" height="120"/>
+  <text class="t" x="678" y="616">B · 控制 / 反馈</text>
+  <text class="ts" x="678" y="642">AE/AF、曝光/增益、ROI 调度、压缩策略</text>
+  <text class="ts" x="678" y="664">航迹质量回到前端：可疑区加采样，稳定区降码率</text>
+  <text class="tk" x="678" y="690">CPU → FPGA/传感器 · 原 8 阶段之外</text>
+
+  <rect class="plane" x="1280" y="586" width="580" height="120"/>
+  <text class="t" x="1298" y="616">C · 标定 / 评测</text>
+  <text class="ts" x="1298" y="642">暗场/平场、坏点表、网格 LUT、跨路光度</text>
+  <text class="ts" x="1298" y="664">Pd/Pfa、ROC、质心误差、MOTA/IDF1、在线监控</text>
+  <text class="tk" x="1298" y="690">离线 + 在线 · 贯穿全链</text>
+
+  <!-- funnel -->
+  <rect class="note" x="40" y="760" width="1820" height="120"/>
+  <text class="t" x="58" y="790">数据漏斗（1 GP 量级示意）</text>
+  <text class="ts" x="58" y="816">raw 12-bit 1.5 GB/帧 · 307 Gbit/s</text>
+  <text class="ts" x="430" y="816">→ 背景抑制 / 掩码 ~96 MiB</text>
+  <text class="ts" x="760" y="816">→ ROI 批 1–3 万 × 64² ≈ 80–240 MB</text>
+  <text class="ts" x="1150" y="816">→ 检测 ~2 MB</text>
+  <text class="ts" x="1400" y="816">→ 航迹 ~100 KB</text>
+  <text class="tk" x="58" y="848">漏斗看的是“最终交给最贵算力的量”；ROI 打包时体积可能暂时变大，但相比 1.5 GB/帧已小一个量级以上。数字为量级示意，实测随场景/候选数变化。</text>
+
+  <!-- legend -->
+  <rect x="40" y="920" width="18" height="18" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text class="legend" x="66" y="935">FPGA 边缘</text>
+  <rect x="190" y="920" width="18" height="18" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text class="legend" x="216" y="935">GPU 中央</text>
+  <rect x="340" y="920" width="18" height="18" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text class="legend" x="366" y="935">CPU 调度/输出</text>
+  <rect x="530" y="920" width="18" height="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="legend" x="556" y="935">横向面 / 非阶段</text>
+  <text class="legend" x="760" y="935">虚线框 = 原 8 阶段没有单列、真实系统必须补的环节</text>
+</svg>

@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="430" viewBox="0 0 1240 430" role="img" aria-labelledby="title desc">
+  <title id="title">下游 P1 之后的职责切分</title>
+  <desc id="desc">FPGA 边缘做阶段 1–4：1–2 在拼接前，3–4 接在 960×448 拼接输出后，再做 ROI 打包；100G 送下游 GPU 服务器做 5 到 9（不归本项目），CPU 做 9 到 12 的航迹管理与输出。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#667085"/>
+    </marker>
+    <style>
+      text{font-family:"Noto Sans SC","Microsoft YaHei UI",sans-serif;fill:#0d1526}
+      .mono{font-family:"Space Grotesk","Noto Sans SC",sans-serif}
+      .zone-title{font-size:15px;font-weight:700;letter-spacing:-.01em}
+      .box-title{font-size:13.5px;font-weight:600}
+      .box-sub{font-size:10.5px;fill:#667085}
+      .tiny{font-size:10px;fill:#667085}
+      .bw{font-size:10.5px;fill:#334155}
+      .kicker{font-size:10.5px;fill:#667085;letter-spacing:.04em}
+    </style>
+  </defs>
+  <rect width="1240" height="430" fill="#ffffff"/>
+  <text x="24" y="28" class="kicker mono">07 / DOWNSTREAM P1 · 2026-12</text>
+  <text x="24" y="52" style="font-size:19px;font-weight:700;letter-spacing:-.02em">P1 之后的职责切分：FPGA 1–4 + ROI → 100G → 下游 GPU 5–9 / CPU 9–12</text>
+
+  <!-- FPGA zone -->
+  <rect x="16" y="78" width="540" height="252" rx="14" fill="#f7f9fc" stroke="#e6eaf1"/>
+  <rect x="34" y="94" width="4" height="18" rx="2" fill="#2a78d6"/>
+  <text x="46" y="109" class="zone-title" fill="#2a78d6">FPGA 边缘</text>
+  <text x="150" y="109" class="tiny">逐像素 / 窗口 / 固定规则 · 数据漏斗第一级</text>
+
+  <rect x="34" y="126" width="236" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="48" y="151" class="box-title">1 标定 / 预处理</text>
+  <text x="48" y="170" class="box-sub">BPC · 列 NUC · 渐晕网格 · 3A</text>
+  <text x="48" y="186" class="box-sub">12-bit 固定点，逐像素</text>
+
+  <rect x="288" y="126" width="236" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="302" y="151" class="box-title">2 配准 / 稳像</text>
+  <text x="302" y="170" class="box-sub">相位相关粗配准 + ECC 精配准</text>
+  <text x="302" y="186" class="box-sub">亚像素补偿 · 拼接 960×448</text>
+
+  <!-- pre/post-stitch boundary -->
+  <line x1="34" y1="204" x2="524" y2="204" stroke="#94a3b8" stroke-width="1" stroke-dasharray="5 4"/>
+  <rect x="196" y="198" width="164" height="12" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="278" y="207" text-anchor="middle" class="tiny" fill="#334155">阶段 2 后：拼接 960×448</text>
+
+  <rect x="34" y="210" width="236" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="48" y="235" class="box-title">3 背景抑制</text>
+  <text x="48" y="254" class="box-sub">IIR α=0.05（P1 主选）</text>
+  <text x="48" y="270" class="box-sub">配准帧差为备选</text>
+
+  <rect x="288" y="210" width="236" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="302" y="235" class="box-title">4 粗检测 / ROI</text>
+  <text x="302" y="254" class="box-sub">Gaussian matched filter（P1 主选）</text>
+  <text x="302" y="270" class="box-sub">双门限为备选 · CCL 组件 / ROI 打包</text>
+
+  <path d="M270 162 H288" stroke="#667085" stroke-width="1.4" fill="none" marker-end="url(#arrow)"/>
+  <path d="M270 246 H288" stroke="#667085" stroke-width="1.4" fill="none" marker-end="url(#arrow)"/>
+
+  <text x="34" y="303" class="tiny">1–2 在拼接前；3–4 接在 960×448 输出后。3/4 RTL 已实现并过 A7 综合。</text>
+  <text x="34" y="318" class="tiny">4 输出 ROI crop + 元数据/校验和；5–9 下游 GPU。</text>
+
+  <!-- ROI packaging -->
+  <rect x="584" y="150" width="150" height="108" rx="12" fill="#fff5ef" stroke="#eb6834"/>
+  <text x="600" y="176" class="box-title" fill="#b84217">ROI 打包</text>
+  <text x="600" y="196" class="box-sub">bbox + 面积 + 峰值</text>
+  <text x="600" y="212" class="box-sub">8 字头 + 像素流</text>
+  <text x="600" y="228" class="box-sub">每 ROI 校验和 + 整包校验和</text>
+  <text x="600" y="246" class="box-sub">32²（半分辨率，等效 64²）</text>
+
+  <!-- GPU zone -->
+  <rect x="772" y="78" width="288" height="252" rx="14" fill="#f7f9fc" stroke="#e6eaf1"/>
+  <rect x="790" y="94" width="4" height="18" rx="2" fill="#6250d6"/>
+  <text x="802" y="109" class="zone-title" fill="#6250d6">GPU 服务器</text>
+  <text x="900" y="109" class="tiny">下游 · 5–9 · 不归本项目</text>
+
+  <rect x="790" y="126" width="122" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="802" y="150" class="box-title">5 虚警抑制</text>
+  <text x="802" y="169" class="box-sub">小 CNN / 统计头</text>
+  <text x="802" y="185" class="box-sub">只碰 ROI</text>
+
+  <rect x="922" y="126" width="122" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="934" y="150" class="box-title">6 精检测</text>
+  <text x="934" y="169" class="box-sub">亚像素坐标</text>
+  <text x="934" y="185" class="box-sub">置信度 / PSF</text>
+
+  <rect x="790" y="210" width="122" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="802" y="234" class="box-title">7 TBD</text>
+  <text x="802" y="253" class="box-sub">多帧能量积累</text>
+  <text x="802" y="269" class="box-sub">阈值前，与 6 并行</text>
+
+  <rect x="922" y="210" width="122" height="72" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="934" y="234" class="box-title">8 关联</text>
+  <text x="934" y="253" class="box-sub">JPDA（P1 主选）</text>
+  <text x="934" y="269" class="box-sub">GNN 为备选</text>
+
+  <text x="790" y="309" class="tiny">5–9 不上 FPGA、也不归本项目：1 GP 全分辨率的 CNN/TBD 算力与 HBM 带宽不在单板预算内。</text>
+
+  <!-- CPU zone -->
+  <rect x="1080" y="78" width="144" height="252" rx="14" fill="#f7f9fc" stroke="#e6eaf1"/>
+  <rect x="1096" y="94" width="4" height="18" rx="2" fill="#1baf7a"/>
+  <text x="1108" y="109" class="zone-title" fill="#1baf7a">CPU</text>
+  <text x="1108" y="126" class="tiny">控制流 / 生命周期</text>
+
+  <rect x="1096" y="140" width="112" height="50" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="1108" y="162" class="box-title">9 航迹管理</text>
+  <text x="1108" y="179" class="box-sub">起始/删除/ID</text>
+
+  <rect x="1096" y="200" width="112" height="50" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="1108" y="222" class="box-title">10 闭环反馈</text>
+  <text x="1108" y="239" class="box-sub">曝光/阈值/ROI</text>
+
+  <rect x="1096" y="260" width="112" height="50" rx="10" fill="#ffffff" stroke="#e6eaf1"/>
+  <text x="1108" y="282" class="box-title">12 输出</text>
+  <text x="1108" y="299" class="box-sub">告警/存档/回流</text>
+
+  <!-- arrows -->
+  <path d="M556 190 H584" stroke="#667085" stroke-width="1.4" fill="none" marker-end="url(#arrow)"/>
+  <path d="M734 204 H772" stroke="#667085" stroke-width="1.4" fill="none" marker-end="url(#arrow)"/>
+  <path d="M1060 204 H1080" stroke="#667085" stroke-width="1.4" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- bandwidth labels -->
+  <text x="566" y="139" class="bw mono">ROI + 元数据</text>
+  <text x="746" y="139" class="bw mono">100G</text>
+  <text x="746" y="154" class="bw mono">1.2–12.3 Gbit/s</text>
+  <text x="746" y="169" class="tiny">64² · 1k–10k ROI/帧</text>
+  <text x="1062" y="139" class="tiny">检测点</text>
+  <text x="1062" y="154" class="tiny">~32 Mbit/s</text>
+
+  <!-- bottom summary -->
+  <line x1="16" y1="360" x2="1224" y2="360" stroke="#e6eaf1"/>
+  <text x="16" y="386" class="mono" style="font-size:11px;fill:#334155">交付边界：1–4 RTL 已实现（1–2 拼接前，3–4 在 960×448 后；CCL + ROI 32² crop 打包已做）；5–9 下游 GPU；9–12 CPU/边缘打包。</text>
+  <text x="16" y="406" class="tiny">P1 实测：阶段 3 IIR α=0.05；阶段 4 Gaussian matched filter；阶段 8 JPDA-Kalman。全部为 512² / 检测级合成基准，不是 1 GP 端到端指标。</text>
+</svg>

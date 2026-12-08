@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1040" viewBox="0 0 1900 1040"
+     font-family="Noto Sans SC, Microsoft YaHei, Arial, sans-serif" role="img"
+     aria-labelledby="upTitle upDesc">
+  <title id="upTitle">上游总图：3A + 非 3A（只画最终选中的算法）</title>
+  <desc id="upDesc">两张数据行：阶段 1 像素/校正路从 4×4 传感器、AE 数字增益、BPC、列 NUC、TAP1、AWB 增益到 64² 渐晕；阶段 2 几何/拼接路从光度 g/o、配准、单张总映射、双三次一次、拼接到输出帧；阶段 3/4 接在输出帧之后做背景抑制与 ROI。下方橙色 3A 控制环：AE M1、AWB WP99、AF Tenengrad+3+2，通过 TAP1 统计回写增益。</desc>
+
+  <defs>
+    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+    <pattern id="grid4" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#93c5fd"/>
+    </pattern>
+
+    <style>
+      .ttl   { font-size:30px; font-weight:700; fill:#0f172a; }
+      .sub   { font-size:14px; fill:#475569; }
+      .rowlab{ font-size:12.5px; font-weight:700; }
+      .rb    { fill:#1d4ed8; }
+      .ro    { fill:#c2410c; }
+      .bt    { font-size:16px; font-weight:700; fill:#0f172a; }
+      .bt-b  { fill:#1d4ed8; }
+      .bt-p  { fill:#6d28d9; }
+      .bt-g  { fill:#15803d; }
+      .bt-o  { fill:#9a3412; }
+      .d     { font-size:12.5px; fill:#475569; }
+      .dk    { font-size:12.5px; font-weight:600; fill:#334155; }
+      .step  { font-size:11px; fill:#94a3b8; }
+      .ptx   { font-size:11px; font-weight:600; }
+      .leg   { font-size:11px; fill:#475569; }
+      .lane  { font-size:16px; font-weight:700; fill:#9a3412; }
+      .nh    { font-size:16px; font-weight:700; fill:#0f172a; }
+      .nt    { font-size:12.5px; fill:#334155; }
+      .fb    { fill:none; stroke:#2563eb; stroke-width:2.2; marker-end:url(#arrB); }
+      .fo    { fill:none; stroke:#ea580c; stroke-width:1.8; stroke-dasharray:7 6; marker-end:url(#arrO); }
+      .fg    { fill:none; stroke:#64748b; stroke-width:1.6; stroke-dasharray:6 5; marker-end:url(#arrG); }
+      .bx    { fill:#ffffff; stroke:#2563eb; stroke-width:1.6; filter:url(#sh); }
+      .bxi   { fill:#eff6ff; stroke:#2563eb; stroke-width:1.6; filter:url(#sh); }
+      .bxt   { fill:#faf5ff; stroke:#7c3aed; stroke-width:1.6; filter:url(#sh); }
+      .bxo   { fill:#f0fdf4; stroke:#16a34a; stroke-width:1.6; filter:url(#sh); }
+      .bx3   { fill:#fff7ed; stroke:#ea580c; stroke-width:1.7; filter:url(#sh); }
+      .bxd   { fill:#f1f5f9; stroke:#94a3b8; stroke-width:1.3; stroke-dasharray:6 5; }
+    </style>
+  </defs>
+
+  <!-- background -->
+  <rect x="0" y="0" width="1900" height="1040" fill="#f8fafc"/>
+
+  <!-- title -->
+  <text class="ttl" x="40" y="50">上游总图：3A + 非 3A（只画最终选中的算法）</text>
+  <text class="sub" x="40" y="82">传感器 → 校正 → 配准/拼接 → 干净帧 → 阶段 3/4；3A 是控制环，不是检测。数据率：1 GP × 12 bit × 25 fps = 307.2 Gbit/s raw；4:1 输出 76.8 Gbit/s。</text>
+
+  <!-- row 1 label + rate -->
+  <text class="rowlab rb" x="40" y="138">阶段 1 · 标定/预处理（路 1 · 逐像素流）</text>
+  <rect x="240" y="114" width="320" height="26" rx="13" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text class="ptx" x="400" y="131" text-anchor="middle" fill="#1d4ed8">307.2 Gbit/s raw（像素进/像素出）</text>
+
+  <!-- ================= ROW 1 : PIXEL / CORRECTION ================= -->
+
+  <!-- 1.1 sensor -->
+  <g>
+    <rect class="bxi" x="40" y="160" width="240" height="120" rx="10"/>
+    <rect x="54" y="176" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt bt-b" x="70" y="188">传感器 / 阵列</text>
+    <rect x="238" y="172" width="22" height="22" fill="url(#grid4)"/>
+    <text class="d" x="56" y="216">4×4 阵列 · 16 台</text>
+    <text class="d" x="56" y="238">每台 4×CXP-12</text>
+    <text class="d" x="56" y="260">12-bit · 25 fps</text>
+    <text class="step" x="264" y="270" text-anchor="end">01</text>
+  </g>
+
+  <!-- 1.2 AE gain / TAP0 -->
+  <g>
+    <rect class="bx" x="300" y="160" width="240" height="120" rx="10"/>
+    <rect x="314" y="176" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="330" y="188">AE 数字增益 · TAP0</text>
+    <text class="d" x="316" y="216">M1 步进 · 0.25–8</text>
+    <text class="d" x="316" y="238">Q4.12 · 饱和限幅</text>
+    <text class="d" x="316" y="260">TAP0：增益后的统计点</text>
+    <text class="step" x="524" y="270" text-anchor="end">02</text>
+  </g>
+
+  <!-- 1.3 BPC -->
+  <g>
+    <rect class="bx" x="560" y="160" width="240" height="120" rx="10"/>
+    <rect x="574" y="176" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="590" y="188">BPC 坏点</text>
+    <text class="d" x="576" y="216">3×3 邻域中值</text>
+    <text class="d" x="576" y="238">坏点表 / 阈值</text>
+    <text class="d" x="576" y="260">不拉偏邻域亮点</text>
+    <text class="step" x="784" y="270" text-anchor="end">03</text>
+  </g>
+
+  <!-- 1.4 column NUC -->
+  <g>
+    <rect class="bx" x="820" y="160" width="240" height="120" rx="10"/>
+    <rect x="834" y="176" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="850" y="188">列 NUC</text>
+    <text class="dk" x="836" y="216">Y=(X−B<tspan dy="3" font-size="9">c</tspan><tspan dy="-3">)·G</tspan><tspan dy="3" font-size="9">c</tspan></text>
+    <text class="d" x="836" y="238">每列 B / G 参数</text>
+    <text class="d" x="836" y="260">不存逐像素表</text>
+    <text class="step" x="1044" y="270" text-anchor="end">04</text>
+  </g>
+
+  <!-- 1.5 TAP1 -->
+  <g>
+    <rect class="bxt" x="1080" y="160" width="240" height="120" rx="10"/>
+    <rect x="1094" y="176" width="8" height="8" rx="2" fill="#7c3aed"/>
+    <text class="bt bt-p" x="1110" y="188">TAP1 统计点</text>
+    <rect x="1242" y="172" width="64" height="18" rx="9" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
+    <text class="ptx" x="1274" y="185" text-anchor="middle" fill="#15803d">3A 共用</text>
+    <text class="d" x="1096" y="216">AWB / AE / AF 共用</text>
+    <text class="d" x="1096" y="238">BPC + 列 NUC 之后</text>
+    <text class="d" x="1096" y="260">AWB / 渐晕 / 几何 之前</text>
+    <text class="step" x="1304" y="270" text-anchor="end">05</text>
+  </g>
+
+  <!-- 1.6 AWB gain -->
+  <g>
+    <rect class="bx" x="1340" y="160" width="240" height="120" rx="10"/>
+    <rect x="1354" y="176" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="1370" y="188">AWB 增益</text>
+    <text class="d" x="1356" y="216">WP99（默认）</text>
+    <text class="d" x="1356" y="238">gR / gB · G = 1</text>
+    <text class="d" x="1356" y="260">Q4.12 · IIR 1/8</text>
+    <text class="step" x="1564" y="270" text-anchor="end">06</text>
+  </g>
+
+  <!-- 1.7 vignette -->
+  <g>
+    <rect class="bx" x="1600" y="160" width="240" height="120" rx="10"/>
+    <rect x="1614" y="176" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="1630" y="188">渐晕 64²</text>
+    <text class="d" x="1616" y="216">64×64 网格</text>
+    <text class="d" x="1616" y="238">双线性插值</text>
+    <text class="d" x="1616" y="260">仅几 KB LUT</text>
+    <text class="step" x="1824" y="270" text-anchor="end">07</text>
+  </g>
+
+  <!-- row 1 data arrows -->
+  <path class="fb" d="M280 220 H300"/>
+  <path class="fb" d="M540 220 H560"/>
+  <path class="fb" d="M800 220 H820"/>
+  <path class="fb" d="M1060 220 H1080"/>
+  <path class="fb" d="M1320 220 H1340"/>
+  <path class="fb" d="M1580 220 H1600"/>
+
+  <!-- ================= HANDOFF ROW 1 -> ROW 2 ================= -->
+  <path class="fb" d="M1720 280 V308 H280 V380"/>
+  <rect x="840" y="295" width="130" height="26" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text class="ptx" x="905" y="313" text-anchor="middle" fill="#334155">校正后的像素</text>
+
+  <!-- ================= ROW 2 : GEOMETRY / STITCH ================= -->
+
+  <text class="rowlab rb" x="40" y="372">阶段 2 · 配准/拼接（路 2 · 单次重采样）</text>
+  <rect x="1468" y="324" width="204" height="24" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text class="ptx" x="1570" y="340" text-anchor="middle" fill="#1d4ed8">307.2 raw / 76.8（4:1）</text>
+
+  <!-- 2.1 photometric g/o -->
+  <g>
+    <rect class="bx" x="60" y="380" width="280" height="120" rx="10"/>
+    <rect x="74" y="396" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="90" y="408">光度 g/o</text>
+    <text class="d" x="76" y="436">逐路全局 g / o</text>
+    <text class="dk" x="76" y="458">Y = gX + o</text>
+    <text class="d" x="76" y="480">接缝 12.3 → 1.6 DN</text>
+    <text class="step" x="324" y="490" text-anchor="end">01</text>
+  </g>
+
+  <!-- 2.2 registration -->
+  <g>
+    <rect class="bx" x="360" y="380" width="280" height="120" rx="10"/>
+    <rect x="374" y="396" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="390" y="408">配准</text>
+    <text class="d" x="376" y="436">相位相关（粗配准）</text>
+    <text class="d" x="376" y="458">ECC / 全局平差（精）</text>
+    <text class="d" x="376" y="480">置信度回退</text>
+    <text class="step" x="624" y="490" text-anchor="end">02</text>
+  </g>
+
+  <!-- 2.3 single total map -->
+  <g>
+    <rect class="bx" x="660" y="380" width="280" height="120" rx="10"/>
+    <rect x="674" y="396" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="690" y="408">单张总映射</text>
+    <text class="dk" x="676" y="436">H_total =</text>
+    <text class="dk" x="676" y="458">H_affine · H_distortion</text>
+    <text class="d" x="676" y="480">畸变 + 仿射只算一次</text>
+    <text class="step" x="924" y="490" text-anchor="end">03</text>
+  </g>
+
+  <!-- 2.4 bicubic once -->
+  <g>
+    <rect class="bx" x="960" y="380" width="280" height="120" rx="10"/>
+    <rect x="974" y="396" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="990" y="408">双三次一次</text>
+    <text class="d" x="976" y="436">只重采样一次</text>
+    <text class="d" x="976" y="458">双三次核 · 不做两次 warp</text>
+    <text class="d" x="976" y="480">峰值 0.946</text>
+    <text class="step" x="1224" y="490" text-anchor="end">04</text>
+  </g>
+
+  <!-- 2.5 stitch -->
+  <g>
+    <rect class="bx" x="1260" y="380" width="280" height="120" rx="10"/>
+    <rect x="1274" y="396" width="8" height="8" rx="2" fill="#2563eb"/>
+    <text class="bt" x="1290" y="408">拼接</text>
+    <text class="d" x="1276" y="436">硬缝 / 最优缝 LUT</text>
+    <text class="d" x="1276" y="458">每像素选一路</text>
+    <text class="d" x="1276" y="480">有畸变用 64² mesh</text>
+    <text class="step" x="1524" y="490" text-anchor="end">05</text>
+  </g>
+
+  <!-- 2.6 output -->
+  <g>
+    <rect class="bxo" x="1560" y="380" width="280" height="120" rx="10"/>
+    <rect x="1574" y="396" width="8" height="8" rx="2" fill="#16a34a"/>
+    <text class="bt bt-g" x="1590" y="408">输出帧</text>
+    <text class="d" x="1576" y="436">干净 · 对齐 · 拼接</text>
+    <text class="d" x="1576" y="458">U16 + 元数据</text>
+    <text class="d" x="1576" y="480">→ 阶段 3/4（本项目）</text>
+    <text class="step" x="1824" y="490" text-anchor="end">06</text>
+  </g>
+
+  <!-- row 2 data arrows -->
+  <path class="fb" d="M340 440 H360"/>
+  <path class="fb" d="M640 440 H660"/>
+  <path class="fb" d="M940 440 H960"/>
+  <path class="fb" d="M1240 440 H1260"/>
+  <path class="fb" d="M1540 440 H1560"/>
+
+  <!-- downstream boundary: stage 3/4 sits after the stitched output -->
+  <rect x="1560" y="530" width="280" height="70" rx="10" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="6 5"/>
+  <text class="ptx" x="1700" y="548" text-anchor="middle" fill="#6d28d9">阶段 3/4 · 本项目 RTL（接 960×448 后）</text>
+  <text class="d" x="1700" y="566" text-anchor="middle">2×2↓ · IIR 背景 · 5×5 匹配 · CCL</text>
+  <text class="d" x="1700" y="584" text-anchor="middle">→ ROI / 元数据 → 下游 5–12</text>
+  <path class="fg" d="M1700 500 V530"/>
+
+  <!-- ================= 3A CONTROL LANE ================= -->
+  <rect x="28" y="606" width="1844" height="178" rx="14" fill="#fff7ed" fill-opacity="0.55" stroke="#fdba74" stroke-width="1" stroke-dasharray="5 6"/>
+  <text class="lane" x="40" y="598">3A 控制环（只画最终选中的）</text>
+
+  <!-- feedback labels -->
+  <text class="ptx ro" x="362" y="586">增益回写 TAP0</text>
+  <text class="ptx ro" x="962" y="586">gR/gB 回写</text>
+  <text class="ptx ro" x="1312" y="586">FV 统计</text>
+
+  <!-- 3A.1 AE -->
+  <g>
+    <rect class="bx3" x="40" y="620" width="560" height="150" rx="12"/>
+    <rect x="64" y="640" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt bt-o" x="80" y="650">AE · M1 步进</text>
+    <line x1="64" y1="662" x2="576" y2="662" stroke="#fed7aa" stroke-width="1"/>
+    <text class="d" x="64" y="686">TAP1 sum/count → 0.45 FS</text>
+    <text class="d" x="64" y="708">增益 0.25–8（Q4.12）</text>
+    <text class="d" x="64" y="730">6 帧 settle · 7.5% OS</text>
+    <text class="d" x="64" y="752">回写 TAP0：AE 数字增益</text>
+  </g>
+
+  <!-- 3A.2 AWB -->
+  <g>
+    <rect class="bx3" x="660" y="620" width="560" height="150" rx="12"/>
+    <rect x="684" y="640" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt bt-o" x="700" y="650">AWB · WP99</text>
+    <line x1="684" y1="662" x2="1196" y2="662" stroke="#fed7aa" stroke-width="1"/>
+    <text class="d" x="684" y="686">TAP1 Bayer 四相 → P99</text>
+    <text class="d" x="684" y="708">gR / gB：Q4.12 · G = 1</text>
+    <text class="d" x="684" y="730">IIR 1/8 · 死区 · 限幅</text>
+    <text class="d" x="684" y="752">回写 TAP1 后：AWB 增益</text>
+  </g>
+
+  <!-- 3A.3 AF -->
+  <g>
+    <rect class="bx3" x="1280" y="620" width="560" height="150" rx="12"/>
+    <rect x="1304" y="640" width="8" height="8" rx="2" fill="#ea580c"/>
+    <text class="bt bt-o" x="1320" y="650">AF · Tenengrad + 3+2</text>
+    <line x1="1304" y1="662" x2="1816" y2="662" stroke="#fed7aa" stroke-width="1"/>
+    <text class="d" x="1304" y="686">TAP1 FV → Sobel Gx²+Gy²</text>
+    <text class="d" x="1304" y="708">5 次测量（3+2）· ROI 归一化</text>
+    <text class="d" x="1304" y="730">只输出 FV/best，不驱动马达</text>
+    <text class="d" x="1304" y="752">落点 97% · 低光单峰风险见 03</text>
+  </g>
+
+  <!-- 3A feedback paths: AF first, hop over AWB horizontal, then AWB, then AE -->
+  <path class="fo" d="M1300 620 V600 H1250 V360 H1200 V280"/>
+  <circle cx="1200" cy="346" r="5" fill="#f8fafc"/>
+  <path class="fo" d="M950 620 V346 H1460 V280"/>
+  <path class="fo" d="M350 620 V332 H420 V280"/>
+
+  <!-- ================= BOTTOM NOTES ================= -->
+  <rect x="40" y="820" width="1820" height="160" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" filter="url(#sh)"/>
+  <rect x="40" y="820" width="6" height="160" rx="3" fill="#2563eb"/>
+  <rect x="944" y="820" width="6" height="160" rx="3" fill="#ea580c"/>
+
+  <rect x="64" y="838" width="8" height="8" rx="2" fill="#2563eb"/>
+  <text class="nh" x="80" y="848">非 3A 最终（蓝）</text>
+  <rect x="964" y="838" width="8" height="8" rx="2" fill="#ea580c"/>
+  <text class="nh" x="980" y="848">3A 最终（橙）</text>
+
+  <text class="nt" x="64" y="876">BPC 中值 · 列 NUC · 64² 渐晕 · 全局 g/o · 相位 + ECC</text>
+  <text class="nt" x="64" y="898">单次 warp（双三次）· 硬缝 / 最优缝 LUT · 64² mesh</text>
+  <text class="nt" x="64" y="924">数据率：307.2 Gbit/s raw；4:1 76.8；CXP-12 12.5 Gbit/s/lane → 10 有效</text>
+
+  <text class="nt" x="964" y="876">AWB WP99 · AE M1 · AF Tenengrad + 3+2</text>
+  <text class="nt" x="964" y="898">备选：SoG6 / R1-P / Laplacian + 3+2（不进默认）</text>
+  <text class="nt" x="964" y="924">边界：2×2 合成 / 32 邻接对；真实 4×4、镜头、L2 未做。</text>
+
+  <line x1="64" y1="940" x2="1836" y2="940" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- legend -->
+  <rect x="64" y="950" width="16" height="10" rx="3" fill="#2563eb"/>
+  <text class="leg" x="86" y="959">非 3A 数据路</text>
+  <rect x="206" y="950" width="16" height="10" rx="3" fill="#ea580c"/>
+  <text class="leg" x="228" y="959">3A 控制</text>
+  <rect x="330" y="950" width="16" height="10" rx="3" fill="#16a34a"/>
+  <text class="leg" x="352" y="959">输出</text>
+  <rect x="430" y="950" width="16" height="10" rx="3" fill="#7c3aed"/>
+  <text class="leg" x="452" y="959">TAP1</text>
+  <line x1="540" y1="955" x2="576" y2="955" stroke="#ea580c" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="leg" x="584" y="959">虚线：控制 / 边界</text>
+  <rect x="760" y="950" width="16" height="10" rx="3" fill="#7c3aed"/>
+  <text class="leg" x="782" y="959">阶段 3/4（本项目 RTL）</text>
+</svg>
